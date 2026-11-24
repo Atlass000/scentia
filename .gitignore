@@ -46,3 +46,4 @@ Thumbs.db
 *secret*
 *credential*
 service-account*.json
+*.tsbuildinfo
