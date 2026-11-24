@@ -1,43 +1,118 @@
 rules_version = '2';
+
+// Scentia Firestore security rules.
+// Principle: clients may only write fields a user is allowed to choose themselves.
+// Anything with money or trust attached (subscription, expiry, usage counters,
+// Stripe ids, referral rewards) is written only by Cloud Functions (Admin SDK,
+// which bypasses these rules). See docs/SECURITY_MODEL.md.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isSignedIn() { return request.auth != null; }
-    function isOwner(uid) { return request.auth.uid == uid; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
     function isAdmin() {
       return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
+    }
+    function incoming() { return request.resource.data; }
+    function isShortString(v, max) { return v is string && v.size() <= max; }
+
+    // ── USERS ──────────────────────────────────────────────────
+    // Fields a user may set on their own profile after creation.
+    function selfEditableUserFields() {
+      return ['displayName', 'photoURL', 'language', 'preferences',
+              'expoPushToken', 'pushEnabled', 'pushRegisteredAt'];
+    }
+
+    function isValidNewProfile(uid) {
+      let d = incoming();
+      return d.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'subscription', 'favoritesCount', 'searchCount'])
+        && d.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'subscription', 'favoritesCount', 'searchCount', 'language'])
+        && d.uid == uid
+        && isShortString(d.email, 320)
+        && isShortString(d.displayName, 100)
+        && d.createdAt == request.time
+        && d.subscription == 'free'
+        && d.favoritesCount == 0
+        && d.searchCount == 0;
+    }
+
+    function isValidSelfEdit() {
+      let changed = incoming().diff(resource.data).affectedKeys();
+      return changed.hasOnly(selfEditableUserFields())
+        && (!('displayName' in changed) || isShortString(incoming().displayName, 100))
+        && (!('photoURL' in changed) || incoming().photoURL == null || isShortString(incoming().photoURL, 2048))
+        && (!('language' in changed) || isShortString(incoming().language, 10))
+        && (!('expoPushToken' in changed) || incoming().expoPushToken == null || isShortString(incoming().expoPushToken, 256))
+        && (!('pushEnabled' in changed) || incoming().pushEnabled is bool);
     }
 
     match /users/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid);
-      allow update: if isOwner(uid) || isAdmin();
+      allow read:   if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && isValidNewProfile(uid);
+      allow update: if (isOwner(uid) && isValidSelfEdit()) || isAdmin();
       allow delete: if isAdmin();
-      match /favorites/{id} { allow read, write: if isOwner(uid); }
-      match /searches/{id}  { allow read, write: if isOwner(uid); }
+
+      match /favorites/{favId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isShortString(incoming().name, 200)
+          && isShortString(incoming().house, 200);
+      }
+
+      match /searches/{searchId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && incoming().uid == uid
+          && incoming().keys().hasOnly(['uid', 'params', 'results', 'createdAt'])
+          && incoming().results is list && incoming().results.size() <= 10;
+      }
     }
 
+    // ── REFERRALS ──────────────────────────────────────────────
+    // A user may create their own code with the standard terms. Redeeming a code
+    // (incrementing `uses`, granting Premium) happens only in the
+    // applyReferralCode Cloud Function.
     match /referrals/{uid} {
       allow read:   if isSignedIn();
-      allow create: if isOwner(uid);
-      allow update: if isSignedIn();
+      allow create: if isOwner(uid)
+        && incoming().keys().hasOnly(['code', 'uid', 'uses', 'maxUses', 'rewardDays', 'createdAt'])
+        && incoming().uid == uid
+        && isShortString(incoming().code, 16)
+        && incoming().uses == 0
+        && incoming().maxUses == 50
+        && incoming().rewardDays == 30;
+      allow update: if false;
       allow delete: if isAdmin();
     }
 
+    // ── ADMINS ─────────────────────────────────────────────────
+    // Managed only from the Firebase console / Admin SDK.
     match /admins/{uid} {
-      allow read: if isAdmin();
+      allow read:  if isOwner(uid) || isAdmin();
       allow write: if false;
     }
 
+    // ── CATALOG ────────────────────────────────────────────────
     match /catalog/{id} {
       allow read:  if isSignedIn();
       allow write: if isAdmin();
     }
 
+    // ── ANALYTICS ──────────────────────────────────────────────
     match /analytics/{id} {
-      allow create:          if isSignedIn();
+      allow create: if isSignedIn()
+        && incoming().keys().hasOnly(['event', 'uid', 'props', 'ts'])
+        && incoming().uid == request.auth.uid
+        && isShortString(incoming().event, 64)
+        && (!('props' in incoming()) || (incoming().props is map && incoming().props.size() <= 20));
       allow read, update, delete: if isAdmin();
+    }
+
+    // ── SERVER-ONLY ────────────────────────────────────────────
+    match /stripeEvents/{id} {
+      allow read, write: if false;
     }
   }
 }

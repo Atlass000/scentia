@@ -1,6 +1,5 @@
 // backend/functions/src/utils/rateLimit.ts
 import * as admin from 'firebase-admin';
-import * as logger from 'firebase-functions/logger';
 
 const LIMITS = {
   free:      { daily: 5,   monthly: 3  },
