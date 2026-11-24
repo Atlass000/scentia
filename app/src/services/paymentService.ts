@@ -6,7 +6,7 @@ export const PLANS = [
   {
     id: 'essential_monthly',
     name: 'Essential',
-    description: '20 searches/month, unlimited favorites',
+    description: '100 searches/month, unlimited favorites',
     price: 499,
     currency: 'usd',
     type: 'subscription' as const,

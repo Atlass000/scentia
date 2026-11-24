@@ -25,7 +25,6 @@ const FragranceSchema = z.object({
   baseNotes: z.string(),
   accords: z.array(z.object({ name: z.string(), percentage: z.number() })),
   description: z.string(),
-  reviews: z.array(z.object({ reviewer: z.string(), rating: z.number(), text: z.string() })),
 });
 
 export const findFragrances = functions.onCall(
@@ -60,13 +59,13 @@ Customer preferences:
 - Season: ${season === 'any' ? 'All seasons' : season}
 
 Recommend exactly 3 real, existing fragrances. Return ONLY a JSON array, no markdown:
-[{"name":"","house":"","type":"Niche or Designer","longevity":1-5,"longevityLabel":"Very long lasting|Long lasting|Moderate|Light|Evanescent","topNotes":"","heartNotes":"","baseNotes":"","accords":[{"name":"","percentage":0}],"description":"2-3 sentence poetic perfumer note","reviews":[{"reviewer":"","rating":1-5,"text":""},{"reviewer":"","rating":1-5,"text":""},{"reviewer":"","rating":1-5,"text":""}]}]
+[{"name":"","house":"","type":"Niche or Designer","longevity":1-5,"longevityLabel":"Very long lasting|Long lasting|Moderate|Light|Evanescent","topNotes":"","heartNotes":"","baseNotes":"","accords":[{"name":"","percentage":0}],"description":"2-3 sentence poetic perfumer note"}]
 
-Include 3-5 accords. Reviews should sound like real Fragrantica community reviews.`;
+Include 3-5 accords. Do not invent reviews, ratings, quotes or prices.`;
 
     try {
       const message = await client.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-5-5',
         max_tokens: 2000,
         messages: [{ role: 'user', content: prompt }],
       });

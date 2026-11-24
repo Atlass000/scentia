@@ -29,7 +29,13 @@
       },
       "package": "com.scentia.app",
       "versionCode": 1,
-      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "RECEIVE_BOOT_COMPLETED", "VIBRATE", "POST_NOTIFICATIONS"],
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ],
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
@@ -51,11 +57,16 @@
           "merchantIdentifier": "merchant.com.scentia.app",
           "enableGooglePay": true
         }
-      ]
+      ],
+      "expo-localization"
     ],
-    "experiments": { "typedRoutes": true },
+    "experiments": {
+      "typedRoutes": true
+    },
     "extra": {
-      "eas": { "projectId": "YOUR_EAS_PROJECT_ID" }
+      "eas": {
+        "projectId": "YOUR_EAS_PROJECT_ID"
+      }
     }
   }
 }

@@ -11,12 +11,6 @@ export interface Accord {
   percentage: number;
 }
 
-export interface Review {
-  reviewer: string;
-  rating: number;
-  text: string;
-}
-
 export interface Fragrance {
   id?: string;
   name: string;
@@ -29,7 +23,6 @@ export interface Fragrance {
   baseNotes: string;
   accords: Accord[];
   description: string;
-  reviews: Review[];
   savedAt?: Timestamp;
   searchParams?: SearchParams;
 }

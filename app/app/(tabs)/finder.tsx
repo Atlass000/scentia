@@ -54,7 +54,7 @@ export default function FinderScreen() {
           <Text style={s.title}>Compose your{'\n'}<Text style={s.italic}>signature.</Text></Text>
           {!isPremium && (
             <TouchableOpacity style={s.limitBadge} onPress={() => router.push('/checkout')}>
-              <Text style={s.limitText}>{searchesLeft} free search{searchesLeft !== 1 ? 'es' : ''} left this month · Upgrade →</Text>
+              <Text style={s.limitText}>{searchesLeft} free search{searchesLeft !== 1 ? 'es' : ''} left · Upgrade →</Text>
             </TouchableOpacity>
           )}
         </View>

@@ -19,9 +19,15 @@ export interface UserProfile {
   displayName: string;
   photoURL?: string;
   createdAt: any;
-  subscription: 'free' | 'premium';
+  subscription: 'free' | 'essential' | 'premium';
   favoritesCount: number;
   searchCount: number;
+  // Written only by the server (see backend/functions/src/utils/rateLimit.ts)
+  subscriptionExpiresAt?: any;
+  monthKey?: string;          // 'YYYY-MM' the monthly counter belongs to
+  monthlySearchCount?: number;
+  todayKey?: string;          // 'YYYY-MM-DD' the daily counter belongs to
+  dailySearchCount?: number;
 }
 
 // ── REGISTER ─────────────────────────────────────────────────

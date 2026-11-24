@@ -9,6 +9,7 @@ import { getAffiliateLinks, trackAffiliateClick } from '../../services/affiliate
 import { usePlanLimits } from '../../hooks/usePlanLimits';
 import type { Fragrance } from '../../services/fragranceService';
 import { colors, spacing, typography } from '../../theme';
+import { t } from '../../i18n';
 
 interface Props { fragrance: Fragrance; compact?: boolean; showRemove?: boolean; }
 
@@ -121,16 +122,10 @@ export default function FragranceCard({ fragrance, compact = false }: Props) {
         </View>
 
         <View style={s.reviews}>
-          <Text style={s.label}>Community Reviews</Text>
-          {fragrance.reviews.map((r, i) => (
-            <View key={i} style={[s.review, i < fragrance.reviews.length - 1 && s.reviewBorder]}>
-              <View style={s.reviewTop}>
-                <Text style={s.reviewer}>{r.reviewer}</Text>
-                <Stars count={r.rating} size={8} />
-              </View>
-              <Text style={s.reviewText}>"{r.text}"</Text>
-            </View>
-          ))}
+          <Text style={s.label}>{t('community_reviews')}</Text>
+          {/* Real community reviews arrive with the review feature (phase 5).
+              We never show generated reviews as if real people wrote them. */}
+          <Text style={s.reviewText}>{t('reviews_coming_soon')}</Text>
         </View>
       </>}
     </View>

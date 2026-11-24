@@ -12,6 +12,7 @@ import { useFinderStore, useAuthStore, useFavoritesStore } from '../../src/store
 import { saveFavorite, removeFavorite } from '../../src/services/fragranceService';
 import { getAffiliateLinks } from '../../src/services/affiliateService';
 import { colors, spacing, typography } from '../../src/theme';
+import { t } from '../../src/i18n';
 
 function Stars({ count, size = 12 }: { count: number; size?: number }) {
   return (
@@ -191,16 +192,10 @@ export default function FragranceDetailScreen() {
 
         {/* Community reviews */}
         <View style={s.section}>
-          <Text style={s.sectionTitle}>Community Reviews</Text>
-          {fragrance.reviews.map((r, i) => (
-            <View key={i} style={[s.review, i < fragrance.reviews.length - 1 && s.reviewBorder]}>
-              <View style={s.reviewTop}>
-                <Text style={s.reviewer}>{r.reviewer}</Text>
-                <Stars count={r.rating} size={9} />
-              </View>
-              <Text style={s.reviewText}>"{r.text}"</Text>
-            </View>
-          ))}
+          <Text style={s.sectionTitle}>{t('community_reviews')}</Text>
+          {/* Real community reviews arrive with the review feature (phase 5).
+              We never show generated reviews as if real people wrote them. */}
+          <Text style={s.reviewText}>{t('reviews_coming_soon')}</Text>
         </View>
 
         <View style={{ height: 40 }} />
