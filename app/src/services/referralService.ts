@@ -1,6 +1,7 @@
 // src/services/referralService.ts
-import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, increment, serverTimestamp } from 'firebase/firestore';
-import { db } from './firebase';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from './firebase';
 
 export interface ReferralData {
   code: string;
@@ -41,51 +42,20 @@ export async function getOrCreateReferralCode(uid: string): Promise<string> {
   return code;
 }
 
-// Apply a referral code during registration
-export async function applyReferralCode(code: string, newUserUid: string): Promise<{
+// Apply a referral code during registration.
+// Redemption runs on the server (applyReferralCode Cloud Function): the client is
+// not allowed to grant Premium or change referral counters.
+export async function applyReferralCode(code: string): Promise<{
   success: boolean;
   message: string;
   rewardDays?: number;
 }> {
-  // Find referral owner
-  const q = query(collection(db, 'referrals'), where('code', '==', code.toUpperCase()), where('uses', '<', 50));
-  const snap = await getDocs(q);
-
-  if (snap.empty) return { success: false, message: 'Invalid or expired referral code.' };
-
-  const referralDoc = snap.docs[0];
-  const referral = referralDoc.data() as ReferralData;
-
-  // Can't use your own code
-  if (referral.uid === newUserUid) return { success: false, message: 'You cannot use your own referral code.' };
-
-  // Apply reward to new user (30 days premium)
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + referral.rewardDays);
-
-  await updateDoc(doc(db, 'users', newUserUid), {
-    subscription: 'premium',
-    subscriptionExpiresAt: expiresAt,
-    referredBy: referral.uid,
-    referralCode: code,
-  });
-
-  // Apply reward to referrer too (30 days premium)
-  const referrerDoc = await getDoc(doc(db, 'users', referral.uid));
-  if (referrerDoc.exists()) {
-    const referrerExpiry = referrerDoc.data().subscriptionExpiresAt?.toDate?.() || new Date();
-    const newExpiry = new Date(Math.max(referrerExpiry.getTime(), Date.now()));
-    newExpiry.setDate(newExpiry.getDate() + 30);
-    await updateDoc(doc(db, 'users', referral.uid), {
-      subscription: 'premium',
-      subscriptionExpiresAt: newExpiry,
-    });
-  }
-
-  // Increment use count
-  await updateDoc(referralDoc.ref, { uses: increment(1) });
-
-  return { success: true, message: `You get ${referral.rewardDays} days Premium free!`, rewardDays: referral.rewardDays };
+  const fn = httpsCallable<{ code: string }, { success: boolean; message: string; rewardDays?: number }>(
+    functions,
+    'applyReferralCode',
+  );
+  const { data } = await fn({ code: code.trim().toUpperCase() });
+  return data;
 }
 
 // Get referral stats for profile screen

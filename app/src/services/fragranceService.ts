@@ -2,7 +2,7 @@
 import {
   collection, doc, addDoc, setDoc, getDoc, getDocs,
   deleteDoc, query, where, orderBy, limit,
-  serverTimestamp, increment, updateDoc, Timestamp,
+  serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -56,14 +56,13 @@ export async function saveFavorite(uid: string, fragrance: Fragrance): Promise<s
     ...fragrance,
     savedAt: serverTimestamp(),
   });
-  // increment counter on user doc
-  await updateDoc(doc(db, 'users', uid), { favoritesCount: increment(1) });
+  // favoritesCount is maintained server-side (onNewFavorite trigger)
   return docRef.id;
 }
 
 export async function removeFavorite(uid: string, favoriteId: string): Promise<void> {
   await deleteDoc(doc(db, 'users', uid, 'favorites', favoriteId));
-  await updateDoc(doc(db, 'users', uid), { favoritesCount: increment(-1) });
+  // favoritesCount is maintained server-side (onFavoriteRemoved trigger)
 }
 
 export async function getFavorites(uid: string): Promise<Fragrance[]> {
@@ -95,7 +94,6 @@ export async function saveSearchHistory(uid: string, params: SearchParams, resul
     results,
     createdAt: serverTimestamp(),
   });
-  await updateDoc(doc(db, 'users', uid), { searchCount: increment(1) });
 }
 
 export async function getSearchHistory(uid: string, limitCount = 10): Promise<SearchHistory[]> {

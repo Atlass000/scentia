@@ -77,7 +77,8 @@ async function createUserProfile(user: User, displayName: string): Promise<void>
     uid: user.uid,
     email: user.email!,
     displayName,
-    photoURL: user.photoURL || undefined,
+    // Firestore rejects `undefined` values, so photoURL is only set when present.
+    ...(user.photoURL ? { photoURL: user.photoURL } : {}),
     createdAt: serverTimestamp(),
     subscription: 'free',
     favoritesCount: 0,
