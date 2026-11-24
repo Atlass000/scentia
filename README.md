@@ -97,6 +97,15 @@ npm run dev
 
 For the full step-by-step setup, including Stripe products, webhooks, EAS builds and App Store / Play Store submission, see **[docs/SETUP_TR.md](docs/SETUP_TR.md)** (Turkish).
 
+## Project docs
+
+- [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) — what Scentia is, who it is for, roadmap
+- [`AGENTS.md`](AGENTS.md) — how to work on the code (rules, commands, workflow)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — architecture decisions
+- [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md) — who can do what, and where it is enforced
+- [`docs/DATA_PRIVACY.md`](docs/DATA_PRIVACY.md) — personal data, KVKK / GDPR
+- [`docs/SETUP_TR.md`](docs/SETUP_TR.md) — Türkçe kurulum rehberi
+
 ## Tech stack
 
 | Area | Technologies |

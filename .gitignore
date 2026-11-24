@@ -43,7 +43,10 @@ Thumbs.db
 *.swp
 
 # Secrets - NEVER commit these
-*secret*
-*credential*
+# (specific names instead of broad *secret* globs, which also hid source files)
 service-account*.json
+*-service-account.json
+credentials.json
+client_secret*.json
+*.pem
 *.tsbuildinfo
