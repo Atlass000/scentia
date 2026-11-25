@@ -57,7 +57,7 @@ A phone number may later be an optional, unverified profile field.
 | When | Docs (merged docs in brackets) |
 |---|---|
 | Phase 1 | PROJECT_BRIEF (PRODUCT, SCOPE, PERSONAS) · AGENTS.md + CLAUDE.md (AI_WORKFLOW) · DECISIONS (ADR_INDEX) · SECURITY_MODEL (AUTH_MODEL) · DATA_PRIVACY |
-| Phases 2–3 | DATABASE_SCHEMA (DOMAIN_MODEL) · INTEGRATIONS · MIGRATION_STRATEGY · GLOSSARY |
+| Phases 2–3 | DATABASE_SCHEMA (DOMAIN_MODEL) · INTEGRATIONS · MIGRATION_STRATEGY · GLOSSARY — written in phase 2 |
 | Architecture | SYSTEM_ARCHITECTURE (TECH_STACK, DATA_FLOW, MODULE_BOUNDARIES) · IMPLEMENTATION_PLAN (TASK_BREAKDOWN) |
 | Each feature | USER_STORIES (ACCEPTANCE_CRITERIA) · BUSINESS_RULES · API_CONTRACT |
 | Phases 5–6 | DESIGN_SYSTEM (COMPONENT_LIBRARY, UI_UX_SPEC) · NAVIGATION · ACCESSIBILITY |
@@ -85,3 +85,25 @@ subscriptions sold inside the app; the app currently uses Stripe.
 **Decision.** Keep Stripe until the owner decides whether a paid plan stays. If it does,
 decide between store billing (e.g. via a wrapper such as RevenueCat) and web-only checkout
 before phase 7. App Store submission is blocked on this decision.
+
+## ADR-010 · Note vocabulary lives in code, not in Firestore — 2026-11-25 · accepted
+
+**Context.** The phase-2 design proposed a `notes` collection. Normalization must be
+deterministic and identical on server and app.
+**Decision.** `notes.json` in the repo (server copy + identical app copy, enforced by a test).
+Changes go through PRs. **Consequence.** Adding a note needs an app release for the finder to show
+it; matching on the server improves immediately after a functions deploy.
+
+## ADR-011 · Search uses our catalog + ranking, not an LLM — 2026-11-25 · accepted
+
+**Context.** Claude generated the recommendations (cost per search, could invent perfumes).
+**Decision.** `searchFragrances` ranks real catalog records by note overlap (exact 3, same family 1)
+and enriches the catalog from sources on demand. The Anthropic SDK is removed. Phase 3 improves
+ranking; an LLM may return later only for clearly labelled text, never for facts.
+
+## ADR-012 · Contract tests against live sources, outside PR CI — 2026-11-25 · accepted
+
+**Context.** Source response shapes are not fully documented and this workspace cannot reach them.
+**Decision.** Defensive adapters + `contract.yml` (on adapter changes and weekly) that call the
+real services and record responses. Kept out of PR CI so a third-party outage never blocks a merge.
+The first live run found two real mismatches (`slug_or_name`, "Agarwood (Oud)") — fixed.
