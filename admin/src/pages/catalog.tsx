@@ -1,101 +1,82 @@
-// admin/src/pages/catalog.tsx
+// admin/src/pages/catalog.tsx — the real fragrance catalog (phase 2)
+// Records are created by the searchFragrances function (from sources) or by
+// approving a submission. Admins can hide/unhide a record; nothing is deleted.
 'use client';
 import { useEffect, useState } from 'react';
-import { collection, getDocs, addDoc, deleteDoc, doc, serverTimestamp, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, doc, updateDoc, orderBy, query, limit } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
-interface Fragrance {
-  id?: string; name: string; house: string; type: string;
-  topNotes: string; heartNotes: string; baseNotes: string;
+interface SourceRef { source: string; sourceId: string; url?: string }
+interface CatalogRow {
+  id: string;
+  name: string;
+  house: string;
+  year?: number;
+  noteIds?: string[];
+  unmappedNotes?: string[];
+  sources?: SourceRef[];
+  status: 'published' | 'hidden';
   saveCount?: number;
 }
 
-const EMPTY: Fragrance = { name: '', house: '', type: 'Niche', topNotes: '', heartNotes: '', baseNotes: '' };
-
 export default function CatalogPage() {
-  const [items, setItems] = useState<Fragrance[]>([]);
-  const [form, setForm] = useState<Fragrance>(EMPTY);
-  const [adding, setAdding] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [items, setItems] = useState<CatalogRow[]>([]);
+  const [filter, setFilter] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getDocs(query(collection(db, 'catalog'), orderBy('name')))
-      .then(snap => setItems(snap.docs.map(d => ({ id: d.id, ...d.data() } as Fragrance))));
+    getDocs(query(collection(db, 'catalog'), orderBy('updatedAt', 'desc'), limit(500)))
+      .then(snap => setItems(snap.docs.map(d => ({ id: d.id, ...d.data() } as CatalogRow))))
+      .catch(() => setError('Could not load the catalog.'));
   }, []);
 
-  async function handleAdd() {
-    if (!form.name || !form.house) return;
-    setAdding(true);
-    try {
-      const docRef = await addDoc(collection(db, 'catalog'), { ...form, saveCount: 0, createdAt: serverTimestamp() });
-      setItems(prev => [...prev, { ...form, id: docRef.id }]);
-      setForm(EMPTY); setShowForm(false);
-    } finally { setAdding(false); }
+  async function toggleHidden(row: CatalogRow) {
+    const status = row.status === 'hidden' ? 'published' : 'hidden';
+    await updateDoc(doc(db, 'catalog', row.id), { status });
+    setItems(prev => prev.map(i => (i.id === row.id ? { ...i, status } : i)));
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Delete this fragrance from catalog?')) return;
-    await deleteDoc(doc(db, 'catalog', id));
-    setItems(prev => prev.filter(i => i.id !== id));
-  }
+  const q = filter.trim().toLowerCase();
+  const shown = q ? items.filter(i => `${i.name} ${i.house}`.toLowerCase().includes(q)) : items;
+  const unmapped = items.reduce((n, i) => n + (i.unmappedNotes?.length ?? 0), 0);
 
   return (
     <div style={css.page}>
       <div style={css.topBar}>
         <h1 style={css.title}>Catalog <span style={css.count}>{items.length}</span></h1>
-        <button style={css.addBtn} onClick={() => setShowForm(v => !v)}>
-          {showForm ? '✕ Cancel' : '+ Add Fragrance'}
-        </button>
+        <input style={{ ...css.input, width: 260 }} placeholder="Filter by name or house" value={filter} onChange={e => setFilter(e.target.value)} />
       </div>
-
-      {showForm && (
-        <div style={css.formBox}>
-          <h3 style={css.formTitle}>Add to Catalog</h3>
-          <div style={css.formGrid}>
-            {([
-              ['Name', 'name'], ['House', 'house'],
-              ['Top Notes', 'topNotes'], ['Heart Notes', 'heartNotes'], ['Base Notes', 'baseNotes'],
-            ] as [string, keyof Fragrance][]).map(([label, key]) => (
-              <div key={key} style={css.field}>
-                <label style={css.fieldLabel}>{label}</label>
-                <input
-                  style={css.input} value={form[key] as string}
-                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                  placeholder={label}
-                />
-              </div>
-            ))}
-            <div style={css.field}>
-              <label style={css.fieldLabel}>Type</label>
-              <select style={css.input} value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-                <option>Niche</option><option>Designer</option>
-              </select>
-            </div>
-          </div>
-          <button style={css.saveBtn} onClick={handleAdd} disabled={adding}>
-            {adding ? 'Saving…' : 'Save to Catalog'}
-          </button>
-        </div>
-      )}
+      <p style={css.hint}>
+        Records come from Scento / Perfume Picks (on demand) and approved submissions. {unmapped} source note names
+        are not in the vocabulary yet — see docs/GLOSSARY.md.
+      </p>
+      {error && <p style={{ color: '#c0392b' }}>{error}</p>}
 
       <div style={css.tableWrap}>
         <table style={css.table}>
           <thead>
-            <tr>{['Name', 'House', 'Type', 'Top Notes', 'Heart Notes', 'Base Notes', 'Saves', ''].map(h =>
-              <th key={h} style={css.th}>{h}</th>)}</tr>
+            <tr>{['Name', 'House', 'Year', 'Notes', 'Sources', 'Saves', 'Status', ''].map(h => <th key={h} style={css.th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {items.map(item => (
-              <tr key={item.id} style={css.tr}>
+            {shown.map(item => (
+              <tr key={item.id} style={{ ...css.tr, opacity: item.status === 'hidden' ? 0.5 : 1 }}>
                 <td style={css.td}><strong>{item.name}</strong></td>
                 <td style={css.td}>{item.house}</td>
-                <td style={css.td}><span style={{ ...css.badge, ...(item.type === 'Niche' ? css.niche : css.designer) }}>{item.type}</span></td>
-                <td style={{ ...css.td, color: '#6b6b6b', fontSize: 11 }}>{item.topNotes}</td>
-                <td style={{ ...css.td, color: '#6b6b6b', fontSize: 11 }}>{item.heartNotes}</td>
-                <td style={{ ...css.td, color: '#6b6b6b', fontSize: 11 }}>{item.baseNotes}</td>
-                <td style={{ ...css.td, textAlign: 'center' }}>{item.saveCount ?? 0}</td>
+                <td style={css.td}>{item.year ?? '—'}</td>
+                <td style={css.td}>{item.noteIds?.length ?? 0}</td>
                 <td style={css.td}>
-                  <button style={css.deleteBtn} onClick={() => handleDelete(item.id!)}>Delete</button>
+                  {(item.sources ?? []).map(s => (
+                    s.url
+                      ? <a key={s.source + s.sourceId} href={s.url} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>{s.source}</a>
+                      : <span key={s.source + s.sourceId} style={{ marginRight: 8 }}>{s.source}</span>
+                  ))}
+                </td>
+                <td style={css.td}>{item.saveCount ?? 0}</td>
+                <td style={css.td}><span style={{ ...css.badge, ...(item.status === 'hidden' ? css.designer : css.niche) }}>{item.status}</span></td>
+                <td style={css.td}>
+                  <button type="button" style={css.deleteBtn} onClick={() => toggleHidden(item)}>
+                    {item.status === 'hidden' ? 'Unhide' : 'Hide'}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -111,6 +92,7 @@ const css: Record<string, React.CSSProperties> = {
   topBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
   title: { fontFamily: 'Georgia', fontSize: 24, fontWeight: 400, color: '#0a0a0a', margin: 0, display: 'flex', alignItems: 'center', gap: 12 },
   count: { fontFamily: 'Georgia', fontSize: 16, color: '#6b6b6b' },
+  hint: { fontSize: 12, color: '#6b6b6b', margin: '0 0 20px 0', lineHeight: 1.6 },
   addBtn: { background: '#0a0a0a', color: 'white', border: 'none', padding: '10px 20px', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', cursor: 'pointer' },
   formBox: { background: 'white', border: '1px solid rgba(0,0,0,0.09)', padding: 28, marginBottom: 24 },
   formTitle: { fontFamily: 'Georgia', fontSize: 18, fontWeight: 400, margin: '0 0 20px 0' },
