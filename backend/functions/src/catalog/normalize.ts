@@ -51,16 +51,16 @@ export const NOTE_FAMILY: Map<string, string> = new Map(NOTE_VOCABULARY.notes.ma
 
 /** Maps a note name from any source to our note id, or null if we don't know it. */
 export function noteIdFor(name: string): string | null {
-  const key = normalizeText(name);
-  if (!key) return null;
-  const candidates = [
-    key,
-    key.replace(/ (notes?|accords?|absolute|essence|oil)$/, ''),
-    key.replace(/s$/, ''),
-  ];
-  for (const c of candidates) {
-    const id = NOTE_INDEX.get(c);
-    if (id) return id;
+  // "Agarwood (Oud)": try the whole name, the part before the brackets, then the part inside.
+  const forms = [name, name.replace(/\(.*?\)/g, ''), ...[...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1])];
+  for (const form of forms) {
+    const key = normalizeText(form);
+    if (!key) continue;
+    const candidates = [key, key.replace(/ (notes?|accords?|absolute|essence|oil)$/, ''), key.replace(/s$/, '')];
+    for (const c of candidates) {
+      const id = NOTE_INDEX.get(c);
+      if (id) return id;
+    }
   }
   return null;
 }

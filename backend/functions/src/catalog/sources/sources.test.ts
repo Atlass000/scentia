@@ -145,6 +145,13 @@ describe('perfumePicksAdapter', () => {
     expect(await perfumePicksAdapter({ fetchImpl: impl, sleep: noSleep, minIntervalMs: 0 }).searchByName('oud wood', 5)).toEqual([]);
   });
 
+  test('get_fragrance is called with slug_or_name (as published in tools/list)', async () => {
+    const { impl, calls } = mcpServer({ content: [{ type: 'text', text: JSON.stringify({ slug: 'tom-ford-oud-wood', name: 'Oud Wood', brand: 'Tom Ford', notes: { base: ['Amber'] } }) }] });
+    const r = await perfumePicksAdapter({ fetchImpl: impl, sleep: noSleep, minIntervalMs: 0 }).get('tom-ford-oud-wood');
+    expect(JSON.parse(String(calls[2].init?.body)).params).toEqual({ name: 'get_fragrance', arguments: { slug_or_name: 'tom-ford-oud-wood' } });
+    expect(r?.sourceId).toBe('tom-ford-oud-wood');
+  });
+
   test('tool errors yield no records', async () => {
     const { impl } = mcpServer({ isError: true, content: [{ type: 'text', text: 'boom' }] });
     expect(await perfumePicksAdapter({ fetchImpl: impl, sleep: noSleep, minIntervalMs: 0 }).get('x')).toBeNull();

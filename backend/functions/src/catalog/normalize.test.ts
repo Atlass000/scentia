@@ -59,6 +59,12 @@ describe('noteIdFor', () => {
     expect(noteIdFor('Coffee accord')).toBe('coffee');
   });
 
+  test('understands parenthetical forms used by sources ("Agarwood (Oud)")', () => {
+    expect(noteIdFor('Agarwood (Oud)')).toBe('oud');
+    expect(noteIdFor('Orris (Iris Root)')).toBe('iris');
+    expect(noteIdFor('Tonka')).toBe('tonka-bean');
+  });
+
   test('returns null for unknown notes instead of guessing', () => {
     expect(noteIdFor('Szechuan Pepper Flower Absolute X')).toBeNull();
     expect(noteIdFor('')).toBeNull();

@@ -10,8 +10,12 @@ import { SourceAdapter } from './types';
 export const PERFUME_PICKS_MCP = 'https://jdkwlwyysgofljkobpmr.supabase.co/functions/v1/mcp';
 const PROTOCOL_VERSION = '2025-03-26';
 
-/** Tool names as documented in the server's README; verified by the contract test (tools/list). */
+/** Tool names and arguments as published by the server (tools/list, verified by the contract test 2026-11-25). */
 export const PP_TOOLS = { search: 'search_fragrances', get: 'get_fragrance' } as const;
+const PP_MAX_LIMIT = 10;
+const PP_MAX_QUERY = 120;
+/** get_fragrance calls per search used to fill missing pyramids (60 calls/minute budget). */
+const PP_MAX_COMPLETIONS = 3;
 
 interface JsonRpcResponse {
   result?: { content?: { type: string; text?: string }[]; structuredContent?: unknown; isError?: boolean };
@@ -94,21 +98,35 @@ export function perfumePicksAdapter(opts: HttpOptions = {}): SourceAdapter {
   // 60 calls/minute documented → keep at most one per 1.1 s.
   const client = new McpClient(PERFUME_PICKS_MCP, { minIntervalMs: 1100, ...opts });
 
+  async function get(sourceId: string): Promise<RawFragrance | null> {
+    return collect(await client.callTool(PP_TOOLS.get, { slug_or_name: sourceId.slice(0, 200) }))[0] ?? null;
+  }
+
+  async function search(query: string, limit: number): Promise<RawFragrance[]> {
+    const list = collect(await client.callTool(PP_TOOLS.search, {
+      query: query.slice(0, PP_MAX_QUERY),
+      limit: Math.min(Math.max(limit, 1), PP_MAX_LIMIT),
+    })).slice(0, limit);
+    // Search hits sometimes come without a pyramid: fill a few from the detail record.
+    let completions = 0;
+    const out: RawFragrance[] = [];
+    for (const r of list) {
+      const empty = r.notes.top.length + r.notes.heart.length + r.notes.base.length + r.notes.untiered.length === 0;
+      if (empty && completions < PP_MAX_COMPLETIONS) {
+        completions++;
+        out.push((await get(r.sourceId)) ?? r);
+      } else {
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
   return {
     id: 'perfumepicks',
-
-    async searchByNotes(notes, limit) {
-      if (!notes.length) return [];
-      return collect(await client.callTool(PP_TOOLS.search, { query: notes.join(' '), limit })).slice(0, limit);
-    },
-
-    async searchByName(query, limit) {
-      if (!query.trim()) return [];
-      return collect(await client.callTool(PP_TOOLS.search, { query: query.trim(), limit })).slice(0, limit);
-    },
-
-    async get(sourceId) {
-      return collect(await client.callTool(PP_TOOLS.get, { id: sourceId }))[0] ?? null;
-    },
+    // The search accepts note descriptions ("plum rose oud") as free text.
+    searchByNotes: (notes, limit) => (notes.length ? search(notes.join(' '), limit) : Promise.resolve([])),
+    searchByName: (query, limit) => (query.trim() ? search(query.trim(), limit) : Promise.resolve([])),
+    get,
   };
 }
