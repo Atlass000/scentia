@@ -5,54 +5,117 @@ import * as Haptics from 'expo-haptics';
 import Toast from 'react-native-toast-message';
 import { useAuthStore, useFavoritesStore } from '../../store';
 import { saveFavorite, removeFavorite } from '../../services/fragranceService';
+import { noteLabels } from '../../services/notes';
+import { router } from 'expo-router';
 import { getAffiliateLinks, trackAffiliateClick } from '../../services/affiliateService';
 import { usePlanLimits } from '../../hooks/usePlanLimits';
 import type { Fragrance } from '../../services/fragranceService';
 import { colors, spacing, typography } from '../../theme';
 import { t } from '../../i18n';
 
-interface Props { fragrance: Fragrance; compact?: boolean; showRemove?: boolean; }
+interface Props {
+  fragrance: Fragrance;
+  compact?: boolean;
+  showRemove?: boolean;
+  /** Search context: which picked notes this fragrance contains. */
+  match?: { matched: number; total: number };
+  onPress?: () => void;
+}
 
-function Stars({ count, size = 10 }: { count: number; size?: number }) {
+/** One line under the name: year · concentration · niche/designer — only what the source gave. */
+export function metaLine(f: Fragrance): string {
+  return [f.year, f.concentration, f.category === 'niche' ? 'Niche' : f.category === 'designer' ? 'Designer' : undefined]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export function SourceAttribution({ fragrance }: { fragrance: Fragrance }) {
+  if (!fragrance.sources?.length) return null;
   return (
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <View key={i} style={{ width: size, height: size, backgroundColor: i < count ? colors.black : colors.border, transform: [{ rotate: '45deg' }] }} />
+    <View style={s.sources}>
+      {fragrance.sources.map((src) => (
+        <TouchableOpacity
+          key={`${src.source}:${src.sourceId}`}
+          disabled={!src.url}
+          onPress={() => src.url && Linking.openURL(src.url)}
+          accessibilityRole={src.url ? 'link' : undefined}
+        >
+          <Text style={s.sourceText}>{t('source_label')}: {src.attribution}{src.url ? ' ↗' : ''}</Text>
+        </TouchableOpacity>
       ))}
     </View>
   );
 }
 
-export default function FragranceCard({ fragrance, compact = false }: Props) {
+export function NotePyramidView({ fragrance }: { fragrance: Fragrance }) {
+  if (fragrance.legacy && fragrance.legacyNotes) {
+    const l = fragrance.legacyNotes;
+    const legacyRows: [string, string][] = [[t('tier_top'), l.top], [t('tier_heart'), l.heart], [t('tier_base'), l.base]];
+    return (
+      <View style={s.pyramid}>
+        <Text style={s.label}>{t('note_pyramid')}</Text>
+        {legacyRows.filter(([, n]) => !!n).map(([tier, n]) => (
+          <View key={tier} style={s.tier}><Text style={s.tierName}>{tier}</Text><Text style={s.tierNotes}>{n}</Text></View>
+        ))}
+        <Text style={s.legacy}>{t('legacy_favorite')}</Text>
+      </View>
+    );
+  }
+  const rows: [string, string[]][] = [
+    [t('tier_top'), fragrance.notes.top],
+    [t('tier_heart'), fragrance.notes.heart],
+    [t('tier_base'), fragrance.notes.base],
+    [t('tier_notes'), fragrance.notes.untiered],
+  ];
+  const visible = rows.filter(([, ids]) => ids.length > 0);
+  if (!visible.length) return null;
+  return (
+    <View style={s.pyramid}>
+      <Text style={s.label}>{t('note_pyramid')}</Text>
+      {visible.map(([tier, ids]) => (
+        <View key={tier} style={s.tier}><Text style={s.tierName}>{tier}</Text><Text style={s.tierNotes}>{noteLabels(ids)}</Text></View>
+      ))}
+    </View>
+  );
+}
+
+export default function FragranceCard({ fragrance, compact = false, match, onPress }: Props) {
   const { user } = useAuthStore();
   const { isFavorite, addFavorite, removeFavorite: removeFromStore, favorites } = useFavoritesStore();
   const { maxFavorites, isPremium } = usePlanLimits();
   const [saving, setSaving] = useState(false);
   const [showBuy, setShowBuy] = useState(false);
-  const favorited = isFavorite(fragrance.name, fragrance.house);
+  const favorited = isFavorite(fragrance.id);
   const affiliateLinks = getAffiliateLinks(fragrance.name, fragrance.house);
+  const meta = metaLine(fragrance);
 
   async function handleFavorite() {
-    if (!user) { Toast.show({ type: 'info', text1: 'Sign in to save fragrances' }); return; }
+    if (!user) { Toast.show({ type: 'info', text1: t('sign_in_to_save') }); return; }
     if (!isPremium && !favorited && favorites.length >= maxFavorites) {
-      Alert.alert('Limit reached', `Free plan: ${maxFavorites} favorites max.\nUpgrade to Premium for unlimited.`,
-        [{ text: 'Later', style: 'cancel' }, { text: 'Upgrade', onPress: () => {} }]);
+      Alert.alert(t('favorites_limit_title'), t('favorites_limit_body', maxFavorites),
+        [{ text: t('later'), style: 'cancel' }, { text: t('upgrade'), onPress: () => router.push('/checkout') }]);
       return;
     }
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSaving(true);
     try {
-      if (favorited && fragrance.id) {
+      if (favorited) {
         await removeFavorite(user.uid, fragrance.id);
         removeFromStore(fragrance.id);
-        Toast.show({ type: 'success', text1: 'Removed from favorites' });
+        Toast.show({ type: 'success', text1: t('removed_favorite') });
       } else {
-        const id = await saveFavorite(user.uid, fragrance);
-        addFavorite({ ...fragrance, id });
-        Toast.show({ type: 'success', text1: '♡ Saved to favorites' });
+        await saveFavorite(user.uid, fragrance);
+        addFavorite(fragrance);
+        Toast.show({ type: 'success', text1: t('saved_favorite') });
       }
-    } catch { Toast.show({ type: 'error', text1: 'Could not save' }); }
+    } catch { Toast.show({ type: 'error', text1: t('could_not_save') }); }
     finally { setSaving(false); }
+  }
+
+  async function removeLegacy() {
+    if (!user) return;
+    await removeFavorite(user.uid, fragrance.id);
+    removeFromStore(fragrance.id);
   }
 
   async function openBuyLink(store: string, url: string) {
@@ -63,47 +126,50 @@ export default function FragranceCard({ fragrance, compact = false }: Props) {
   return (
     <View style={s.card}>
       <View style={s.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.type}>{fragrance.type}</Text>
+        <TouchableOpacity style={{ flex: 1 }} onPress={onPress} disabled={!onPress} activeOpacity={0.7}>
+          {!!meta && <Text style={s.type}>{meta}</Text>}
           <Text style={s.name}>{fragrance.name}</Text>
           <Text style={s.house}>{fragrance.house}</Text>
-        </View>
-        <TouchableOpacity style={[s.heart, favorited && s.heartActive]} onPress={handleFavorite} disabled={saving}>
-          <Text style={[s.heartIcon, favorited && s.heartIconActive]}>{favorited ? '♥' : '♡'}</Text>
+          {match && <Text style={s.match}>{t('match_notes', match.matched, match.total)}</Text>}
         </TouchableOpacity>
+        {fragrance.legacy ? (
+          user && (
+            <TouchableOpacity style={s.heart} onPress={removeLegacy} accessibilityLabel={t('removed_favorite')}>
+              <Text style={s.heartIcon}>✕</Text>
+            </TouchableOpacity>
+          )
+        ) : (
+          <TouchableOpacity style={[s.heart, favorited && s.heartActive]} onPress={handleFavorite} disabled={saving}
+            accessibilityLabel={favorited ? t('removed_favorite') : t('saved_favorite')}>
+            <Text style={[s.heartIcon, favorited && s.heartIconActive]}>{favorited ? '♥' : '♡'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      <View style={s.longevityRow}>
-        <Text style={s.label}>Longevity</Text>
-        <Stars count={fragrance.longevity} />
-        <Text style={s.longevityWord}>{fragrance.longevityLabel}</Text>
-      </View>
+      <NotePyramidView fragrance={fragrance} />
 
-      {!compact && <>
-        <View style={s.pyramid}>
-          <Text style={s.label}>Note Pyramid</Text>
-          {[['Top', fragrance.topNotes], ['Heart', fragrance.heartNotes], ['Base', fragrance.baseNotes]].map(([t, n]) => (
-            <View key={t} style={s.tier}><Text style={s.tierName}>{t}</Text><Text style={s.tierNotes}>{n}</Text></View>
-          ))}
-        </View>
+      {!compact && !fragrance.legacy && <>
+        {fragrance.accords.length > 0 && (
+          <View style={s.accords}>
+            <Text style={s.label}>{t('main_accords')}</Text>
+            {fragrance.accords.map(a => (
+              <View key={a.name} style={s.accordRow}>
+                <Text style={s.accordName}>{a.name}</Text>
+                {typeof a.strength === 'number' && <>
+                  <View style={s.accordTrack}><View style={[s.accordFill, { width: `${Math.max(0, Math.min(100, a.strength))}%` as any }]} /></View>
+                  <Text style={s.accordNum}>{Math.round(a.strength)}</Text>
+                </>}
+              </View>
+            ))}
+          </View>
+        )}
 
-        <View style={s.accords}>
-          <Text style={s.label}>Main Accords</Text>
-          {fragrance.accords.map(a => (
-            <View key={a.name} style={s.accordRow}>
-              <Text style={s.accordName}>{a.name}</Text>
-              <View style={s.accordTrack}><View style={[s.accordFill, { width: `${a.percentage}%` as any }]} /></View>
-              <Text style={s.accordNum}>{a.percentage}</Text>
-            </View>
-          ))}
-        </View>
-
-        <Text style={s.desc}>{fragrance.description}</Text>
+        {!!fragrance.description && <Text style={s.desc}>{fragrance.description}</Text>}
 
         {/* ── AFFILIATE BUY BUTTONS ── */}
         <View style={s.buySection}>
           <TouchableOpacity style={s.buyToggle} onPress={() => setShowBuy(v => !v)} activeOpacity={0.85}>
-            <Text style={s.buyToggleText}>{showBuy ? '↑ Hide options' : 'Find this fragrance →'}</Text>
+            <Text style={s.buyToggleText}>{showBuy ? t('hide_options') : t('find_this_fragrance')}</Text>
           </TouchableOpacity>
           {showBuy && (
             <View style={s.buyList}>
@@ -116,7 +182,7 @@ export default function FragranceCard({ fragrance, compact = false }: Props) {
                   <Text style={s.buyArrow}>→</Text>
                 </TouchableOpacity>
               ))}
-              <Text style={s.disclosure}>* Affiliate links — Scentia earns a small commission at no extra cost to you.</Text>
+              <Text style={s.disclosure}>{t('affiliate_disclosure')}</Text>
             </View>
           )}
         </View>
@@ -128,6 +194,8 @@ export default function FragranceCard({ fragrance, compact = false }: Props) {
           <Text style={s.reviewText}>{t('reviews_coming_soon')}</Text>
         </View>
       </>}
+
+      <SourceAttribution fragrance={fragrance} />
     </View>
   );
 }
@@ -171,4 +239,8 @@ const s = StyleSheet.create({
   reviewTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
   reviewer: { fontSize: 11, color: colors.charcoal },
   reviewText: { fontSize: 12, color: colors.mid, lineHeight: 18, fontStyle: 'italic' },
+  match: { fontSize: 11, color: colors.accent, marginTop: 6 },
+  legacy: { fontSize: 11, color: colors.light, fontStyle: 'italic', marginTop: 6 },
+  sources: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: spacing.sm, gap: 4 },
+  sourceText: { fontSize: 10, color: colors.light, lineHeight: 14 },
 });
