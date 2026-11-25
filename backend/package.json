@@ -10,7 +10,8 @@
     "logs": "firebase functions:log",
     "test": "jest",
     "test:rules": "firebase emulators:exec --only firestore --project demo-scentia --config ../firebase.json \"jest -c jest.rules.config.js --runInBand\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:contract": "jest -c jest.contract.config.js --runInBand"
   },
   "engines": {
     "node": "20"
