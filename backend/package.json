@@ -10,14 +10,14 @@
     "logs": "firebase functions:log",
     "test": "jest",
     "test:rules": "firebase emulators:exec --only firestore --project demo-scentia --config ../firebase.json \"jest -c jest.rules.config.js --runInBand\"",
-    "typecheck": "tsc --noEmit",
-    "test:contract": "jest -c jest.contract.config.js --runInBand"
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": "20"
   },
   "main": "lib/index.js",
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.24.3",
     "firebase-admin": "^12.1.0",
     "firebase-functions": "^5.0.1",
     "stripe": "^15.12.0",

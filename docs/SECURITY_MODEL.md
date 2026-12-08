@@ -36,9 +36,7 @@ Firestore rules (`backend/firestore/firestore.rules`) are the boundary. Tests:
 | `referrals/{uid}` | create own with fixed terms (`uses 0, maxUses 50, rewardDays 30`); no updates | redemption is server-side |
 | `analytics/*` | create own small events | read admin-only |
 | `admins/*` | read own | never write |
-| `catalog/*` | read `published` records (also signed out, for the web) | write admin-only; Cloud Functions write records |
-| `catalogSubmissions/*` | create own `pending` suggestion (validated shape); read own | admins review via `reviewSubmission` |
-| `sourceCache/*` | nothing | server-only |
+| `catalog/*` | read (signed in) | write admin-only |
 | `stripeEvents/*` | nothing | server-only |
 
 **Server-only fields** on `users/{uid}`: `subscription, subscriptionExpiresAt, favoritesCount,
@@ -49,9 +47,7 @@ stripeSubscriptionId, referredBy, referralCode`.
 
 | Function | Auth | Key checks |
 |---|---|---|
-| `searchFragrances` | signed in | plan limits in a transaction (`rateLimit.ts`), zod input, note ids checked against the vocabulary; ≤ 6 outbound source calls |
-| `reviewSubmission` | admin (`admins/{uid}`) | only `pending` submissions; normalizes before writing the catalog |
-| `refreshCatalog` | scheduled | re-reads only records we already hold |
+| `findFragrances` | signed in | plan limits in a transaction (`rateLimit.ts`), zod input |
 | `applyReferralCode` | signed in | one transaction: not own code, first and only use, account < 7 days, `uses < maxUses` |
 | `createSubscription` | signed in | `priceId` must be one of the three configured prices |
 | `cancelSubscription` | signed in | cancels the subscription id stored on the caller's own doc only |
@@ -63,8 +59,8 @@ stripeSubscriptionId, referredBy, referralCode`.
 
 ## Secrets
 
-- Server secrets: Firebase Secret Manager (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`).
-  `ANTHROPIC_API_KEY` is no longer used (phase 2) and can be deleted from Secret Manager. Non-secret config: `backend/.env` (template `backend/.env.example`).
+- Server secrets: Firebase Secret Manager (`ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`). Non-secret config: `backend/.env` (template `backend/.env.example`).
 - Client config (`EXPO_PUBLIC_*`, `NEXT_PUBLIC_*`) is public by design; security never
   depends on hiding it.
 - Never committed: `.env*`, `google-services.json`, `GoogleService-Info.plist`, service-account

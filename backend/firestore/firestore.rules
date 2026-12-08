@@ -95,30 +95,9 @@ service cloud.firestore {
     }
 
     // ── CATALOG ────────────────────────────────────────────────
-    // Published records are public (also for the web/SEO). Cloud Functions
-    // write them; admins can hide or edit. See docs/DATABASE_SCHEMA.md.
     match /catalog/{id} {
-      allow read:  if resource.data.status == 'published' || isAdmin();
+      allow read:  if isSignedIn();
       allow write: if isAdmin();
-    }
-
-    // Users suggest missing fragrances; admins review them via reviewSubmission.
-    match /catalogSubmissions/{id} {
-      allow read:   if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
-      allow create: if isSignedIn()
-        && incoming().keys().hasAll(['uid', 'name', 'house', 'status', 'createdAt'])
-        && incoming().keys().hasOnly(['uid', 'name', 'house', 'year', 'notes', 'url', 'comment', 'status', 'createdAt'])
-        && incoming().uid == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().createdAt == request.time
-        && isShortString(incoming().name, 200) && incoming().name.size() > 0
-        && isShortString(incoming().house, 200) && incoming().house.size() > 0
-        && (!('year' in incoming()) || (incoming().year is int && incoming().year >= 1700 && incoming().year <= 2100))
-        && (!('url' in incoming()) || isShortString(incoming().url, 500))
-        && (!('comment' in incoming()) || isShortString(incoming().comment, 1000))
-        && (!('notes' in incoming()) || (incoming().notes is map
-              && incoming().notes.keys().hasOnly(['top', 'heart', 'base'])));
-      allow update, delete: if isAdmin();
     }
 
     // ── ANALYTICS ──────────────────────────────────────────────
@@ -133,9 +112,6 @@ service cloud.firestore {
 
     // ── SERVER-ONLY ────────────────────────────────────────────
     match /stripeEvents/{id} {
-      allow read, write: if false;
-    }
-    match /sourceCache/{id} {
       allow read, write: if false;
     }
   }

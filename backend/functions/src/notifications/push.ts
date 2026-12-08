@@ -3,6 +3,7 @@ import * as functions from 'firebase-functions/v2/https';
 import * as scheduler from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
+import fetch from 'node-fetch';
 
 interface ExpoPushMessage {
   to: string;

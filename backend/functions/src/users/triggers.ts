@@ -18,14 +18,8 @@ export const onNewFavorite = functions.onDocumentCreated(
       logger.error('onNewFavorite counter error:', err));
 
     const data = event.data?.data();
+    if (!data?.name || !data?.house) return;
     try {
-      if (typeof data?.catalogId === 'string' && data.catalogId) {
-        const ref = db.doc(`catalog/${data.catalogId}`);
-        if ((await ref.get()).exists) await ref.update({ saveCount: inc(1) });
-        return;
-      }
-      if (!data?.name || !data?.house) return;
-      // Legacy favorites (saved before the catalog existed) only have name + house.
       const q = await db.collection('catalog')
         .where('name', '==', data.name)
         .where('house', '==', data.house)

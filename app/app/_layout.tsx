@@ -67,7 +67,6 @@ export default function RootLayout() {
                 <Stack.Screen name="checkout" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="results" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="suggest" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="referral" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
               </Stack>
               <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />

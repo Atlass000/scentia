@@ -15,15 +15,6 @@ export const onUserDeleted = functionsV1
     try {
       await db.recursiveDelete(db.doc(`users/${uid}`));
       await db.doc(`referrals/${uid}`).delete();
-      // Fragrance suggestions: pending ones are deleted; reviewed ones stay
-      // (they may already be in the catalog) but lose the link to the person.
-      const subs = await db.collection('catalogSubmissions').where('uid', '==', uid).get();
-      const batch = db.batch();
-      subs.docs.forEach((d) => {
-        if (d.get('status') === 'pending') batch.delete(d.ref);
-        else batch.update(d.ref, { uid: admin.firestore.FieldValue.delete(), comment: admin.firestore.FieldValue.delete() });
-      });
-      if (!subs.empty) await batch.commit();
       logger.info(`Cleaned up data for deleted user: ${uid}`);
     } catch (err) {
       logger.error('onUserDeleted cleanup error:', err);

@@ -17,7 +17,6 @@ Not legal advice.
 | Stripe customer/subscription id | `users/{uid}` | Billing | server | account deletion (Stripe keeps its own records) |
 | Referral code / who referred whom | `referrals/{uid}`, `users/{uid}` | Rewards | server | account deletion |
 | Analytics events | `analytics/*` | Product metrics | app | retention to be defined (phase 7) |
-| Fragrance suggestions (uid, comment) | `catalogSubmissions/*` | Grow the catalog | user | account deletion: pending ones deleted, reviewed ones lose `uid` and `comment` |
 
 We do **not** collect phone numbers, precise location, or payment card data (Stripe handles cards).
 
@@ -27,15 +26,14 @@ We do **not** collect phone numbers, precise location, or payment card data (Str
 |---|---|---|
 | Google Firebase (Auth, Firestore, Functions) | all of the above | region `us-central1` → transfer outside Turkey/EU; must be disclosed |
 | Stripe | email, payment data | only for paying users |
-| Scento, Perfume Picks | chosen note names of a search (no name, email or id) when our catalog is thin | fragrance data, see `INTEGRATIONS.md` |
+| Anthropic (Claude API) | chosen notes and filters of a search — no name or email | until phase 3 removes AI from search |
 | Expo push service | push token | |
 
 ## Rights and how we honour them
 
 - **Access / export:** to build (phase 7) — export of `users/{uid}` and subcollections.
 - **Erasure:** deleting the Firebase Auth account triggers `onUserDeleted`, which recursively
-  deletes `users/{uid}` (with favorites and searches) and `referrals/{uid}`, deletes pending
-  `catalogSubmissions` and unlinks reviewed ones. An in-app
+  deletes `users/{uid}` (with favorites and searches) and `referrals/{uid}`. An in-app
   "delete my account" button is required by the App Store and is planned for phase 7.
 - **Correction:** users edit their profile fields in the app.
 

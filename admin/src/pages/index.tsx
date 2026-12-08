@@ -139,7 +139,6 @@ function AdminLayout({ children, title }: { children: React.ReactNode; title: st
             { label: 'Dashboard', icon: '◈', href: '/' },
             { label: 'Users', icon: '○', href: '/users' },
             { label: 'Catalog', icon: '◉', href: '/catalog' },
-            { label: 'Submissions', icon: '◎', href: '/submissions' },
             { label: 'Orders', icon: '◇', href: '/orders' },
             { label: 'Analytics', icon: '◫', href: '/analytics' },
             { label: 'Settings', icon: '◌', href: '/settings' },

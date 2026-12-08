@@ -6,12 +6,12 @@ import { useTheme } from '../src/hooks/useTheme';
 
 const SECTIONS = [
   { title: 'Information We Collect', body: 'We collect information you provide when creating an account (name, email) and information generated through your use of the app (searches, favorites, subscription status). We do not collect precise location data or contacts.' },
-  { title: 'How We Use Your Information', body: 'Your information is used to provide and personalize the Scentia service, process subscription payments via Stripe, find fragrances that match the notes you choose, and improve our matching. We do not sell your personal information to third parties.' },
-  { title: 'Fragrance Data', body: 'Recommendations come from the Scentia fragrance catalog, built from public fragrance databases (Scento, Perfume Picks) and community suggestions, each credited on the fragrance page. When our catalog has too few matches, the notes you chose (never your name or email) are sent to these databases to look for more.' },
+  { title: 'How We Use Your Information', body: 'Your information is used to provide and personalize the Scentia service, process subscription payments via Stripe, generate AI fragrance recommendations, and improve our algorithms. We do not sell your personal information to third parties.' },
+  { title: 'AI Recommendations', body: 'Fragrance recommendations are generated using the Anthropic Claude API. Your search parameters are sent to Anthropic\'s servers to generate recommendations. We do not send personally identifiable information with these requests.' },
   { title: 'Affiliate Links', body: 'Scentia participates in affiliate programs including Amazon Associates. When you click a purchase link and make a purchase, we may earn a commission at no additional cost to you. This does not affect which fragrances we recommend.' },
   { title: 'Payment Information', body: 'Subscription payments are processed by Stripe. Scentia does not store your credit card information. Please review Stripe\'s privacy policy at stripe.com/privacy.' },
   { title: 'Data Retention', body: 'Your account data is retained as long as your account is active. You may delete your account at any time from the Profile screen. Upon deletion, your personal data is permanently removed within 30 days.' },
-  { title: 'Third-Party Services', body: 'Scentia uses Firebase (Google) for authentication and database, Scento and Perfume Picks for fragrance data, and Stripe for payment processing. Each service has its own privacy policy.' },
+  { title: 'Third-Party Services', body: 'Scentia uses Firebase (Google) for authentication and database, Anthropic for AI recommendations, and Stripe for payment processing. Each service has its own privacy policy.' },
   { title: 'Contact', body: 'For privacy questions: privacy@scentia.app' },
 ];
 

@@ -10,10 +10,7 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import {
-  doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, serverTimestamp, increment,
-  collection, query, where, orderBy, limit,
-} from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, serverTimestamp, increment } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -230,75 +227,8 @@ describe('server-only collections', () => {
     await assertFails(setDoc(doc(as(ALICE), 'stripeEvents', 'evt_1'), { processed: true }));
   });
 
-  test('clients cannot read or write the source cache', async () => {
-    await assertFails(getDoc(doc(as(ALICE), 'sourceCache', 'k1')));
-    await assertFails(setDoc(doc(as(ALICE), 'sourceCache', 'k1'), { ids: [] }));
-  });
-});
-
-describe('catalog', () => {
-  beforeEach(async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      const db = ctx.firestore();
-      await setDoc(doc(db, 'catalog', 'tom-ford--oud-wood'), { name: 'Oud Wood', house: 'Tom Ford', status: 'published', saveCount: 3 });
-      await setDoc(doc(db, 'catalog', 'hidden--one'), { name: 'Hidden', house: 'X', status: 'hidden', saveCount: 0 });
-    });
-  });
-
-  test('published records are public (also signed out, for the web)', async () => {
-    await assertSucceeds(getDoc(doc(anon(), 'catalog', 'tom-ford--oud-wood')));
-    await assertSucceeds(getDoc(doc(as(ALICE), 'catalog', 'tom-ford--oud-wood')));
-  });
-
-  test('a published-only query is allowed', async () => {
-    await assertSucceeds(getDocs(query(collection(anon(), 'catalog'), where('status', '==', 'published'), orderBy('saveCount', 'desc'), limit(5))));
-  });
-
-  test('hidden records are visible to admins only', async () => {
-    await assertFails(getDoc(doc(as(ALICE), 'catalog', 'hidden--one')));
-    await assertSucceeds(getDoc(doc(as(ADMIN), 'catalog', 'hidden--one')));
-  });
-
-  test('only admins write the catalog', async () => {
-    await assertFails(setDoc(doc(as(ALICE), 'catalog', 'x--y'), { name: 'y', house: 'x', status: 'published' }));
-    await assertFails(updateDoc(doc(as(ALICE), 'catalog', 'tom-ford--oud-wood'), { saveCount: 999 }));
-    await assertSucceeds(updateDoc(doc(as(ADMIN), 'catalog', 'tom-ford--oud-wood'), { status: 'hidden' }));
-  });
-});
-
-describe('catalogSubmissions', () => {
-  const suggestion = (uid: string) => ({
-    uid, name: 'Oud Satin Mood', house: 'Maison Francis Kurkdjian', year: 2015,
-    notes: { top: ['Violet'], heart: ['Rose', 'Oud'], base: ['Vanilla', 'Benzoin'] },
-    comment: 'Missing from search', status: 'pending', createdAt: serverTimestamp(),
-  });
-
-  test('a signed-in user can suggest a fragrance', async () => {
-    await assertSucceeds(setDoc(doc(as(ALICE), 'catalogSubmissions', 's1'), suggestion(ALICE)));
-  });
-
-  test('cannot suggest on behalf of someone else or pre-approve it', async () => {
-    await assertFails(setDoc(doc(as(ALICE), 'catalogSubmissions', 's2'), suggestion(BOB)));
-    await assertFails(setDoc(doc(as(ALICE), 'catalogSubmissions', 's3'), { ...suggestion(ALICE), status: 'approved' }));
-  });
-
-  test('name and house are required; extra fields are rejected', async () => {
-    const { name, ...noName } = suggestion(ALICE);
-    await assertFails(setDoc(doc(as(ALICE), 'catalogSubmissions', 's4'), noName));
-    await assertFails(setDoc(doc(as(ALICE), 'catalogSubmissions', 's5'), { ...suggestion(ALICE), catalogId: 'x' }));
-  });
-
-  test('users read only their own suggestions and cannot edit them', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'catalogSubmissions', 'mine'), { ...suggestion(ALICE), createdAt: new Date() });
-    });
-    await assertSucceeds(getDoc(doc(as(ALICE), 'catalogSubmissions', 'mine')));
-    await assertFails(getDoc(doc(as(BOB), 'catalogSubmissions', 'mine')));
-    await assertFails(updateDoc(doc(as(ALICE), 'catalogSubmissions', 'mine'), { status: 'approved' }));
-    await assertSucceeds(getDoc(doc(as(ADMIN), 'catalogSubmissions', 'mine')));
-  });
-
-  test('signed-out users cannot suggest', async () => {
-    await assertFails(setDoc(doc(anon(), 'catalogSubmissions', 's6'), suggestion('nobody')));
+  test('catalog is readable by signed-in users but not writable', async () => {
+    await assertSucceeds(getDoc(doc(as(ALICE), 'catalog', 'c1')));
+    await assertFails(setDoc(doc(as(ALICE), 'catalog', 'c1'), { name: 'x' }));
   });
 });

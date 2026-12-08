@@ -53,11 +53,6 @@ CI (`.github/workflows/ci.yml`) runs all of the above on every PR. A PR is merge
 - Pure logic goes in small Firebase-free modules with unit tests next to them
   (`*.test.ts`), e.g. `functions/src/referrals/eligibility.ts`, `functions/src/payments/plans.ts`.
 - User-facing strings go through `t()` in `app/src/i18n` (Turkish and English at minimum).
-- Note vocabulary: edit `backend/functions/src/catalog/notes.json`, copy it to
-  `app/src/constants/notes.json` (a test checks they are identical). See `docs/GLOSSARY.md`.
-- Catalog data is only ever what a source gave: missing fields stay missing (`catalog/merge.ts`).
-- Source adapters must stay on-demand and rate-limited; check `docs/INTEGRATIONS.md` before
-  adding calls. `npm run test:contract -w backend` hits the real services.
 - Plan limits live in `backend/functions/src/utils/rateLimit.ts` (enforced) and are mirrored in
   `app/src/constants/planLimits.ts` (UI). Change both together.
 
