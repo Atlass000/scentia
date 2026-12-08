@@ -52,12 +52,10 @@ firebase use --add   # scentia-app seç
 
 ---
 
-## ADIM 2 — Anthropic API Key (2 dakika)
+## ADIM 2 — (artık gerekmiyor)
 
-```bash
-# https://console.anthropic.com → API Keys → Create key
-firebase functions:secrets:set ANTHROPIC_API_KEY
-```
+Aşama 2'den itibaren arama kendi kataloğumuzla çalışıyor; Anthropic API anahtarı gerekmez.
+Daha önce eklediysen silebilirsin: `firebase functions:secrets:destroy ANTHROPIC_API_KEY`
 
 ---
 

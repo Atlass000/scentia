@@ -6,9 +6,10 @@ import { router } from 'expo-router';
 import { useFinderStore } from '../src/store';
 import FragranceCard from '../src/components/fragrance/FragranceCard';
 import { useTheme } from '../src/hooks/useTheme';
+import { t } from '../src/i18n';
 
 export default function ResultsScreen() {
-  const { results, reset } = useFinderStore();
+  const { results, reset, selectedNotes } = useFinderStore();
   const { colors: c, spacing: sp } = useTheme();
   const fade = useRef(new Animated.Value(0)).current;
 
@@ -20,9 +21,13 @@ export default function ResultsScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={['top']}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 40 }}>
-          <Text style={{ fontFamily: 'Georgia', fontSize: 22, color: c.charcoal }}>No results found</Text>
+          <Text style={{ fontFamily: 'Georgia', fontSize: 22, color: c.charcoal }}>{t('no_results_title')}</Text>
+          <Text style={{ fontSize: 13, color: c.mid, textAlign: 'center', lineHeight: 20 }}>{t('no_results_body')}</Text>
           <TouchableOpacity style={{ backgroundColor: c.black, paddingVertical: 16, paddingHorizontal: 40 }} onPress={() => router.back()}>
-            <Text style={{ fontSize: 10, letterSpacing: 3, textTransform: 'uppercase', color: c.surface }}>Try Again</Text>
+            <Text style={{ fontSize: 10, letterSpacing: 3, textTransform: 'uppercase', color: c.surface }}>{t('try_again')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/suggest')}>
+            <Text style={{ fontSize: 12, color: c.mid, textDecorationLine: 'underline' }}>{t('suggest_cta')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -44,23 +49,31 @@ export default function ResultsScreen() {
         </View>
 
         <Text style={{ fontSize: 11, color: c.mid, letterSpacing: 1, padding: sp.lg, paddingBottom: sp.md }}>
-          {results.length} fragrance{results.length !== 1 ? 's' : ''} matched your profile
+          {t('fragrances_matched', results.length)}
         </Text>
 
         <View style={{ paddingHorizontal: sp.lg, gap: 12 }}>
-          {results.map((frag, i) => (
-            <TouchableOpacity key={i} onPress={() => router.push(`/fragrance/${i}` as any)} activeOpacity={0.95}>
-              <FragranceCard fragrance={frag} />
-            </TouchableOpacity>
+          {results.map((r) => (
+            <FragranceCard
+              key={r.fragrance.id}
+              fragrance={r.fragrance}
+              compact
+              match={{ matched: r.matchedNoteIds.length, total: selectedNotes.length }}
+              onPress={() => router.push({ pathname: '/fragrance/[id]', params: { id: r.fragrance.id } } as any)}
+            />
           ))}
         </View>
+
+        <TouchableOpacity onPress={() => router.push('/suggest')} style={{ alignItems: 'center', marginTop: sp.lg }}>
+          <Text style={{ fontSize: 12, color: c.mid, textDecorationLine: 'underline' }}>{t('suggest_cta')}</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={{ margin: sp.lg, marginTop: sp.xl, borderWidth: 1, borderColor: c.border, paddingVertical: 16, alignItems: 'center' }}
           onPress={() => { reset(); router.replace('/(tabs)/finder'); }}
           activeOpacity={0.8}
         >
-          <Text style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: c.mid }}>Start New Search</Text>
+          <Text style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: c.mid }}>{t('new_search')}</Text>
         </TouchableOpacity>
 
       </Animated.ScrollView>

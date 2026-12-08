@@ -1,17 +1,15 @@
 // src/services/shareService.ts
 import { Share } from 'react-native';
 import type { Fragrance } from './fragranceService';
+import { noteLabels } from './notes';
 
 // Share a single fragrance
 export async function shareFragrance(fragrance: Fragrance): Promise<void> {
-  const stars = '★'.repeat(fragrance.longevity) + '☆'.repeat(5 - fragrance.longevity);
+  const n = fragrance.notes;
+  const tiers = [n.top, n.heart, n.base].filter((t) => t.length).map(noteLabels);
   const message = [
     `${fragrance.name} by ${fragrance.house}`,
-    `${fragrance.type} · Longevity: ${stars}`,
-    '',
-    `Notes: ${fragrance.topNotes} → ${fragrance.heartNotes} → ${fragrance.baseNotes}`,
-    '',
-    `"${fragrance.description}"`,
+    ...(tiers.length ? ['', `Notes: ${tiers.join(' → ')}`] : []),
     '',
     `Discovered via Scentia — The Art of Personal Fragrance`,
     `https://scentia.app`,
@@ -25,7 +23,7 @@ export async function shareFragrance(fragrance: Fragrance): Promise<void> {
 
 // Share multiple results
 export async function shareResults(fragrances: Fragrance[], notes: string[]): Promise<void> {
-  const noteList = notes.slice(0, 5).join(', ');
+  const noteList = noteLabels(notes.slice(0, 5));
   const fragList = fragrances.map(f => `• ${f.name} by ${f.house}`).join('\n');
 
   const message = [

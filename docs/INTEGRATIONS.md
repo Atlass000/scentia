@@ -1,0 +1,53 @@
+# Integrations
+
+Every external service Scentia talks to, what we send, what we may do with the answer, and
+the terms that allow it. **A data source is not used until it is listed here.**
+Last updated: 2026-11-25.
+
+## Fragrance data sources
+
+| | Scento | Perfume Picks |
+|---|---|---|
+| What | Verified perfume database (≈1,400 perfumes; pyramids from houses / authorized retailers) | Fragrance database (≈10,000+), MCP server |
+| Endpoint | `https://www.scento.com/api/perfume/v1` (REST, no key) | `https://jdkwlwyysgofljkobpmr.supabase.co/functions/v1/mcp` (MCP over HTTP) |
+| Adapter | `backend/functions/src/catalog/sources/scento.ts` | `.../sources/perfumePicks.ts` |
+| Calls we make | `GET /materials/match?materials=a,b` (≤ 4), `GET /perfumes?q=`, `GET /perfumes/{slug}` | `tools/call search_fragrances {query, limit≤10}`, `get_fragrance {slug_or_name}` |
+| Terms (checked 2026-11-25) | ToS §22: may build tools that read from it; may not overload it or "copy it wholesale to rebuild a competing catalogue"; no attribution clause, answers link to scento.com | "Quote freely with attribution: Source: Perfume Picks — Fragrance DNA & Collection Journal (perfumepicks.app)"; commercial use not addressed; 60 calls/minute |
+| How we comply | Only on demand for a user's search (≤ 6 source calls per search, 7-day cache), ~1 req/s, no crawling; every record links to its scento.com page | Same on-demand pattern, ≤ 1 req/1.1 s, attribution on every record; **written permission requested** (see below) |
+| Attribution shown | "Data: Scento (scento.com)" + link | "Source: Perfume Picks — Fragrance DNA & Collection Journal (perfumepicks.app)" |
+| What we never use | — | MSRP/prices, community scores (until permission covers them) |
+
+Contract tests (`backend/test/contract`, workflow `contract.yml`) call both services on every
+adapter change and weekly, and record the real responses. First live run: 2026-11-25, both green.
+
+### Not used (and why)
+
+| Source | Reason |
+|---|---|
+| Fragrantica | No API; terms forbid scraping and AI/retrieval use without written consent |
+| Parfumo-derived datasets (Kaggle, TidyTuesday) | Scraped from Parfumo; no licence for our use |
+| FragDB, Fragella, Fraganty | Paid beyond tiny free tiers; some derived from Fragrantica |
+| ScentRev, ScentVerdict | Terms unclear — permission requested before use |
+| Aromatheca (CC BY 4.0) | Project is being rebuilt, no data dump available yet; revisit |
+
+### Permission requests
+
+| Source | Sent | Answer |
+|---|---|---|
+| Perfume Picks | _pending — Atlas sends_ | |
+| ScentVerdict | _pending_ | |
+| ScentRev | _pending_ | |
+
+When a source grants bulk use, add an import path (scheduled, rate-limited) and record the
+licence text here before enabling it.
+
+## Other services
+
+| Service | Data sent | Purpose |
+|---|---|---|
+| Firebase (Auth, Firestore, Functions, Hosting) | all app data | backend |
+| Stripe | email, payment details (Stripe-hosted) | subscriptions |
+| Expo push | push token | notifications |
+| Store search links (Amazon, Notino, FragranceNet) | fragrance name in the URL, opened by the user | where to buy (affiliate) |
+
+Anthropic (Claude API) is **no longer used** (removed in phase 2; search is our own ranking).
