@@ -9,8 +9,14 @@
     "target": "es2017",
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "rootDir": "functions/src"
   },
   "compileOnSave": true,
-  "include": ["src"]
+  "include": [
+    "functions/src"
+  ],
+  "exclude": [
+    "functions/src/**/*.test.ts"
+  ]
 }

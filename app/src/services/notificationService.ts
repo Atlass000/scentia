@@ -109,6 +109,6 @@ export async function scheduleLocalNotification(
 ) {
   await Notifications.scheduleNotificationAsync({
     content: { title, body, sound: 'default' },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: delaySeconds },
+    trigger: { seconds: delaySeconds }, // expo-notifications 0.28 (SDK 51) API
   });
 }

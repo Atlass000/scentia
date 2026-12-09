@@ -6,25 +6,29 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Toast from 'react-native-toast-message';
 import { useFinderStore, useAuthStore } from '../../src/store';
-import { findFragrances } from '../../src/services/aiService';
-import { saveSearchHistory } from '../../src/services/fragranceService';
-import { NOTE_CATEGORIES, INTENSITY_DIMENSIONS } from '../../src/services/aiService';
+import { searchFragrances, saveSearchHistory } from '../../src/services/fragranceService';
+import { NOTE_FAMILIES, noteLabel } from '../../src/services/notes';
 import { usePlanLimits } from '../../src/hooks/usePlanLimits';
 import SearchLoader from '../../src/components/common/SearchLoader';
 import { colors, spacing, typography } from '../../src/theme';
+import { t } from '../../src/i18n';
 
 export default function FinderScreen() {
-  const [openCategory, setOpenCategory] = useState<string | null>('floral');
-  const { selectedNotes, intensities, preference, season, toggleNote, setIntensity, setPreference, setSeason, setResults, setSearching, isSearching, getSearchParams } = useFinderStore();
+  const [openCategory, setOpenCategory] = useState<string | null>(NOTE_FAMILIES[0]?.id ?? null);
+  const { selectedNotes, preference, toggleNote, setPreference, setResults, setSearching, isSearching, getSearchParams } = useFinderStore();
   const { user } = useAuthStore();
-  const { canSearch, searchesLeft, isPremium } = usePlanLimits();
+  const { canSearch, searchesLeft, isPremium, maxSearchesPerDay, maxSearchesPerMonth } = usePlanLimits();
 
   async function handleFind() {
+    if (!selectedNotes.length) {
+      Toast.show({ type: 'info', text1: t('pick_a_note') });
+      return;
+    }
     if (!canSearch) {
       Alert.alert(
-        'Search limit reached',
-        isPremium ? 'Daily limit reached. Try again tomorrow.' : `You have used all ${3} free searches this month.\nUpgrade to Essential ($4.99/mo) for 20 searches.`,
-        [{ text: 'Later', style: 'cancel' }, { text: 'Upgrade', onPress: () => router.push('/checkout') }]
+        t('limit_title'),
+        isPremium ? t('limit_body_paid') : t('limit_body_free', maxSearchesPerDay, maxSearchesPerMonth),
+        [{ text: t('later'), style: 'cancel' }, { text: t('upgrade'), onPress: () => router.push('/checkout') }]
       );
       return;
     }
@@ -32,12 +36,12 @@ export default function FinderScreen() {
     setSearching(true);
     try {
       const params = getSearchParams();
-      const results = await findFragrances(params);
+      const results = await searchFragrances(params);
       setResults(results);
-      if (user) await saveSearchHistory(user.uid, params, results);
+      if (user) await saveSearchHistory(user.uid, params, results).catch(() => {});
       router.push('/results');
     } catch (e: any) {
-      const msg = e?.message?.includes('limit') ? e.message : 'Something went wrong. Please try again.';
+      const msg = e?.code === 'functions/resource-exhausted' && e?.message ? e.message : t('err_generic');
       Toast.show({ type: 'error', text1: msg });
     } finally {
       setSearching(false);
@@ -50,31 +54,32 @@ export default function FinderScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
         <View style={s.header}>
-          <Text style={s.eyebrow}>Fragrance Finder</Text>
+          <Text style={s.eyebrow}>{t('finder_label')}</Text>
           <Text style={s.title}>Compose your{'\n'}<Text style={s.italic}>signature.</Text></Text>
           {!isPremium && (
             <TouchableOpacity style={s.limitBadge} onPress={() => router.push('/checkout')}>
-              <Text style={s.limitText}>{searchesLeft} free search{searchesLeft !== 1 ? 'es' : ''} left this month · Upgrade →</Text>
+              <Text style={s.limitText}>{t('searches_left', searchesLeft)}</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {/* Step 1 */}
         <View style={s.step}>
-          <View style={s.stepHead}><Text style={s.stepNum}>01</Text><View><Text style={s.stepTitle}>Choose Notes</Text><Text style={s.stepSub}>Tap to select what you love</Text></View></View>
-          {NOTE_CATEGORIES.map(cat => (
+          <View style={s.stepHead}><Text style={s.stepNum}>01</Text><View><Text style={s.stepTitle}>{t('finder_choose_notes')}</Text><Text style={s.stepSub}>{t('finder_choose_sub')}</Text></View></View>
+          {NOTE_FAMILIES.map(cat => (
             <View key={cat.id}>
               <TouchableOpacity style={s.catRow} onPress={() => setOpenCategory(openCategory === cat.id ? null : cat.id)} activeOpacity={0.7}>
-                <Text style={s.catLabel}>{cat.emoji}  {cat.label}</Text>
+                <Text style={s.catLabel}>{cat.icon}  {cat.label}</Text>
                 <Text style={s.catArrow}>{openCategory === cat.id ? '↑' : '↓'}</Text>
               </TouchableOpacity>
               {openCategory === cat.id && (
                 <View style={s.noteGrid}>
                   {cat.notes.map(note => {
-                    const sel = selectedNotes.includes(note);
+                    const sel = selectedNotes.includes(note.id);
                     return (
-                      <TouchableOpacity key={note} style={[s.chip, sel && s.chipSel]} onPress={() => { toggleNote(note); Haptics.selectionAsync(); }} activeOpacity={0.8}>
-                        <Text style={[s.chipText, sel && s.chipTextSel]}>{note}</Text>
+                      <TouchableOpacity key={note.id} style={[s.chip, sel && s.chipSel]} onPress={() => { toggleNote(note.id); Haptics.selectionAsync(); }} activeOpacity={0.8}
+                        accessibilityRole="checkbox" accessibilityState={{ checked: sel }}>
+                        <Text style={[s.chipText, sel && s.chipTextSel]}>{note.label}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -84,60 +89,32 @@ export default function FinderScreen() {
           ))}
           {selectedNotes.length > 0 && (
             <View style={s.selRow}>
-              <Text style={s.selCount}>{selectedNotes.length} selected</Text>
-              <Text style={s.selList}>{selectedNotes.slice(0, 5).join(' · ')}{selectedNotes.length > 5 ? ` +${selectedNotes.length - 5}` : ''}</Text>
+              <Text style={s.selCount}>{t('selected_count', selectedNotes.length)}</Text>
+              <Text style={s.selList}>{selectedNotes.slice(0, 5).map(noteLabel).join(' · ')}{selectedNotes.length > 5 ? ` +${selectedNotes.length - 5}` : ''}</Text>
             </View>
           )}
         </View>
 
-        {/* Step 2 */}
+        {/* Step 2 — intensity and season arrive with the phase-3 engine; until then they are not shown. */}
         <View style={s.step}>
-          <View style={s.stepHead}><Text style={s.stepNum}>02</Text><View><Text style={s.stepTitle}>Set Intensity</Text><Text style={s.stepSub}>Dial in the character</Text></View></View>
-          {INTENSITY_DIMENSIONS.map(dim => (
-            <View key={dim.id} style={s.sliderRow}>
-              <View style={s.sliderTop}><Text style={s.sliderLabel}>{dim.label}</Text><Text style={s.sliderVal}>{intensities[dim.id] ?? 5}</Text></View>
-              <View style={s.sliderTrackWrap}>
-                <Text style={s.sliderEnd}>{dim.low}</Text>
-                <View style={s.sliderTrack}>
-                  <View style={[s.sliderFill, { width: `${((intensities[dim.id] ?? 5) - 1) / 9 * 100}%` as any }]} />
-                </View>
-                <Text style={s.sliderEnd}>{dim.high}</Text>
-              </View>
-              <View style={s.sliderBtns}>
-                {[1,2,3,4,5,6,7,8,9,10].map(v => (
-                  <TouchableOpacity key={v} style={[s.sliderBtn, (intensities[dim.id] ?? 5) === v && s.sliderBtnSel]} onPress={() => setIntensity(dim.id, v)}>
-                    <Text style={[s.sliderBtnText, (intensities[dim.id] ?? 5) === v && s.sliderBtnTextSel]}>{v}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Step 3 */}
-        <View style={s.step}>
-          <View style={s.stepHead}><Text style={s.stepNum}>03</Text><View><Text style={s.stepTitle}>Preferences</Text><Text style={s.stepSub}>Fine-tune your match</Text></View></View>
-          <Text style={s.prefLabel}>Type</Text>
+          <View style={s.stepHead}><Text style={s.stepNum}>02</Text><View><Text style={s.stepTitle}>{t('finder_prefs')}</Text><Text style={s.stepSub}>{t('finder_prefs_sub')}</Text></View></View>
+          <Text style={s.prefLabel}>{t('type_label')}</Text>
           <View style={s.chipRow}>
             {(['both', 'niche', 'designer'] as const).map(p => (
               <TouchableOpacity key={p} style={[s.chip, preference === p && s.chipSel]} onPress={() => setPreference(p)} activeOpacity={0.8}>
-                <Text style={[s.chipText, preference === p && s.chipTextSel]}>{p === 'both' ? 'Both' : p === 'niche' ? 'Niche Only' : 'Designer'}</Text>
+                <Text style={[s.chipText, preference === p && s.chipTextSel]}>{p === 'both' ? t('type_both') : p === 'niche' ? t('type_niche') : t('type_designer')}</Text>
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={[s.prefLabel, { marginTop: spacing.lg }]}>Season</Text>
-          <View style={s.chipRow}>
-            {(['any', 'spring', 'summer', 'autumn', 'winter'] as const).map(ss => (
-              <TouchableOpacity key={ss} style={[s.chip, season === ss && s.chipSel]} onPress={() => setSeason(ss)} activeOpacity={0.8}>
-                <Text style={[s.chipText, season === ss && s.chipTextSel]}>{ss === 'any' ? 'All' : ss.charAt(0).toUpperCase() + ss.slice(1)}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Text style={s.soon}>{t('finder_more_soon')}</Text>
         </View>
 
         <View style={s.findWrap}>
-          <TouchableOpacity style={[s.findBtn, !canSearch && s.findBtnOff]} onPress={handleFind} activeOpacity={0.85}>
-            <Text style={s.findBtnText}>Discover My Fragrances →</Text>
+          <TouchableOpacity style={[s.findBtn, (!canSearch || !selectedNotes.length) && s.findBtnOff]} onPress={handleFind} activeOpacity={0.85}>
+            <Text style={s.findBtnText}>{t('finder_discover')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/suggest')} style={s.suggest}>
+            <Text style={s.suggestText}>{t('suggest_cta')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -189,4 +166,7 @@ const s = StyleSheet.create({
   findBtn: { backgroundColor: colors.black, paddingVertical: 18, alignItems: 'center' },
   findBtnOff: { backgroundColor: colors.mid },
   findBtnText: { ...typography.label, color: colors.white, letterSpacing: 3 },
+  soon: { fontSize: 11, color: colors.light, fontStyle: 'italic', marginTop: spacing.md },
+  suggest: { alignItems: 'center', paddingVertical: spacing.md },
+  suggestText: { fontSize: 12, color: colors.mid, textDecorationLine: 'underline' },
 });

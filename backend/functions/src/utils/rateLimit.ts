@@ -1,10 +1,11 @@
 // backend/functions/src/utils/rateLimit.ts
 import * as admin from 'firebase-admin';
-import * as logger from 'firebase-functions/logger';
 
-const LIMITS = {
-  free:      { daily: 5,   monthly: 3  },
-  essential: { daily: 10,  monthly: 20 },
+// Searches per plan. Keep in sync with app/src/constants/planLimits.ts (UI only);
+// this table is the one that is enforced.
+export const LIMITS = {
+  free:      { daily: 3,   monthly: 15 },
+  essential: { daily: 10,  monthly: 100 },
   premium:   { daily: 100, monthly: Infinity },
 };
 

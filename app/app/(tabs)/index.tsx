@@ -8,6 +8,7 @@ import { useAuthStore } from '../../src/store';
 import { getPopularFragrances } from '../../src/services/fragranceService';
 import { useTheme } from '../../src/hooks/useTheme';
 import FragranceCard from '../../src/components/fragrance/FragranceCard';
+import { NOTE_FAMILIES } from '../../src/services/notes';
 
 export default function HomeScreen() {
   const { profile } = useAuthStore();
@@ -49,7 +50,7 @@ export default function HomeScreen() {
             Compose your{'\n'}<Text style={{ fontStyle: 'italic', color: c.accent }}>signature.</Text>
           </Text>
           <Text style={{ fontSize: 13, color: c.mid, lineHeight: 20, marginBottom: 24 }}>
-            Select notes, set intensity, and let Scentia find your perfect fragrance.
+            Select the notes you love and Scentia finds real fragrances that contain them.
           </Text>
           <TouchableOpacity
             style={[styles.heroBtn, { backgroundColor: c.black }]}
@@ -64,7 +65,7 @@ export default function HomeScreen() {
 
         {/* Stats */}
         <View style={[styles.statsRow, { marginHorizontal: sp.lg, marginBottom: sp.lg, backgroundColor: c.border }]}>
-          {[['4K+', 'Fragrances'], ['240', 'Houses'], ['180', 'Notes']].map(([num, lbl]) => (
+          {[[String(NOTE_FAMILIES.length), 'Families'], [String(NOTE_FAMILIES.reduce((n, f) => n + f.notes.length, 0)), 'Notes'], ['2', 'Sources']].map(([num, lbl]) => (
             <View key={lbl} style={[styles.statBox, { backgroundColor: c.surface }]}>
               <Text style={{ fontFamily: 'Georgia', fontSize: 24, color: c.black, marginBottom: 4 }}>{num}</Text>
               <Text style={{ fontSize: 9, letterSpacing: 2, textTransform: 'uppercase', color: c.light }}>{lbl}</Text>
@@ -80,7 +81,10 @@ export default function HomeScreen() {
               Popular{'\n'}<Text style={{ fontStyle: 'italic', color: c.accent }}>this week.</Text>
             </Text>
             <View style={{ gap: 12 }}>
-              {popular.map((frag, i) => <FragranceCard key={i} fragrance={frag} compact />)}
+              {popular.map((frag) => (
+                <FragranceCard key={frag.id} fragrance={frag} compact
+                  onPress={() => router.push({ pathname: '/fragrance/[id]', params: { id: frag.id } } as any)} />
+              ))}
             </View>
           </View>
         )}

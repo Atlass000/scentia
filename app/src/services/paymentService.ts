@@ -6,7 +6,7 @@ export const PLANS = [
   {
     id: 'essential_monthly',
     name: 'Essential',
-    description: '20 searches/month, unlimited favorites',
+    description: '100 searches/month, unlimited favorites',
     price: 499,
     currency: 'usd',
     type: 'subscription' as const,
@@ -42,9 +42,10 @@ export async function createSubscription(priceId: string): Promise<{ subscriptio
   return result.data;
 }
 
-export async function cancelSubscription(subscriptionId: string): Promise<void> {
-  const fn = httpsCallable<{ subscriptionId: string }, void>(functions, 'cancelSubscription');
-  await fn({ subscriptionId });
+// Cancels the signed-in user's own subscription (the server looks up which one).
+export async function cancelSubscription(): Promise<void> {
+  const fn = httpsCallable<void, { success: boolean }>(functions, 'cancelSubscription');
+  await fn();
 }
 
 export async function getSubscriptionStatus(): Promise<{ active: boolean; plan: string; expiresAt?: number }> {

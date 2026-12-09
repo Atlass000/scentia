@@ -1,34 +1,28 @@
 // src/services/analyticsService.ts
 // Firebase Analytics event tracking — tüm önemli kullanıcı aksiyonları
 
-// NOT: Expo ile Firebase Analytics için @react-native-firebase/analytics kullanılmalı.
-// Web SDK'da Analytics desteği sınırlı, bu yüzden native modül tercih edilir.
-// Kurulum: expo install @react-native-firebase/analytics
 
 let analytics: any = null;
 
+// Analytics provider is chosen in phase 7 (observability). Until then events are
+// only logged in development. Metro resolves imports at build time, so an
+// optional native module cannot be imported conditionally here.
 async function getAnalytics() {
   if (analytics) return analytics;
-  try {
-    const mod = await import('@react-native-firebase/analytics');
-    analytics = mod.default();
-  } catch {
-    // Analytics not installed — log to console in dev
-    analytics = {
-      logEvent: (name: string, params: object) => {
-        if (__DEV__) console.log(`[Analytics] ${name}`, params);
-      },
-      setUserProperties: (props: object) => {
-        if (__DEV__) console.log(`[Analytics] setUserProperties`, props);
-      },
-      setUserId: (id: string) => {
-        if (__DEV__) console.log(`[Analytics] setUserId`, id);
-      },
-      logScreenView: (params: object) => {
-        if (__DEV__) console.log(`[Analytics] screenView`, params);
-      },
-    };
-  }
+  analytics = {
+    logEvent: (name: string, params: object) => {
+      if (__DEV__) console.log(`[Analytics] ${name}`, params);
+    },
+    setUserProperties: (props: object) => {
+      if (__DEV__) console.log(`[Analytics] setUserProperties`, props);
+    },
+    setUserId: (id: string) => {
+      if (__DEV__) console.log(`[Analytics] setUserId`, id);
+    },
+    logScreenView: (params: object) => {
+      if (__DEV__) console.log(`[Analytics] screenView`, params);
+    },
+  };
   return analytics;
 }
 

@@ -2,8 +2,9 @@
 import * as admin from 'firebase-admin';
 admin.initializeApp();
 
-export { findFragrances } from './ai/findFragrances';
+export { searchFragrances, refreshCatalog, reviewSubmission } from './catalog/functions';
 export { createSubscription, cancelSubscription, getSubscriptionStatus, stripeWebhook } from './payments/stripe';
 export { onUserDeleted } from './users/cleanup';
-export { onNewFavorite } from './users/triggers';
+export { onNewFavorite, onFavoriteRemoved } from './users/triggers';
+export { applyReferralCode } from './referrals/applyReferralCode';
 export { sendWeeklyRecommendations, sendReEngagementPush, sendManualPush } from './notifications/push';

@@ -106,7 +106,7 @@ export default function ProfileScreen() {
               ✦ {isPremium ? 'Premium' : 'Essential'} Active
             </Text>
             <Text style={{ fontSize: 12, color: c.mid, marginTop: 4 }}>
-              {isPremium ? 'Unlimited searches · Full catalog' : '20 searches/month · Unlimited favorites'}
+              {isPremium ? 'Unlimited searches · Full catalog' : '100 searches/month · Unlimited favorites'}
             </Text>
           </View>
         )}

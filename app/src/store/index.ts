@@ -4,7 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { MMKV } from 'react-native-mmkv';
 import type { User } from 'firebase/auth';
 import type { UserProfile } from '../services/authService';
-import type { Fragrance, SearchParams } from '../services/fragranceService';
+import type { Fragrance, RankedFragrance, SearchParams } from '../services/fragranceService';
 
 // MMKV storage adapter for Zustand persist
 const storage = new MMKV({ id: 'scentia-store' });
@@ -46,59 +46,35 @@ export const useAuthStore = create<AuthState>()(
 
 // ── FINDER STORE ──────────────────────────────────────────────
 interface FinderState {
+  /** Selected note ids (from services/notes). */
   selectedNotes: string[];
-  intensities: Record<string, number>;
-  preference: 'both' | 'niche' | 'designer';
-  season: 'any' | 'spring' | 'summer' | 'autumn' | 'winter';
-  results: Fragrance[];
+  preference: SearchParams['preference'];
+  results: RankedFragrance[];
   isSearching: boolean;
-  toggleNote: (note: string) => void;
-  setIntensity: (dim: string, val: number) => void;
-  setPreference: (pref: FinderState['preference']) => void;
-  setSeason: (season: FinderState['season']) => void;
-  setResults: (results: Fragrance[]) => void;
+  toggleNote: (noteId: string) => void;
+  setPreference: (pref: SearchParams['preference']) => void;
+  setResults: (results: RankedFragrance[]) => void;
   setSearching: (searching: boolean) => void;
   reset: () => void;
   getSearchParams: () => SearchParams;
 }
 
-const DEFAULT_INTENSITIES = {
-  freshness: 5, depth: 5, sweetness: 5, spiciness: 5, woodiness: 5,
-};
-
 export const useFinderStore = create<FinderState>()((set, get) => ({
   selectedNotes: [],
-  intensities: DEFAULT_INTENSITIES,
   preference: 'both',
-  season: 'any',
   results: [],
   isSearching: false,
-  toggleNote: (note) =>
+  toggleNote: (noteId) =>
     set((s) => ({
-      selectedNotes: s.selectedNotes.includes(note)
-        ? s.selectedNotes.filter((n) => n !== note)
-        : [...s.selectedNotes, note],
+      selectedNotes: s.selectedNotes.includes(noteId)
+        ? s.selectedNotes.filter((n) => n !== noteId)
+        : [...s.selectedNotes, noteId],
     })),
-  setIntensity: (dim, val) =>
-    set((s) => ({ intensities: { ...s.intensities, [dim]: val } })),
   setPreference: (preference) => set({ preference }),
-  setSeason: (season) => set({ season }),
   setResults: (results) => set({ results }),
   setSearching: (isSearching) => set({ isSearching }),
-  reset: () =>
-    set({
-      selectedNotes: [],
-      intensities: DEFAULT_INTENSITIES,
-      preference: 'both',
-      season: 'any',
-      results: [],
-    }),
-  getSearchParams: () => ({
-    notes: get().selectedNotes,
-    intensities: get().intensities,
-    preference: get().preference,
-    season: get().season,
-  }),
+  reset: () => set({ selectedNotes: [], preference: 'both', results: [] }),
+  getSearchParams: () => ({ noteIds: get().selectedNotes, preference: get().preference }),
 }));
 
 // ── FAVORITES STORE ───────────────────────────────────────────
@@ -107,7 +83,7 @@ interface FavoritesState {
   setFavorites: (favs: Fragrance[]) => void;
   addFavorite: (fav: Fragrance) => void;
   removeFavorite: (id: string) => void;
-  isFavorite: (name: string, house: string) => boolean;
+  isFavorite: (id: string) => boolean;
 }
 
 export const useFavoritesStore = create<FavoritesState>()(
@@ -115,15 +91,18 @@ export const useFavoritesStore = create<FavoritesState>()(
     (set, get) => ({
       favorites: [],
       setFavorites: (favorites) => set({ favorites }),
-      addFavorite: (fav) => set((s) => ({ favorites: [fav, ...s.favorites] })),
+      addFavorite: (fav) => set((s) => ({ favorites: [fav, ...s.favorites.filter((f) => f.id !== fav.id)] })),
       removeFavorite: (id) =>
         set((s) => ({ favorites: s.favorites.filter((f) => f.id !== id) })),
-      isFavorite: (name, house) =>
-        get().favorites.some((f) => f.name === name && f.house === house),
+      isFavorite: (id) => get().favorites.some((f) => f.id === id),
     }),
     {
       name: 'favorites-store',
       storage: createJSONStorage(() => mmkvStorage),
+      // v2: favorites are catalog records (phase 2). Older cached shapes are
+      // dropped; the list is reloaded from Firestore on the favorites screen.
+      version: 2,
+      migrate: () => ({ favorites: [] }) as unknown as FavoritesState,
     }
   )
 );
