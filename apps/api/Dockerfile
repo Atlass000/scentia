@@ -10,6 +10,8 @@ RUN dotnet publish src/Scentia.Api/Scentia.Api.csproj -c Release -o /app --no-re
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
+# Pull in OS security fixes released after the base image was built.
+RUN apk upgrade --no-cache
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
