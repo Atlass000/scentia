@@ -1,11 +1,11 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Scentia.Api.Tests.Support;
 
 namespace Scentia.Api.Tests;
 
-public sealed class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = api.Factory.CreateClient();
 
     [Fact]
     public async Task Health_returns_ok()
