@@ -1,0 +1,71 @@
+# Data model (PostgreSQL) — proposal
+
+Status: proposed for M1 approval, 2026-12-09; finalized and migrated in M2. Replaces the Firestore
+`DATABASE_SCHEMA.md` once the rebuild reaches parity. Types are indicative; EF Core migrations are
+the source of truth. One schema per module; no foreign keys across schemas (reference by id,
+integrity checked in the application).
+
+## identity
+
+| Table | Key columns |
+|---|---|
+| `users` | `id` uuid pk, `email` citext unique, `email_confirmed`, `display_name`, `language`, `created_at`, `deleted_at` |
+| `credentials` | `user_id`, `password_hash` (Argon2id / Identity v3), `lockout_end`, `failed_count` |
+| `external_logins` | `user_id`, `provider` (google/apple), `provider_key`, unique(provider, provider_key) |
+| `roles`, `user_roles` | `admin` role replaces `admins/{uid}` |
+| `sessions` / `audit_log` | session id hash, user agent, expiry; security events (sign-in, role change, delete) |
+
+## catalog
+
+| Table | Key columns |
+|---|---|
+| `houses` | `id`, `name` unique, `slug` |
+| `fragrances` | `id` (`house-slug--name-slug`, kept from the Firebase version), `house_id`, `name`, `year`, `concentration`, `gender`, `category`, `family`, `description`, `status` (published/hidden), `save_count`, `created_at`, `updated_at`, `refreshed_at` |
+| `notes` | `id` (vocabulary id), `en`, `tr`, `family` — seeded from `notes.json` |
+| `fragrance_notes` | `fragrance_id`, `note_id`, `tier` (top/heart/base/untiered), `position`; pk(fragrance_id, note_id), index on `note_id` (replaces `array-contains-any`) |
+| `accords` | `fragrance_id`, `name`, `strength` |
+| `perfumers`, `fragrance_perfumers` | many-to-many |
+| `fragrance_sources` | `fragrance_id`, `source`, `source_id`, `url`, `attribution`, `license`, `fetched_at` |
+| `unmapped_notes` | `fragrance_id`, `name` (not shown to users) |
+| `source_cache` | `key` pk, `catalog_ids` uuid/text[], `expires_at` |
+| `submissions` | `id`, `user_id`, `name`, `house`, `year`, `notes` jsonb, `url`, `comment`, `status`, `reviewed_by`, `reviewed_at`, `review_note`, `catalog_id` |
+
+Search: `fragrance_notes` join grouped by fragrance with overlap score (exact tier match 3, same family 1, as in ADR-011).
+
+## billing
+
+| Table | Key columns |
+|---|---|
+| `plans` | `code` (free/essential/premium), `daily_limit`, `monthly_limit`, `favorite_limit` — single source for limits |
+| `subscriptions` | `user_id` unique, `plan_code`, `expires_at`, `stripe_customer_id`, `stripe_subscription_id`, `status` |
+| `usage_counters` | `user_id`, `day`, `count`; monthly total derived — replaces `todayKey/monthKey` fields |
+| `stripe_events` | `event_id` pk, `type`, `processed_at` (idempotency) |
+| `favorites` | `user_id`, `fragrance_id`, `saved_at`; pk(user_id, fragrance_id) |
+| `search_history` | `id`, `user_id`, `note_ids` text[], `preference`, `results` jsonb (≤ 10), `created_at` |
+
+## referrals
+
+| Table | Key columns |
+|---|---|
+| `referral_codes` | `user_id` pk, `code` unique (random, 8 chars), `max_uses` 50, `reward_days` 30 |
+| `referral_redemptions` | `redeemer_id` unique (one per account), `code_user_id`, `redeemed_at` |
+
+## Carried over from Firebase
+
+| Firestore | PostgreSQL |
+|---|---|
+| `catalog/*` | `catalog` schema tables above |
+| `users/*` profile | `identity.users` + `billing.subscriptions` |
+| favorites, searches | `billing.favorites`, `billing.search_history` (moved to a `library` module if it grows) |
+| `referrals`, `stripeEvents`, `sourceCache`, `catalogSubmissions` | tables above |
+| `analytics/*` | dropped; use a web analytics tool with consent |
+| `admins/*` | `identity.user_roles` |
+
+Data migration is needed only if the owner confirms real users or valuable catalog data exist;
+the catalog can also be rebuilt by the source adapters.
+
+## Personal data
+
+Fields with personal data: `users.email`, `display_name`, `sessions`, `submissions.comment`, `search_history`,
+Stripe ids. Each is listed in `DATA_PRIVACY.md` with its deletion path; account deletion removes or anonymizes
+them in one transaction. Backups follow a defined retention (to set in M6).
