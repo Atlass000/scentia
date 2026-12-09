@@ -160,3 +160,13 @@ containers portable. Decision needed from the owner before M6; no impact on M2�
 - Catalog source adapters (Scento, Perfume Picks) are ported to C# with the same rules (on demand, rate-limited, cached, attributed).
 - Python is introduced only for a measured need (for example recommendation experiments), as a separate container behind the API.
 - E-mail: a transactional e-mail provider (provider TBD, M2).
+
+## ADR-019 · Red Team / Blue Team security gate at every milestone — 2026-12-09 · proposed
+
+**Context.** The owner wants every milestone to be attacked and hardened before it is closed.
+**Decision.** Each milestone ends with the gate in `SECURITY_GATE.md`: a Red Team role attacks our own code and
+local/staging only, a Blue Team role fixes, adds regression tests and detection, Red verifies. Critical and High
+findings block the milestone. Automated layers (secret scan, CodeQL, dependency audit, later container scan and
+architecture tests) run on every PR via `.github/workflows/security.yml`.
+**Consequences.** Slightly slower milestones, much lower chance of shipping known holes. It lowers risk; it
+cannot promise zero leaks, and reports say so.

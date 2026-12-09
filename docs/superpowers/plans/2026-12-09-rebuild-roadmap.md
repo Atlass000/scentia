@@ -1,7 +1,7 @@
 # Rebuild roadmap (M1–M7)
 
 Rule (owner, 2026-12-09): no milestone starts before the previous one is reported and approved,
-and open findings are fixed first. Each milestone ends with: audit + quality gate + owner approval.
+and open findings are fixed first. Each milestone ends with: audit + quality gate + **Red/Blue security gate (`docs/SECURITY_GATE.md`)** + owner approval. The report to the owner includes the gate's findings.
 
 | M | Output | Exit criteria |
 |---|---|---|

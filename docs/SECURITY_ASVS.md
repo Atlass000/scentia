@@ -27,6 +27,7 @@ A milestone does not close with a row open unless the owner accepts an exception
 
 ## Supporting work
 
+- Red/Blue gate at every milestone: `SECURITY_GATE.md` (ADR-019).
 - Threat model (STRIDE per module) in `docs/THREAT_MODEL.md`: written in M2, reviewed each milestone.
 - OWASP Top 10 mapped to the chapters above at M5.
 - Independent review (second pair of eyes, ideally an external pentest) in M7 before pilot.
