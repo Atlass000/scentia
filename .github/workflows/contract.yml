@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run test:contract -w backend
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: recorded-source-responses
           path: backend/test/contract/__recorded__/
