@@ -1,6 +1,6 @@
 # Product requirements (web)
 
-Owner: Atlas. Status: proposed for M1 approval, 2026-12-09. Builds on `PROJECT_BRIEF.md`
+Owner: Atlas. Status: approved by the owner (M1), 2026-12-09. Builds on `PROJECT_BRIEF.md`
 (vision, personas, anti-goals stay valid). Scope change: **web only**; native apps later.
 
 ## Goals
@@ -43,7 +43,7 @@ IDs are stable; each gets acceptance criteria in the feature's spec when it is b
 | Accessibility | WCAG 2.2 AA for public pages and account flows |
 | Languages | Turkish and English, strings never hard-coded |
 | Operability | One-command local setup (docker compose), CI on every PR, structured logs, error tracking, health checks |
-| Cost | Known monthly hosting budget approved by the owner before M6 |
+| Cost | **Zero spend unless the owner approves it explicitly.** Free tiers first; any paid service needs a written owner OK (ADR-017) |
 
 ## Out of scope for now
 
@@ -54,4 +54,4 @@ Native iOS/Android apps, push notifications, SMS sign-in, selling products, live
 1. Is the Firebase version live with real users? (changes whether data migration is needed)
 2. Launch countries/languages (assumed: Turkey + global English).
 3. Does a paid plan stay at launch? (assumed yes, web Stripe)
-4. Monthly hosting budget range.
+4. Production hosting: free tier or paid? (decided before M6; owner pays nothing without approval).

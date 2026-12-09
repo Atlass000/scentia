@@ -1,6 +1,6 @@
 # System architecture
 
-Status: proposed for M1 approval, 2026-12-09. Decisions: ADR-013 to ADR-018.
+Status: approved by the owner (M1), 2026-12-09. Decisions: ADR-013 to ADR-018.
 Merges TECH_STACK, DATA_FLOW and MODULE_BOUNDARIES.
 
 ## Stack

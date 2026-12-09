@@ -1,6 +1,6 @@
 # Data model (PostgreSQL) — proposal
 
-Status: proposed for M1 approval, 2026-12-09; finalized and migrated in M2. Replaces the Firestore
+Status: approved by the owner (M1), 2026-12-09; finalized and migrated in M2. Replaces the Firestore
 `DATABASE_SCHEMA.md` once the rebuild reaches parity. Types are indicative; EF Core migrations are
 the source of truth. One schema per module; no foreign keys across schemas (reference by id,
 integrity checked in the application).

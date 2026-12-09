@@ -1,6 +1,6 @@
 # Security: OWASP ASVS Level 2 tracker
 
-Status: proposed for M1 approval, 2026-12-09. Target: ASVS 5.0 Level 2 (check the current version
+Status: approved by the owner (M1), 2026-12-09. Target: ASVS 5.0 Level 2 (check the current version
 number when M2 starts). Replaces the Firestore parts of `SECURITY_MODEL.md` once the rebuild reaches parity.
 Each row gets a status (`todo`, `designed`, `implemented`, `verified`) and a link to the test or document that proves it.
 A milestone does not close with a row open unless the owner accepts an exception here.

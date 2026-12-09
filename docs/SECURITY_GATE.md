@@ -1,6 +1,6 @@
 # Security gate: Red Team / Blue Team (end of every milestone)
 
-Status: proposed for M1 approval, 2026-12-09. Owner decision: every milestone ends with this gate.
+Status: approved by the owner (M1), 2026-12-09. Owner decision: every milestone ends with this gate.
 
 **Honest limit.** No system can be guaranteed leak-free. The goal is layered defense: secure design
 (ASVS L2), automated checks on every change, an attack-minded review at every milestone, fast detection

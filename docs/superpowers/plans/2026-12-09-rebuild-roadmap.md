@@ -5,7 +5,7 @@ and open findings are fixed first. Each milestone ends with: audit + quality gat
 
 | M | Output | Exit criteria |
 |---|---|---|
-| M1 | ADR-013–018, PRD, SYSTEM_ARCHITECTURE, DATA_MODEL_POSTGRES, SECURITY_ASVS (this PR) | owner approves stack, scope, ASVS L2 |
+| M1 | ADR-013–018, PRD, SYSTEM_ARCHITECTURE, DATA_MODEL_POSTGRES, SECURITY_ASVS (approved 2026-12-09) | owner approves stack, scope, ASVS L2 |
 | M2 | Repo skeleton (`apps/api`, `apps/web`, `infra`), CI, docker compose, PostgreSQL + first migrations, Identity (sign-up/in, verification, reset, sessions), threat model, `SECURITY.md` | CI green, auth flows tested, ASVS V6–V8 rows verified |
 | M3 | Design system: tokens, Tailwind theme, core components, TR/EN i18n setup, accessibility checks, page layouts | components documented, axe checks pass |
 | M4 | Features in slices: Catalog + finder + fragrance pages → favorites/history/plans → Stripe → referrals → admin | each slice has tests and ASVS rows updated |
