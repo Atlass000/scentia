@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { callApi, problemText, type ApiResult } from '@/lib/api';
+import { callApi, problemText, type ApiResult } from '@/client/api';
 
 export type FieldSpec = {
   name: string;

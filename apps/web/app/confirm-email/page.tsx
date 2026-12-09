@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { callApi, problemText } from '@/lib/api';
+import { callApi, problemText } from '@/client/api';
 
 function Confirm() {
   const params = useSearchParams();

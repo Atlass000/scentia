@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthForm } from '@/components/AuthForm';
-import { callApi } from '@/lib/api';
+import { callApi } from '@/client/api';
 
 type Me = { id: string; email: string; displayName: string };
 
