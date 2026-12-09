@@ -18,6 +18,11 @@ const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  // The browser only talks to this origin; /api/* is proxied to the API (set API_URL at build time).
+  // That keeps the host-bound session cookie and the API's Origin check simple.
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${process.env.API_URL ?? 'http://localhost:8080'}/api/:path*` }];
+  },
   async headers() {
     return [
       {
