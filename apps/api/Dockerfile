@@ -1,0 +1,20 @@
+# Build context: apps/api
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props Scentia.slnx ./
+COPY src/Scentia.Api/Scentia.Api.csproj src/Scentia.Api/
+COPY tests/Scentia.Api.Tests/Scentia.Api.Tests.csproj tests/Scentia.Api.Tests/
+RUN dotnet restore
+COPY src/ src/
+RUN dotnet publish src/Scentia.Api/Scentia.Api.csproj -c Release -o /app --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+WORKDIR /app
+# Pull in OS security fixes released after the base image was built.
+RUN apk upgrade --no-cache
+COPY --from=build /app .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+# Alpine image (musl, small); never run as root. APP_UID is the base image unprivileged user.
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Scentia.Api.dll"]

@@ -54,7 +54,7 @@ environment only**.
 | Layer | Tool | Blocks merge? |
 |---|---|---|
 | Secret scanning (incl. history) | gitleaks | yes |
-| Static analysis | CodeQL (JavaScript/TypeScript now; C# added in M2) | yes |
+| Static analysis | CodeQL (JavaScript/TypeScript and C#) | yes |
 | Dependency vulnerabilities | `npm audit` now; `dotnet list package --vulnerable` and Dependabot from M2 | report-only until the legacy Expo dependency debt is retired (TECH_DEBT #2/#3), then blocking for High/Critical |
 | Dependency updates | Dependabot (npm, GitHub Actions; NuGet and Docker from M2) | no (PRs) |
 | Container image scan | Trivy on built images | from M2; blocks on High/Critical |

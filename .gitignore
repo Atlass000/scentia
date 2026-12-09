@@ -51,3 +51,9 @@ client_secret*.json
 *.pem
 *.tsbuildinfo
 backend/test/contract/__recorded__/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
