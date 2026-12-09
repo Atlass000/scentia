@@ -107,3 +107,69 @@ ranking; an LLM may return later only for clearly labelled text, never for facts
 **Decision.** Defensive adapters + `contract.yml` (on adapter changes and weekly) that call the
 real services and record responses. Kept out of PR CI so a third-party outage never blocks a merge.
 The first live run found two real mismatches (`slug_or_name`, "Agarwood (Oud)") — fixed.
+
+---
+
+## ADR-013 · Rebuild on a new stack; Firebase code is frozen — 2026-12-09 · accepted (owner, 2026-12-09)
+
+**Context.** The owner chose a long-term, company-grade stack: Next.js + TypeScript + Tailwind,
+C# / ASP.NET Core, PostgreSQL, Docker, Python only when needed, modular monolith with Clean
+Architecture, OWASP ASVS. The product is not live yet (to be confirmed by the owner), and the
+owner wants web first, native apps later.
+**Decision.** Greenfield rebuild in this repo under `apps/web` and `apps/api`. The Expo/Firebase
+code (`app/`, `backend/`, `admin/`) is frozen: no new features, kept as behaviour reference and
+archived when the new system reaches parity. No dual-running, no data migration unless the
+owner reports real users.
+**Consequences.** The Firestore-specific parts of ADR-003, ADR-007, ADR-010 and ADR-012 are
+replaced by ADR-014–018; ADR-001, 002, 004, 005 (email sign-in), 008, 011 still apply.
+The "free Firebase quota" constraint in PROJECT_BRIEF no longer holds: hosting has a monthly cost.
+
+## ADR-014 · Modular monolith, Clean Architecture — 2026-12-09 · accepted (owner, 2026-12-09)
+
+One deployable ASP.NET Core API, one PostgreSQL database, five modules (Identity, Catalog,
+Billing, Referrals, Admin) with their own schema, public interface and no cross-module table access.
+Layers per module: Domain → Application → Infrastructure, API on top. Details in `SYSTEM_ARCHITECTURE.md`.
+Extraction into services is allowed only when measured load requires it.
+
+## ADR-015 · Authentication: ASP.NET Core Identity, cookie session for the web — 2026-12-09 · accepted (owner, 2026-12-09)
+
+**Options.** (A) ASP.NET Core Identity with Google/Apple external logins and email-link/password;
+(B) a hosted identity provider (Auth0, Clerk, Entra External ID); (C) self-made.
+**Decision.** A, because it keeps users in our PostgreSQL, costs nothing per user and fits ASVS L2
+(password hashing, lockout, MFA hooks). Web uses an HttpOnly, SameSite, Secure session cookie
+issued by the API (BFF pattern via Next.js), not tokens in localStorage. Revisit B if a mobile app
+or SSO is needed. No SMS sign-in (ADR-005 stays).
+
+## ADR-016 · Security standard: OWASP ASVS Level 2 — 2026-12-09 · accepted (owner, 2026-12-09)
+
+Level 2 is the target for apps with payments and personal data. `SECURITY_ASVS.md` tracks every
+requirement chapter; a milestone is not closed while its rows are open without an owner-accepted exception.
+
+## ADR-017 · Hosting and operations — 2026-12-09 · accepted (owner, 2026-12-09); provider still to choose
+
+Everything runs as Docker containers: `web`, `api`, `postgres` (managed in production). Local
+development with docker compose. Candidates: Azure (App Service/Container Apps + Azure Database for
+PostgreSQL, natural for .NET), or a cheaper PaaS (Fly.io, Railway, Render) for the start.
+Recommendation: begin on a low-cost PaaS with managed PostgreSQL and daily backups, keep the
+containers portable. **Owner constraint (2026-12-09): no paid services without his explicit approval.** Development (M2–M5) costs nothing:
+local docker compose, free GitHub Actions on a public repo. Production in M6 is evaluated free-tier-first
+(free tiers change, so M6 re-checks current offers); if no free option fits the stack, the owner decides before
+anything is paid. Nothing is purchased or subscribed to automatically.
+
+## ADR-018 · Payments, background work, files — 2026-12-09 · accepted (owner, 2026-12-09)
+
+- Payments: Stripe Checkout + Customer Portal (web only, resolves ADR-009 for now); webhook handler is idempotent.
+- Scheduled and background jobs (catalog refresh, e-mails): in-process hosted services with a PostgreSQL-backed job table (Hangfire or Quartz); no message broker until needed.
+- Catalog source adapters (Scento, Perfume Picks) are ported to C# with the same rules (on demand, rate-limited, cached, attributed).
+- Python is introduced only for a measured need (for example recommendation experiments), as a separate container behind the API.
+- E-mail: a transactional e-mail provider (provider TBD, M2).
+
+## ADR-019 · Red Team / Blue Team security gate at every milestone — 2026-12-09 · accepted (owner, 2026-12-09)
+
+**Context.** The owner wants every milestone to be attacked and hardened before it is closed.
+**Decision.** Each milestone ends with the gate in `SECURITY_GATE.md`: a Red Team role attacks our own code and
+local/staging only, a Blue Team role fixes, adds regression tests and detection, Red verifies. Critical and High
+findings block the milestone. Automated layers (secret scan, CodeQL, dependency audit, later container scan and
+architecture tests) run on every PR via `.github/workflows/security.yml`.
+**Consequences.** Slightly slower milestones, much lower chance of shipping known holes. It lowers risk; it
+cannot promise zero leaks, and reports say so.
