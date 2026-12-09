@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -9,6 +10,8 @@ namespace Scentia.Identity.Api;
 public sealed record RegisterRequest(string? Email, string? Password, string? DisplayName);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string? Token);
+
+public sealed record LoginRequest(string? Email, string? Password);
 
 public static class AuthEndpoints
 {
@@ -37,11 +40,11 @@ public static class AuthEndpoints
             return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
         }).AllowAnonymous();
 
-        group.MapPost("/confirm-email", async (ConfirmEmailRequest request, RegistrationService service) =>
+        group.MapPost("/confirm-email", async (ConfirmEmailRequest request, RegistrationService service, HttpContext http, CancellationToken ct) =>
         {
             var confirmed = !string.IsNullOrWhiteSpace(request.Token)
                 && request.Token.Length <= 2048
-                && await service.ConfirmEmailAsync(request.UserId, request.Token);
+                && await service.ConfirmEmailAsync(request.UserId, request.Token, ClientOf(http), ct);
 
             // One answer for unknown user, bad token and expired token.
             return confirmed
@@ -49,8 +52,45 @@ public static class AuthEndpoints
                 : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The link is invalid or has expired.");
         }).AllowAnonymous();
 
+        group.MapPost("/login", async (LoginRequest request, LoginService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 254
+                || string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
+            {
+                return InvalidLogin();
+            }
+
+            var user = await service.LoginAsync(request.Email, request.Password, ClientOf(http), ct);
+            return user is null ? InvalidLogin() : Results.Ok(user);
+        }).AllowAnonymous();
+
+        group.MapPost("/logout", async (ClaimsPrincipal principal, LoginService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+            {
+                await service.LogoutAsync(id, ClientOf(http), ct);
+            }
+
+            return Results.NoContent();
+        });
+
+        app.MapGet("/api/v1/me", async (ClaimsPrincipal principal, Microsoft.AspNetCore.Identity.UserManager<Scentia.Identity.Domain.AppUser> users) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            return user is null
+                ? Results.Unauthorized()
+                : Results.Ok(new UserSummary(user.Id, user.Email!, user.DisplayName));
+        });
+
         return app;
     }
+
+    private static IResult InvalidLogin() => Results.Problem(
+        statusCode: StatusCodes.Status401Unauthorized,
+        title: "Invalid e-mail or password, or the account is temporarily locked.");
+
+    private static ClientInfo ClientOf(HttpContext http) =>
+        new(http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua[..Math.Min(ua.Length, 256)] : null);
 
     private static Dictionary<string, string[]> Validate(RegisterRequest request)
     {

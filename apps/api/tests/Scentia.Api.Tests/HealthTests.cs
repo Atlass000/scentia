@@ -28,11 +28,12 @@ public sealed class HealthTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Unknown_route_returns_problem_details_not_a_stack_trace()
+    public async Task Unknown_route_is_denied_by_default_without_a_stack_trace()
     {
         var response = await _client.GetAsync("/does-not-exist");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // Deny by default: anonymous callers cannot tell real protected routes from missing ones.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("   at ", body, StringComparison.Ordinal);
     }

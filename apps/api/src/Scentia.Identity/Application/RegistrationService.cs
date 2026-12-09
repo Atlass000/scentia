@@ -14,6 +14,7 @@ public sealed class RegistrationService(
     UserManager<AppUser> users,
     IMailSender mail,
     IOptions<WebOptions> web,
+    IAuditLog audit,
     TimeProvider clock)
 {
     public async Task<RegistrationResult> RegisterAsync(
@@ -75,7 +76,7 @@ public sealed class RegistrationService(
     }
 
     /// <summary>Confirms an address. Returns false for any problem, without saying which.</summary>
-    public async Task<bool> ConfirmEmailAsync(Guid userId, string token)
+    public async Task<bool> ConfirmEmailAsync(Guid userId, string token, ClientInfo client, CancellationToken cancellationToken)
     {
         string decoded;
         try
@@ -94,6 +95,11 @@ public sealed class RegistrationService(
         }
 
         var result = await users.ConfirmEmailAsync(user, decoded);
+        if (result.Succeeded)
+        {
+            await audit.WriteAsync(AuditTypes.EmailConfirmed, user.Id, client, null, cancellationToken);
+        }
+
         return result.Succeeded;
     }
 

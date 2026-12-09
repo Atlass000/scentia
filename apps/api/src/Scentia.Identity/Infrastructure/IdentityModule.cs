@@ -1,9 +1,14 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Scentia.Identity.Application;
 using Scentia.Identity.Domain;
@@ -42,15 +47,68 @@ public static class IdentityModule
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<IdentityDb>()
+            .AddSignInManager()
+            .AddPasswordValidator<CommonPasswordValidator>()
             .AddDefaultTokenProviders();
+
+        services.TryAddScoped<ISecurityStampValidator, SecurityStampValidator<AppUser>>();
+        // A password change or "sign out everywhere" must take effect on the very next request.
+        services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+
+        services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddCookie(IdentityConstants.ApplicationScheme, ConfigureSessionCookie);
+
+        // Deny by default: every endpoint needs a signed-in user unless it says AllowAnonymous (ASVS V8).
+        services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(24));
         services.AddOptions<WebOptions>().BindConfiguration("Web");
         services.AddOptions<MailOptions>().BindConfiguration("Mail");
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IMailSender, SmtpMailSender>();
+        services.AddScoped<IAuditLog, EfAuditLog>();
         services.AddScoped<RegistrationService>();
+        services.AddScoped<LoginService>();
         return services;
+    }
+
+    private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan AbsoluteTimeout = TimeSpan.FromHours(12);
+
+    // ASVS V7: HttpOnly, Secure, SameSite=Strict, host-bound cookie; idle and absolute timeouts; API answers 401/403, not redirects.
+    private static void ConfigureSessionCookie(CookieAuthenticationOptions options)
+    {
+        options.Cookie.Name = "__Host-scentia";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.Path = "/";
+        options.ExpireTimeSpan = IdleTimeout;
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var clock = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+            if (context.Properties.Items.TryGetValue(Application.LoginService.LoginAtKey, out var at)
+                && DateTimeOffset.TryParse(at, out var loggedInAt)
+                && clock.GetUtcNow() - loggedInAt > AbsoluteTimeout)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return;
+            }
+
+            await SecurityStampValidator.ValidatePrincipalAsync(context);
+        };
     }
 
     /// <summary>Applies pending migrations when <c>Database:MigrateOnStartup</c> is true (development and tests only).</summary>
