@@ -44,3 +44,18 @@ export async function checkAndIncrementUsage(uid: string): Promise<void> {
     });
   });
 }
+
+/** Gives back one search when it failed on our side after the quota was charged. */
+export async function refundUsage(uid: string): Promise<void> {
+  const db = admin.firestore();
+  const userRef = db.doc(`users/${uid}`);
+  await db.runTransaction(async (tx) => {
+    const data = (await tx.get(userRef)).data();
+    if (!data) return;
+    const update: Record<string, unknown> = {};
+    if ((data.monthlySearchCount ?? 0) > 0) update.monthlySearchCount = admin.firestore.FieldValue.increment(-1);
+    if ((data.dailySearchCount ?? 0) > 0) update.dailySearchCount = admin.firestore.FieldValue.increment(-1);
+    if ((data.searchCount ?? 0) > 0) update.searchCount = admin.firestore.FieldValue.increment(-1);
+    if (Object.keys(update).length) tx.update(userRef, update);
+  });
+}

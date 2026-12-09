@@ -3,6 +3,8 @@ import * as functions from 'firebase-functions/v2/https';
 import * as scheduler from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
+import { z } from 'zod';
+import { assertAdmin } from '../utils/admin';
 
 interface ExpoPushMessage {
   to: string;
@@ -31,20 +33,30 @@ async function sendExpoPushNotifications(messages: ExpoPushMessage[]) {
   }
 }
 
+const PAGE = 500;
+
+/** Streams push tokens of opted-in users page by page (no silent cap). */
+async function* pushTokenPages(extra?: (q: admin.firestore.Query) => admin.firestore.Query): AsyncGenerator<string[]> {
+  let q: admin.firestore.Query = admin.firestore().collection('users')
+    .where('pushEnabled', '==', true)
+    .where('expoPushToken', '!=', null);
+  if (extra) q = extra(q);
+  q = q.orderBy('expoPushToken').limit(PAGE);
+  let last: admin.firestore.QueryDocumentSnapshot | undefined;
+  for (;;) {
+    const snap = await (last ? q.startAfter(last) : q).get();
+    if (snap.empty) return;
+    yield snap.docs.map((d) => d.data().expoPushToken as string).filter(Boolean);
+    if (snap.size < PAGE) return;
+    last = snap.docs[snap.docs.length - 1];
+  }
+}
+
 // ── WEEKLY RECOMMENDATION PUSH ────────────────────────────────
 // Runs every Monday at 10:00 AM UTC
 export const sendWeeklyRecommendations = scheduler.onSchedule(
   { schedule: 'every monday 10:00', timeZone: 'UTC', region: 'us-central1' },
   async () => {
-    const db = admin.firestore();
-    const snap = await db.collection('users')
-      .where('pushEnabled', '==', true)
-      .where('expoPushToken', '!=', null)
-      .limit(500)
-      .get();
-
-    if (snap.empty) { logger.info('No push tokens found'); return; }
-
     const WEEKLY_MESSAGES = [
       { title: 'Your weekly scent awaits ✦', body: 'New fragrance recommendations curated just for you.' },
       { title: 'A new discovery, every week.', body: 'Your Scentia picks for this week are ready.' },
@@ -53,10 +65,9 @@ export const sendWeeklyRecommendations = scheduler.onSchedule(
     ];
     const msg = WEEKLY_MESSAGES[new Date().getDate() % WEEKLY_MESSAGES.length];
 
-    const messages: ExpoPushMessage[] = snap.docs
-      .map(d => d.data().expoPushToken as string)
-      .filter(Boolean)
-      .map(token => ({
+    let sent = 0;
+    for await (const tokens of pushTokenPages()) {
+      const messages: ExpoPushMessage[] = tokens.map(token => ({
         to: token,
         title: msg.title,
         body: msg.body,
@@ -64,9 +75,10 @@ export const sendWeeklyRecommendations = scheduler.onSchedule(
         channelId: 'scentia-weekly',
         data: { type: 'weekly_recommendation', screen: 'finder' },
       }));
-
-    await sendExpoPushNotifications(messages);
-    logger.info(`Weekly push sent to ${messages.length} users`);
+      await sendExpoPushNotifications(messages);
+      sent += messages.length;
+    }
+    logger.info(`Weekly push sent to ${sent} users`);
   }
 );
 
@@ -104,24 +116,25 @@ export const sendReEngagementPush = scheduler.onSchedule(
 );
 
 // ── MANUAL PUSH (admin callable) ─────────────────────────────
+const ManualPushSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  body: z.string().trim().min(1).max(300),
+  targetUids: z.array(z.string().min(1).max(128)).max(200).optional(),
+});
 export const sendManualPush = functions.onCall(
   { region: 'us-central1' },
   async (request) => {
-    if (!request.auth) throw new functions.HttpsError('unauthenticated', 'Must be signed in');
+    await assertAdmin(request.auth?.uid);
+    const parsed = ManualPushSchema.safeParse(request.data);
+    if (!parsed.success) throw new functions.HttpsError('invalid-argument', 'Invalid push');
+    const { title, body, targetUids } = parsed.data;
 
-    // Admin check
-    const adminSnap = await admin.firestore().doc(`admins/${request.auth.uid}`).get();
-    if (!adminSnap.exists) throw new functions.HttpsError('permission-denied', 'Admin only');
-
-    const { title, body, targetUids } = request.data as { title: string; body: string; targetUids?: string[] };
-
-    let tokens: string[] = [];
+    const tokens: string[] = [];
     if (targetUids && targetUids.length > 0) {
       const docs = await Promise.all(targetUids.map(uid => admin.firestore().doc(`users/${uid}`).get()));
-      tokens = docs.map(d => d.data()?.expoPushToken).filter(Boolean);
+      tokens.push(...docs.map(d => d.data()?.expoPushToken).filter(Boolean));
     } else {
-      const snap = await admin.firestore().collection('users').where('pushEnabled', '==', true).where('expoPushToken', '!=', null).limit(1000).get();
-      tokens = snap.docs.map(d => d.data().expoPushToken).filter(Boolean);
+      for await (const page of pushTokenPages()) tokens.push(...page);
     }
 
     const messages: ExpoPushMessage[] = tokens.map(token => ({

@@ -2,11 +2,17 @@
   "name": "scentia",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["app", "backend", "admin"],
+  "workspaces": [
+    "app",
+    "backend",
+    "admin"
+  ],
   "scripts": {
-    "app": "yarn workspace scentia-app start",
-    "admin": "yarn workspace scentia-admin dev",
-    "deploy:functions": "yarn workspace scentia-backend deploy",
-    "deploy:rules": "firebase deploy --only firestore:rules,storage"
+    "app": "npm start -w app",
+    "admin": "npm run dev -w admin",
+    "deploy:functions": "npm run deploy -w backend",
+    "deploy:rules": "firebase deploy --only firestore:rules,storage",
+    "typecheck": "tsc --noEmit -p app && tsc --noEmit -p backend && tsc --noEmit -p admin",
+    "test": "npm test -w backend"
   }
 }

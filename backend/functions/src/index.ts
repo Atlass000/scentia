@@ -7,4 +7,5 @@ export { createSubscription, cancelSubscription, getSubscriptionStatus, stripeWe
 export { onUserDeleted } from './users/cleanup';
 export { onNewFavorite, onFavoriteRemoved } from './users/triggers';
 export { applyReferralCode } from './referrals/applyReferralCode';
+export { getMyReferral } from './referrals/getMyReferral';
 export { sendWeeklyRecommendations, sendReEngagementPush, sendManualPush } from './notifications/push';
