@@ -15,6 +15,21 @@ jobs:
   api:
     name: API · build and test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: scentia
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scentia"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_PG_ADMIN: Host=localhost;Port=5432;Username=scentia;Password=ci-only-password;Database=postgres
     defaults:
       run:
         working-directory: apps/api

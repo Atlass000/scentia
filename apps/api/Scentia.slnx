@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Scentia.Api/Scentia.Api.csproj" />
+    <Project Path="src/Scentia.Identity/Scentia.Identity.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Scentia.Api.Tests/Scentia.Api.Tests.csproj" />

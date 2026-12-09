@@ -173,3 +173,11 @@ findings block the milestone. Automated layers (secret scan, CodeQL, dependency 
 architecture tests) run on every PR via `.github/workflows/security.yml`.
 **Consequences.** Slightly slower milestones, much lower chance of shipping known holes. It lowers risk; it
 cannot promise zero leaks, and reports say so.
+
+## ADR-020 · Identity module builds on ASP.NET Core Identity, single project with enforced layers — 2026-12-09 · accepted
+
+**Context.** ADR-014 asks for Domain / Application / Infrastructure layers per module. Identity is a generic subdomain: the
+framework already provides password hashing, lockout, token providers and stores.
+**Decision.** `Scentia.Identity` is one project with `Domain`, `Application`, `Infrastructure` and `Api` namespaces; layering is
+enforced by architecture tests (M2 step 6) instead of project boundaries. Modules with real domain logic (Catalog, Billing) get
+separate projects per layer. Data protection keys live in PostgreSQL (shared by instances); encrypting them at rest is an M6 item.

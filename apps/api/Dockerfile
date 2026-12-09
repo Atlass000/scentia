@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props Scentia.slnx ./
 COPY src/Scentia.Api/Scentia.Api.csproj src/Scentia.Api/
+COPY src/Scentia.Identity/Scentia.Identity.csproj src/Scentia.Identity/
 COPY tests/Scentia.Api.Tests/Scentia.Api.Tests.csproj tests/Scentia.Api.Tests/
 RUN dotnet restore
 COPY src/ src/
