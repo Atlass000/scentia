@@ -1,0 +1,57 @@
+name: Platform
+
+# Checks for the new stack (apps/api, apps/web, infra). The legacy Firebase code is checked by ci.yml.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'infra/**', '.github/workflows/platform.yml']
+  pull_request:
+    paths: ['apps/**', 'infra/**', '.github/workflows/platform.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API · build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: apps/api/global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release
+
+  web:
+    name: Web · lint, typecheck, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  containers:
+    name: Containers · compose config and image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp infra/.env.example infra/.env
+      - run: docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+      - run: docker build -t scentia-api apps/api
+      - run: docker build -t scentia-web apps/web

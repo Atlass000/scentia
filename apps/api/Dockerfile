@@ -1,0 +1,18 @@
+# Build context: apps/api
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props Scentia.slnx ./
+COPY src/Scentia.Api/Scentia.Api.csproj src/Scentia.Api/
+COPY tests/Scentia.Api.Tests/Scentia.Api.Tests.csproj tests/Scentia.Api.Tests/
+RUN dotnet restore
+COPY src/ src/
+RUN dotnet publish src/Scentia.Api/Scentia.Api.csproj -c Release -o /app --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+# The base image ships an unprivileged user; never run as root.
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Scentia.Api.dll"]
