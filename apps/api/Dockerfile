@@ -8,11 +8,11 @@ RUN dotnet restore
 COPY src/ src/
 RUN dotnet publish src/Scentia.Api/Scentia.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-# Chiseled image: no shell, no package manager, unprivileged user; never run as root.
+# Alpine image (musl, small); never run as root. APP_UID is the base image unprivileged user.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Scentia.Api.dll"]
