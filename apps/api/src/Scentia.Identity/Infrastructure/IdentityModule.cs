@@ -56,7 +56,12 @@ public static class IdentityModule
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
-            .AddCookie(IdentityConstants.ApplicationScheme, ConfigureSessionCookie);
+            .AddCookie(IdentityConstants.ApplicationScheme, ConfigureSessionCookie)
+            // Identity signs these out when a stale session is rejected; they must exist even though we do not use
+            // external or two-factor sign-in yet (without them a rejected session ends in a 500).
+            .AddCookie(IdentityConstants.ExternalScheme, o => o.Cookie.Name = "__Host-scentia-external")
+            .AddCookie(IdentityConstants.TwoFactorUserIdScheme, o => o.Cookie.Name = "__Host-scentia-2fa")
+            .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, o => o.Cookie.Name = "__Host-scentia-2fa-remember");
 
         // Deny by default: every endpoint needs a signed-in user unless it says AllowAnonymous (ASVS V8).
         services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -69,6 +74,7 @@ public static class IdentityModule
         services.AddScoped<IAuditLog, EfAuditLog>();
         services.AddScoped<RegistrationService>();
         services.AddScoped<LoginService>();
+        services.AddScoped<AccountService>();
         return services;
     }
 
