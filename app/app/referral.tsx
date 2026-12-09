@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../src/store';
-import { getOrCreateReferralCode, getReferralStats } from '../src/services/referralService';
+import { getReferralStats } from '../src/services/referralService';
 import { shareReferral } from '../src/services/shareService';
 import { trackShare } from '../src/services/analyticsService';
 import { haptics } from '../src/utils/haptics';
@@ -19,11 +19,11 @@ export default function ReferralScreen() {
 
   useEffect(() => {
     if (!user) return;
-    getReferralStats(user.uid).then(data => {
+    getReferralStats().then(data => {
       setCode(data.code);
       setStats({ uses: data.uses, daysEarned: data.daysEarned });
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
   }, [user]);
 
   async function handleShare() {

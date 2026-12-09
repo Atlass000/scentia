@@ -4,7 +4,8 @@ import * as scheduler from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
 import { z } from 'zod';
-import { checkAndIncrementUsage } from '../utils/rateLimit';
+import { assertAdmin } from '../utils/admin';
+import { checkAndIncrementUsage, refundUsage } from '../utils/rateLimit';
 import { mergeFragrance, toCatalog } from './merge';
 import { NOTE_VOCABULARY } from './normalize';
 import { CATALOG, firestoreSearchDeps, fromDoc, getFragrances, saveFragrances, sourceAdapters } from './repository';
@@ -44,6 +45,7 @@ export const searchFragrances = https.onCall({ region: REGION, timeoutSeconds: 6
     };
   } catch (err) {
     logger.error('searchFragrances error:', err);
+    await refundUsage(request.auth.uid).catch((e) => logger.error('refundUsage failed:', e));
     throw new https.HttpsError('internal', 'Search failed');
   }
 });
@@ -93,12 +95,6 @@ export const refreshCatalog = scheduler.onSchedule(
     logger.info(`refreshCatalog refreshed=${updated.length}`);
   },
 );
-
-async function assertAdmin(uid: string | undefined) {
-  if (!uid) throw new https.HttpsError('unauthenticated', 'Must be signed in');
-  const snap = await admin.firestore().doc(`admins/${uid}`).get();
-  if (!snap.exists || snap.get('role') !== 'admin') throw new https.HttpsError('permission-denied', 'Admins only');
-}
 
 const ReviewSchema = z.object({
   submissionId: z.string().min(1).max(128),

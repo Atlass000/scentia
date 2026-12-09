@@ -71,19 +71,11 @@ service cloud.firestore {
     }
 
     // ── REFERRALS ──────────────────────────────────────────────
-    // A user may create their own code with the standard terms. Redeeming a code
-    // (incrementing `uses`, granting Premium) happens only in the
-    // applyReferralCode Cloud Function.
+    // Codes are created by the getMyReferral Cloud Function and redeemed by
+    // applyReferralCode. Clients can only read their own document.
     match /referrals/{uid} {
-      allow read:   if isSignedIn();
-      allow create: if isOwner(uid)
-        && incoming().keys().hasOnly(['code', 'uid', 'uses', 'maxUses', 'rewardDays', 'createdAt'])
-        && incoming().uid == uid
-        && isShortString(incoming().code, 16)
-        && incoming().uses == 0
-        && incoming().maxUses == 50
-        && incoming().rewardDays == 30;
-      allow update: if false;
+      allow read:   if isOwner(uid) || isAdmin();
+      allow create, update: if false;
       allow delete: if isAdmin();
     }
 

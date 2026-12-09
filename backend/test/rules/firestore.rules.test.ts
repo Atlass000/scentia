@@ -174,21 +174,9 @@ describe('favorites and searches', () => {
 });
 
 describe('referrals/{uid}', () => {
-  test('owner can create their referral code with standard values', async () => {
-    await assertSucceeds(setDoc(doc(as(ALICE), 'referrals', ALICE), {
-      code: 'SCTALICE', uid: ALICE, uses: 0, maxUses: 50, rewardDays: 30, createdAt: serverTimestamp(),
-    }));
-  });
-
-  test('cannot create a referral with a huge reward', async () => {
+  test('clients cannot create a referral document (the server does)', async () => {
     await assertFails(setDoc(doc(as(ALICE), 'referrals', ALICE), {
-      code: 'SCTALICE', uid: ALICE, uses: 0, maxUses: 50, rewardDays: 3650, createdAt: serverTimestamp(),
-    }));
-  });
-
-  test('cannot create a referral for someone else', async () => {
-    await assertFails(setDoc(doc(as(ALICE), 'referrals', 'carol'), {
-      code: 'SCTCAROL', uid: 'carol', uses: 0, maxUses: 50, rewardDays: 30, createdAt: serverTimestamp(),
+      code: 'SCTALICE', uid: ALICE, uses: 0, maxUses: 50, rewardDays: 30, createdAt: serverTimestamp(),
     }));
   });
 
@@ -197,8 +185,16 @@ describe('referrals/{uid}', () => {
     await assertFails(updateDoc(doc(as(BOB), 'referrals', BOB), { uses: 0, maxUses: 100000 }));
   });
 
-  test('signed-in users can read referrals (to look up a code)', async () => {
-    await assertSucceeds(getDoc(doc(as(ALICE), 'referrals', BOB)));
+  test('the owner can read their own referral', async () => {
+    await assertSucceeds(getDoc(doc(as(BOB), 'referrals', BOB)));
+  });
+
+  test('other users cannot read someone else\'s referral', async () => {
+    await assertFails(getDoc(doc(as(ALICE), 'referrals', BOB)));
+  });
+
+  test('admins can read referrals', async () => {
+    await assertSucceeds(getDoc(doc(as(ADMIN), 'referrals', BOB)));
   });
 
   test('signed-out users cannot read referrals', async () => {

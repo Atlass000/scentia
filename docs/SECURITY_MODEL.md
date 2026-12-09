@@ -33,7 +33,7 @@ Firestore rules (`backend/firestore/firestore.rules`) are the boundary. Tests:
 | `users/{uid}` delete | no | account deletion runs `onUserDeleted` |
 | `users/{uid}/favorites` | owner; needs `name` + `house` | |
 | `users/{uid}/searches` | owner create/read/delete; `uid` must match; ≤ 10 results | |
-| `referrals/{uid}` | create own with fixed terms (`uses 0, maxUses 50, rewardDays 30`); no updates | redemption is server-side |
+| `referrals/{uid}` | read own only; no create or update | created by `getMyReferral`, redeemed by `applyReferralCode` |
 | `analytics/*` | create own small events | read admin-only |
 | `admins/*` | read own | never write |
 | `catalog/*` | read `published` records (also signed out, for the web) | write admin-only; Cloud Functions write records |
@@ -52,6 +52,7 @@ stripeSubscriptionId, referredBy, referralCode`.
 | `searchFragrances` | signed in | plan limits in a transaction (`rateLimit.ts`), zod input, note ids checked against the vocabulary; ≤ 6 outbound source calls |
 | `reviewSubmission` | admin (`admins/{uid}`) | only `pending` submissions; normalizes before writing the catalog |
 | `refreshCatalog` | scheduled | re-reads only records we already hold |
+| `getMyReferral` | signed in | creates the caller's random, unique code on first use; returns own stats only |
 | `applyReferralCode` | signed in | one transaction: not own code, first and only use, account < 7 days, `uses < maxUses` |
 | `createSubscription` | signed in | `priceId` must be one of the three configured prices |
 | `cancelSubscription` | signed in | cancels the subscription id stored on the caller's own doc only |
@@ -59,7 +60,8 @@ stripeSubscriptionId, referredBy, referralCode`.
 | `stripeWebhook` | Stripe signature | idempotent per event id (`stripeEvents/{id}`); unknown prices never grant a plan |
 | `onNewFavorite` / `onFavoriteRemoved` | trigger | maintain `favoritesCount`, catalog `saveCount` |
 | `onUserDeleted` | trigger | recursive delete of the user's data |
-| push functions | scheduled / admin | see `notifications/push.ts` |
+| `sendManualPush` | admin (`admins/{uid}.role == 'admin'`) | zod input, ≤ 200 target uids |
+| weekly / re-engagement push | scheduled | weekly push pages through all opted-in users |
 
 ## Secrets
 
@@ -81,6 +83,15 @@ stripeSubscriptionId, referredBy, referralCode`.
 | Webhook mapped unknown prices to Premium, not idempotent | pure mapping + `stripeEvents` |
 | Admin panel had no access control | `AdminGate` |
 | Account deletion cleanup never ran (non-existent trigger) | v1 `auth.user().onDelete` + `recursiveDelete` |
+
+## Fixed in M0 (2026-12-09)
+
+| Issue | Fix |
+|---|---|
+| Referral codes derived from the uid (guessable); every signed-in user could read every referral | random server-created codes (`getMyReferral`); referrals readable by owner/admin only |
+| `sendManualPush` accepted any `admins/{uid}` doc and unvalidated input | shared `assertAdmin` (role check) + zod |
+| Weekly push stopped at 500 users | paged |
+| A failed search still consumed quota | `refundUsage` |
 
 ## Known gaps (tracked)
 
