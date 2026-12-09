@@ -10,6 +10,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Scentia.Api/Scentia.Api.csproj" />
   </ItemGroup>
 </Project>
