@@ -13,6 +13,14 @@ public sealed record ConfirmEmailRequest(Guid UserId, string? Token);
 
 public sealed record LoginRequest(string? Email, string? Password);
 
+public sealed record ForgotPasswordRequest(string? Email);
+
+public sealed record ResetPasswordRequest(Guid UserId, string? Token, string? NewPassword);
+
+public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
+public sealed record DeleteAccountRequest(string? Password);
+
 public static class AuthEndpoints
 {
     public const string RateLimitPolicy = "auth";
@@ -74,6 +82,66 @@ public static class AuthEndpoints
             return Results.NoContent();
         });
 
+        group.MapPost("/forgot-password", async (ForgotPasswordRequest request, AccountService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (!string.IsNullOrWhiteSpace(request.Email) && request.Email.Length <= 254)
+            {
+                await service.RequestPasswordResetAsync(request.Email, ClientOf(http), ct);
+            }
+
+            return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
+        }).AllowAnonymous();
+
+        group.MapPost("/reset-password", async (ResetPasswordRequest request, AccountService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 2048)
+            {
+                return InvalidLink();
+            }
+
+            if (string.IsNullOrEmpty(request.NewPassword) || request.NewPassword.Length > 128)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = ["Use a password of 12 to 128 characters."] });
+            }
+
+            var result = await service.ResetPasswordAsync(request.UserId, request.Token, request.NewPassword, ClientOf(http), ct);
+            return result.Outcome switch
+            {
+                PasswordOutcome.Done => Results.NoContent(),
+                PasswordOutcome.WeakPassword => Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = [.. result.Errors] }),
+                _ => InvalidLink(),
+            };
+        }).AllowAnonymous();
+
+        group.MapPost("/change-password", async (ChangePasswordRequest request, ClaimsPrincipal principal, AccountService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (string.IsNullOrEmpty(request.CurrentPassword) || request.CurrentPassword.Length > 128
+                || string.IsNullOrEmpty(request.NewPassword) || request.NewPassword.Length > 128
+                || !TryUserId(principal, out var id))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = ["Use a password of 12 to 128 characters."] });
+            }
+
+            var result = await service.ChangePasswordAsync(id, request.CurrentPassword, request.NewPassword, ClientOf(http), ct);
+            return result.Outcome switch
+            {
+                PasswordOutcome.Done => Results.NoContent(),
+                PasswordOutcome.WeakPassword => Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = [.. result.Errors] }),
+                _ => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The current password is not correct."),
+            };
+        });
+
+        app.MapDelete("/api/v1/me", async ([Microsoft.AspNetCore.Mvc.FromBody] DeleteAccountRequest request, ClaimsPrincipal principal, AccountService service, HttpContext http, CancellationToken ct) =>
+        {
+            if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 128 || !TryUserId(principal, out var id)
+                || !await service.DeleteAccountAsync(id, request.Password, ClientOf(http), ct))
+            {
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The password is not correct.");
+            }
+
+            return Results.NoContent();
+        }).RequireRateLimiting(RateLimitPolicy);
+
         app.MapGet("/api/v1/me", async (ClaimsPrincipal principal, Microsoft.AspNetCore.Identity.UserManager<Scentia.Identity.Domain.AppUser> users) =>
         {
             var user = await users.GetUserAsync(principal);
@@ -84,6 +152,12 @@ public static class AuthEndpoints
 
         return app;
     }
+
+    private static bool TryUserId(ClaimsPrincipal principal, out Guid id) =>
+        Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out id);
+
+    private static IResult InvalidLink() => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest, title: "The link is invalid or has expired.");
 
     private static IResult InvalidLogin() => Results.Problem(
         statusCode: StatusCodes.Status401Unauthorized,
