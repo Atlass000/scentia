@@ -313,3 +313,71 @@ public sealed class ShortHistoryTests(ShortHistoryFixture api) : IClassFixture<S
         Assert.Equal("vanilla", items[1].GetProperty("noteIds")[0].GetString());
     }
 }
+
+public sealed class LibraryRedTeamTests(LibraryFixture api) : IClassFixture<LibraryFixture>
+{
+    // RT-L3: a cross-site page cannot change a signed-in user's favorites (the session cookie alone is not enough).
+    [Theory]
+    [InlineData("https://evil.example")]
+    [InlineData("null")]
+    public async Task RT_L3_state_changing_library_calls_from_another_origin_are_refused(string origin)
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var f = await TestUsers.SeedFragranceAsync(api, "Csrf Target", "Csrf House");
+
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/me/favorites/{f}");
+        request.Headers.Remove("Origin");
+        request.Headers.Add("Origin", origin);
+        var response = await user.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var list = await user.Client.GetFromJsonAsync<JsonElement>("/api/v1/me/favorites");
+        Assert.Empty(list.GetProperty("items").EnumerateArray());
+    }
+
+    // RT-L4: a visitor cannot get more free searches by inventing forwarding headers.
+    [Fact]
+    public async Task RT_L4_forged_forwarding_headers_do_not_reset_the_anonymous_allowance()
+    {
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++)
+        {
+            var client = api.Factory.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", $"198.51.100.{i + 1}");
+            client.DefaultRequestHeaders.Add("X-Real-IP", $"203.0.113.{i + 1}");
+            statuses.Add((await client.GetAsync("/api/v1/fragrances/search?notes=oud")).StatusCode);
+        }
+
+        Assert.Equal(2, statuses.Count(s => s == HttpStatusCode.OK));
+        Assert.Equal(2, statuses.Count(s => s == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
+    public async Task Personal_answers_are_never_cacheable_by_others()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        foreach (var url in new[] { "/api/v1/me/favorites", "/api/v1/me/history", "/api/v1/me/usage", "/api/v1/me/export", "/api/v1/me" })
+        {
+            var response = await user.Client.GetAsync(url);
+
+            Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+            Assert.DoesNotContain("public", response.Headers.CacheControl!.ToString());
+        }
+    }
+
+    // RT-L5: after the account is deleted, the old session cannot read or write library data.
+    [Fact]
+    public async Task RT_L5_a_deleted_accounts_session_cannot_touch_the_library()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var stolen = TestUsers.NewClient(api);
+        await stolen.PostAsJsonAsync("/api/v1/auth/login", new { email = user.Email, password = user.Password });
+        await user.Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/v1/me") { Content = JsonContent.Create(new { password = user.Password }) });
+        var f = await TestUsers.SeedFragranceAsync(api, "After Delete", "Late House");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stolen.GetAsync("/api/v1/me/favorites")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stolen.PutAsync($"/api/v1/me/favorites/{f}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stolen.GetAsync("/api/v1/me/export")).StatusCode);
+    }
+}

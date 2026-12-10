@@ -31,6 +31,16 @@ const fragrances = {
   },
 };
 
+// Signed-in state is a cookie `mock-session=<user>`; each user has own favorites and history.
+const sessions = new Map();
+const userOf = (request) => {
+  const m = /(?:^|;\s*)mock-session=([\w-]+)/.exec(request.headers.cookie ?? '');
+  if (!m) return null;
+  if (!sessions.has(m[1])) sessions.set(m[1], { favorites: new Set(), history: [] });
+  return { id: m[1], ...sessions.get(m[1]) };
+};
+const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fragrances[id].house, savedAt: '2026-12-10T10:00:00Z' });
+
 const json = (response, status, body, extra = {}) => {
   response.writeHead(status, { 'Content-Type': 'application/json', ...extra });
   response.end(JSON.stringify(body));
@@ -40,6 +50,47 @@ createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const lang = url.searchParams.get('lang') === 'tr' ? 'tr' : 'en';
   if (url.pathname === '/health') return json(response, 200, { status: 'ok' });
+  const user = userOf(request);
+  if (url.pathname.startsWith('/api/v1/me')) {
+    if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (url.pathname === '/api/v1/me') return json(response, 200, { id: user.id, email: `${user.id}@example.test`, displayName: 'Ada' });
+    if (url.pathname === '/api/v1/me/usage') {
+      return json(response, 200, { plan: 'free', dailyLimit: 3, usedToday: 1, monthlyLimit: 15, usedThisMonth: 4, favoritesLimit: 5, favoritesCount: user.favorites.size });
+    }
+    if (url.pathname === '/api/v1/me/export') {
+      return json(response, 200, { account: { profile: { email: `${user.id}@example.test` } } }, { 'Content-Disposition': 'attachment; filename="scentia-my-data.json"' });
+    }
+    if (url.pathname === '/api/v1/me/favorites' && request.method === 'GET') {
+      return json(response, 200, { items: [...user.favorites].map(summary), limit: 5 });
+    }
+    const fav = /^\/api\/v1\/me\/favorites\/([a-z0-9-]+)$/.exec(url.pathname);
+    if (fav && request.method === 'PUT') {
+      if (!fragrances[fav[1]]) return json(response, 404, { title: 'Not Found' });
+      if (fav[1] === 'evil--xss' && user.favorites.size >= 1) return json(response, 409, { title: 'limit' });
+      user.favorites.add(fav[1]);
+      response.writeHead(204).end();
+      return;
+    }
+    if (fav && request.method === 'DELETE') {
+      user.favorites.delete(fav[1]);
+      response.writeHead(204).end();
+      return;
+    }
+    if (url.pathname === '/api/v1/me/history' && request.method === 'GET') return json(response, 200, { items: user.history });
+    if (url.pathname === '/api/v1/me/history' && request.method === 'DELETE') {
+      user.history.length = 0;
+      response.writeHead(204).end();
+      return;
+    }
+    const entry = /^\/api\/v1\/me\/history\/([\w-]+)$/.exec(url.pathname);
+    if (entry && request.method === 'DELETE') {
+      const i = user.history.findIndex((h) => h.id === entry[1]);
+      if (i >= 0) user.history.splice(i, 1);
+      response.writeHead(i >= 0 ? 204 : 404).end();
+      return;
+    }
+    return json(response, 404, { title: 'Not Found' });
+  }
   if (url.pathname === '/api/v1/notes') {
     return json(response, 200, {
       families: vocabulary.families.map((f) => ({ id: f.id, name: f[lang] })),
@@ -53,12 +104,20 @@ createServer((request, response) => {
       return json(response, 400, { title: 'One or more validation errors occurred.', errors: { notes: ['Pick 1 to 4 notes.'] } });
     }
     if (ids.includes('lavender')) return json(response, 429, { title: 'Too many requests' });
+    if (ids.includes('basil')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: false });
+    if (ids.includes('sage')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: true });
     const results = ids.includes('oud')
       ? [{ score: 1, matchedNoteIds: ['oud'], fragrance: fragrances['tom-ford--oud-wood'] }]
       : ids.includes('coffee')
         ? [{ score: 0.5, matchedNoteIds: ['coffee'], fragrance: fragrances['evil--xss'] }]
         : [];
-    return json(response, 200, { results, enriched: false });
+    if (user && results.length > 0) {
+      user.history.unshift({
+        id: `h-${user.history.length + 1}-${Date.now()}`, noteIds: ids, preference: 'both', createdAt: new Date().toISOString(),
+        results: results.map((r) => ({ id: r.fragrance.id, name: r.fragrance.name, house: r.fragrance.house })),
+      });
+    }
+    return json(response, 200, { results, enriched: false, quota: { anonymous: !user, remainingToday: user ? 1 : 2, remainingThisMonth: user ? 10 : null } });
   }
   if (url.pathname === '/api/v1/fragrances/ids') return json(response, 200, { ids: Object.keys(fragrances) });
   const match = /^\/api\/v1\/fragrances\/([a-z0-9-]+)$/.exec(url.pathname);

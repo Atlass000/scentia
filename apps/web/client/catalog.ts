@@ -17,7 +17,8 @@ export type FragranceDto = {
   sources: { source: string; url: string | null; attribution: string; license: string }[];
 };
 export type SearchResultDto = { score: number; matchedNoteIds: string[]; fragrance: FragranceDto };
-export type SearchResponse = { results: SearchResultDto[]; enriched: boolean };
+export type Quota = { anonymous: boolean; remainingToday: number; remainingThisMonth: number | null };
+export type SearchResponse = { results: SearchResultDto[]; enriched: boolean; quota: Quota };
 export type NotesResponse = {
   families: { id: string; name: string }[];
   notes: { id: string; family: string; name: string }[];
