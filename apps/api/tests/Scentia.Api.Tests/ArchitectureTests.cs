@@ -65,6 +65,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "POST /api/v1/auth/reset-password",
         "GET /api/v1/notes",
         "GET /api/v1/fragrances/search",
+        "GET /api/v1/fragrances/ids",
         "GET /api/v1/fragrances/{id}",
     ];
 

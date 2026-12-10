@@ -7,8 +7,8 @@ A milestone does not close with a row open unless the owner accepts an exception
 
 | Chapter | Our approach | Milestone | Status |
 |---|---|---|---|
-| V1 Encoding and sanitization | Output encoding by React/Next.js; parameterized queries only (EF Core); no HTML from users | M4 | todo |
-| V2 Validation and business logic | Server-side validation on every endpoint (FluentValidation); business rules in Domain with tests; quota and referral rules enforced server-side | M2/M4 | partly implemented (identity inputs validated with length caps, `RegistrationTests`/`LoginTests`); rest M4 |
+| V1 Encoding and sanitization | Output encoding by React/Next.js; parameterized queries only (EF Core); no HTML from users | M4 | implemented for the catalog slice (hostile source text rendered as text, `catalog.spec.ts` RT-C1/C2; no raw SQL with user input, `CatalogApiTests` injection cases); rest of M4 todo |
+| V2 Validation and business logic | Server-side validation on every endpoint (FluentValidation); business rules in Domain with tests; quota and referral rules enforced server-side | M2/M4 | partly implemented (identity inputs validated with length caps, `RegistrationTests`/`LoginTests`); rest M4; catalog inputs validated against the vocabulary, `CatalogApiTests.Bad_input_*` |
 | V3 Web frontend security | CSP, `X-Content-Type-Options`, frame protections, Secure/HttpOnly/SameSite cookies, no secrets in the bundle | M3/M4 | implemented and tested (nonce CSP without inline scripts, headers, same-origin only; `apps/web/e2e/*`; `style-src` still allows inline styles, see M3 gate report) |
 | V4 API and web service | Versioned REST, deny-by-default authorization, content-type checks, rate limiting, problem-details errors without internals | M2/M4 | partly implemented (deny-by-default, rate limiting, problem details, Origin check; `ArchitectureTests`, `HealthTests`) |
 | V5 File handling | No user file uploads in v1 (avatars deferred) | — | n/a |

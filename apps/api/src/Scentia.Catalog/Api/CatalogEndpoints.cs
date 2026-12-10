@@ -30,6 +30,7 @@ public static partial class CatalogEndpoints
     public const string PublicPolicy = "public";
     public const string SearchPolicy = "search";
     public const int MaxNotesPerSearch = 4;
+    public const int SitemapLimit = 5000;
 
     [GeneratedRegex("^[a-z0-9-]{1,200}$")]
     private static partial Regex IdPattern();
@@ -68,6 +69,14 @@ public static partial class CatalogEndpoints
                 result.Results.Select(r => new SearchResultDto(r.Score, r.MatchedNoteIds, ToDto(r.Fragrance, vocabulary, language))).ToList(),
                 result.Enriched));
         }).AllowAnonymous().RequireRateLimiting(SearchPolicy);
+
+        // For the sitemap: ids only, capped.
+        group.MapGet("/fragrances/ids", async (HttpContext http, ICatalogStore store, CancellationToken ct) =>
+        {
+            var ids = await store.ListPublishedIdsAsync(SitemapLimit, ct);
+            Cache(http, 3600);
+            return Results.Ok(new { ids });
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
         group.MapGet("/fragrances/{id}", async (HttpContext http, string id, string? lang, ICatalogStore store, CancellationToken ct) =>
         {

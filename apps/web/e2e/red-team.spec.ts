@@ -59,7 +59,7 @@ test('RT-W6 the page loads nothing from other origins', async ({ page }) => {
   page.on('request', (r) => {
     if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:')) foreign.push(r.url());
   });
-  for (const path of ['/', '/login', '/register', '/finder', '/privacy']) {
+  for (const path of ['/', '/login', '/register', '/en/finder', '/en/fragrance/tom-ford--oud-wood', '/privacy']) {
     await page.goto(path);
   }
   expect(foreign).toEqual([]);

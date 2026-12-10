@@ -1,0 +1,38 @@
+// Shapes of the catalog API answers (apps/api, Scentia.Catalog.Api). Shared by server and browser code.
+export type NoteDto = { id: string | null; name: string };
+export type PyramidDto = { top: NoteDto[]; heart: NoteDto[]; base: NoteDto[]; other: NoteDto[] };
+export type FragranceDto = {
+  id: string;
+  name: string;
+  house: string;
+  year: number | null;
+  concentration: string | null;
+  gender: 'feminine' | 'masculine' | 'unisex' | null;
+  category: 'niche' | 'designer' | null;
+  family: string | null;
+  description: string | null;
+  perfumers: string[];
+  notes: PyramidDto;
+  accords: { name: string; strength: number | null }[];
+  sources: { source: string; url: string | null; attribution: string; license: string }[];
+};
+export type SearchResultDto = { score: number; matchedNoteIds: string[]; fragrance: FragranceDto };
+export type SearchResponse = { results: SearchResultDto[]; enriched: boolean };
+export type NotesResponse = {
+  families: { id: string; name: string }[];
+  notes: { id: string; family: string; name: string }[];
+};
+
+export const maxNotes = 4;
+export const fragranceIdPattern = /^[a-z0-9-]{1,200}$/;
+
+/** A source link is only ever shown as a link when it is plain https (the API already checks the host). */
+export function safeHref(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}

@@ -27,6 +27,8 @@ public class ApiFixture : IAsyncLifetime
 
     protected virtual bool SourcesEnabled => false;
 
+    protected virtual IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>();
+
     /// <summary>Lets a derived fixture replace services (for example the outside data source).</summary>
     protected virtual void ConfigureTestServices(IServiceCollection services)
     {
@@ -65,7 +67,7 @@ public class ApiFixture : IAsyncLifetime
                 ["Sources:Scento:MinIntervalMs"] = "0",
                 // No test may reach the real network: only a fixture that installs a fake source turns this on.
                 ["Sources:Scento:Enabled"] = SourcesEnabled ? "true" : "false",
-            }));
+            }).AddInMemoryCollection(ExtraConfiguration));
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IMailSender>();

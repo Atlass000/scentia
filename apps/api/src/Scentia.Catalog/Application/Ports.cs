@@ -41,6 +41,8 @@ public interface ICatalogStore
 
     Task<Dictionary<string, Fragrance>> GetManyAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
 
+    Task<IReadOnlyList<string>> ListPublishedIdsAsync(int limit, CancellationToken ct);
+
     Task<Fragrance?> GetPublishedAsync(string id, CancellationToken ct);
 
     Task SaveAsync(IReadOnlyCollection<Fragrance> records, CancellationToken ct);

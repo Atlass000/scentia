@@ -55,3 +55,17 @@ public sealed class CatalogFixture : ApiFixture
     protected override void ConfigureTestServices(IServiceCollection services) =>
         services.AddHttpClient<ScentoAdapter>().ConfigurePrimaryHttpMessageHandler(() => Scento);
 }
+
+/// <summary>Same as <see cref="CatalogFixture"/> but the source may be asked only twice a minute.</summary>
+public sealed class TightBudgetCatalogFixture : ApiFixture
+{
+    public FakeScentoHandler Scento { get; } = new();
+
+    protected override bool SourcesEnabled => true;
+
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } =
+        new Dictionary<string, string?> { ["Sources:Scento:MaxCallsPerMinute"] = "2" };
+
+    protected override void ConfigureTestServices(IServiceCollection services) =>
+        services.AddHttpClient<ScentoAdapter>().ConfigurePrimaryHttpMessageHandler(() => Scento);
+}

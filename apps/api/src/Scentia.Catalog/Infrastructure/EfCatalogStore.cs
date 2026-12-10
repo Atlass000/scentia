@@ -33,6 +33,10 @@ public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
         return list.ToDictionary(f => f.Id);
     }
 
+    public async Task<IReadOnlyList<string>> ListPublishedIdsAsync(int limit, CancellationToken ct) =>
+        await db.Fragrances.AsNoTracking().Where(f => f.Status == FragranceStatus.Published)
+            .OrderBy(f => f.Id).Select(f => f.Id).Take(limit).ToListAsync(ct);
+
     public Task<Fragrance?> GetPublishedAsync(string id, CancellationToken ct) =>
         db.Fragrances.AsNoTracking()
             .Include(f => f.Notes).Include(f => f.Accords).Include(f => f.Sources)
@@ -44,6 +48,8 @@ public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
+            // One writer at a time: two searches enriching the same perfume would otherwise deadlock.
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7301)", ct);
             foreach (var f in records)
             {
                 // Replace the whole record (children cascade); Merge already carried over what must be kept.
@@ -69,15 +75,12 @@ public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
 
     public async Task CacheSetAsync(string key, IReadOnlyList<string> ids, DateTimeOffset expiresAt, CancellationToken ct)
     {
-        try
-        {
-            await db.SourceCache.Where(c => c.Key == key).ExecuteDeleteAsync(ct);
-            db.SourceCache.Add(new SourceCacheEntry { Key = key, CatalogIds = ids.ToList(), ExpiresAt = expiresAt });
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-        }
+        var idArray = ids.ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+             INSERT INTO catalog.source_cache ("Key", "CatalogIds", "ExpiresAt")
+             VALUES ({key}, {idArray}, {expiresAt})
+             ON CONFLICT ("Key") DO UPDATE SET "CatalogIds" = EXCLUDED."CatalogIds", "ExpiresAt" = EXCLUDED."ExpiresAt"
+             """, ct);
     }
 }

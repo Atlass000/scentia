@@ -3,7 +3,7 @@ import { getT } from '@/i18n/server';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 export async function SiteHeader() {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   return (
     <header className="border-b border-line bg-surface-raised">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-6 py-3">
@@ -11,7 +11,7 @@ export async function SiteHeader() {
           Scentia
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-          <Link href="/finder" className="py-2 underline-offset-4 hover:underline">{t('nav.finder')}</Link>
+          <Link href={`/${locale}/finder`} className="py-2 underline-offset-4 hover:underline">{t('nav.finder')}</Link>
           <Link href="/login" className="py-2 underline-offset-4 hover:underline">{t('nav.signIn')}</Link>
           <Link href="/register" className="py-2 underline-offset-4 hover:underline">{t('nav.register')}</Link>
           <LanguageSwitcher />

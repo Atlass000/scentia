@@ -101,6 +101,20 @@ public sealed class CatalogApiTests(CatalogFixture api) : IClassFixture<CatalogF
         Assert.Equal("Ud", f.GetProperty("notes").GetProperty("heart")[0].GetProperty("name").GetString());
     }
 
+    [Fact]
+    public async Task Id_list_for_the_sitemap_has_only_published_ids()
+    {
+        ScentoReturnsSample();
+        await Client.GetAsync("/api/v1/fragrances/search?notes=oud");
+
+        var response = await Client.GetAsync("/api/v1/fragrances/ids");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var ids = (await JsonOf(response)).GetProperty("ids").EnumerateArray().Select(i => i.GetString()).ToList();
+        Assert.Contains("tom-ford--oud-wood", ids);
+        Assert.All(ids, i => Assert.Matches("^[a-z0-9-]+$", i!));
+    }
+
     [Theory]
     [InlineData("/api/v1/fragrances/does-not-exist")]
     [InlineData("/api/v1/fragrances/UPPER--CASE")]
@@ -191,6 +205,61 @@ public sealed class CatalogApiTests(CatalogFixture api) : IClassFixture<CatalogF
         Assert.All(api.Scento.Calls, c => Assert.Equal("www.scento.com", c.Host));
         Assert.All(api.Scento.Calls, c => Assert.Equal("https", c.Scheme));
         Assert.InRange(api.Scento.Calls.Count, 1, 3 * (1 + 8));
+    }
+}
+
+public sealed class CatalogRedTeamTests(CatalogFixture api, TightBudgetCatalogFixture tight)
+    : IClassFixture<CatalogFixture>, IClassFixture<TightBudgetCatalogFixture>
+{
+    [Fact]
+    public async Task Catalog_answers_never_set_cookies_or_leak_internals()
+    {
+        api.Scento.Reset();
+        var client = api.Factory.CreateClient();
+        foreach (var url in new[] { "/api/v1/notes", "/api/v1/fragrances/search?notes=oud", "/api/v1/fragrances/nope", "/api/v1/fragrances/ids" })
+        {
+            var response = await client.GetAsync(url);
+
+            Assert.False(response.Headers.Contains("Set-Cookie"), url); // a public cache must never see a session
+            Assert.False(response.Headers.Contains("Server"), url);
+            Assert.False(response.Headers.Contains("X-Powered-By"), url);
+            Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("Exception", body);
+            Assert.DoesNotContain(" at Scentia.", body);
+        }
+    }
+
+    [Fact]
+    public async Task Parallel_identical_searches_do_not_fail_and_stay_within_the_source_budget()
+    {
+        api.Scento.Reset();
+        api.Scento.Responder = request => request.RequestUri!.AbsolutePath.EndsWith("/materials/match", StringComparison.Ordinal)
+            ? FakeScentoHandler.Json(FakeScentoHandler.SampleList)
+            : FakeScentoHandler.Json(FakeScentoHandler.SampleDetail);
+        var client = api.Factory.CreateClient();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => client.GetAsync("/api/v1/fragrances/search?notes=sandalwood,vanilla")));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.True(api.Scento.Calls.Count <= 30, $"source was called {api.Scento.Calls.Count} times");
+    }
+
+    [Fact]
+    public async Task When_the_source_budget_is_used_up_search_still_answers_from_our_catalog()
+    {
+        tight.Scento.Reset();
+        tight.Scento.Responder = _ => FakeScentoHandler.Json(FakeScentoHandler.SampleList);
+        var client = tight.Factory.CreateClient();
+
+        var statuses = new List<HttpStatusCode>();
+        foreach (var notes in new[] { "rose", "lily", "peony", "iris", "violet", "gardenia" })
+        {
+            statuses.Add((await client.GetAsync($"/api/v1/fragrances/search?notes={notes}")).StatusCode);
+        }
+
+        Assert.All(statuses, s => Assert.Equal(HttpStatusCode.OK, s));
+        Assert.Equal(2, tight.Scento.Calls.Count); // the third and later searches were not allowed to ask the source
     }
 }
 

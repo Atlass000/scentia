@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('every page carries a nonce-based CSP without inline scripts allowed', async ({ request }) => {
-  for (const path of ['/', '/login', '/finder', '/does-not-exist']) {
+  for (const path of ['/', '/login', '/en/finder', '/en/fragrance/tom-ford--oud-wood', '/does-not-exist']) {
     const response = await request.get(path);
     const csp = response.headers()['content-security-policy'] ?? '';
     const scriptSrc = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src')) ?? '';

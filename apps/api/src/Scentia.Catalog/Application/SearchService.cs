@@ -120,7 +120,15 @@ public sealed class SearchService(
             toSave.Add(merged);
         }
 
-        if (toSave.Count > 0) await store.SaveAsync(toSave, ct);
+        try
+        {
+            if (toSave.Count > 0) await store.SaveAsync(toSave, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // Not being able to remember the answer must not cost the visitor the answer.
+            logger.LogWarning("Could not store source results: {Error}", ex.GetType().Name);
+        }
 
         var byId = local.ToDictionary(f => f.Id);
         foreach (var (id, f) in existing) byId[id] = f;
