@@ -26,6 +26,7 @@ public static class LibraryModule
         services.AddScoped<IUserPlan, UserPlanProvider>();
         services.AddScoped<ISearchGate, SearchGate>();
         services.AddScoped<LibraryService>();
+        services.AddScoped<IModuleHealth, LibraryHealth>();
         services.AddScoped<LibraryUserData>();
         services.AddScoped<IUserDataExporter>(sp => sp.GetRequiredService<LibraryUserData>());
         services.AddScoped<IUserDataEraser>(sp => sp.GetRequiredService<LibraryUserData>());

@@ -7,6 +7,8 @@ using Scentia.Catalog.Api;
 using Scentia.Catalog.Infrastructure;
 using Scentia.Identity.Api;
 using Scentia.Identity.Infrastructure;
+using Scentia.Admin.Api;
+using Scentia.Admin.Infrastructure;
 using Scentia.Referrals.Api;
 using Scentia.Referrals.Infrastructure;
 using Scentia.Library.Api;
@@ -28,6 +30,7 @@ builder.Services.AddCatalogModule();
 builder.Services.AddLibraryModule();
 builder.Services.AddBillingModule();
 builder.Services.AddReferralsModule();
+builder.Services.AddAdminModule();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>
@@ -40,6 +43,7 @@ builder.Services.AddRateLimiter(options =>
     AddPerAddressPolicy(options, BillingEndpoints.WebhookPolicy, "RateLimit:WebhookPerMinute", 300);
     // Guessing invite codes is the only thing this endpoint can be used for, so it is limited hard.
     AddPerAddressPolicy(options, ReferralEndpoints.RedeemPolicy, "RateLimit:RedeemPerMinute", 5);
+    AddPerAddressPolicy(options, AdminEndpoints.RateLimitPolicy, "RateLimit:AdminPerMinute", 60);
     // A search can make us ask an outside source, so it is limited harder than plain reads.
     AddPerAddressPolicy(options, CatalogEndpoints.SearchPolicy, "RateLimit:SearchPerMinute", 20);
 });
@@ -53,6 +57,8 @@ await app.MigrateCatalogIfRequestedAsync();
 await app.MigrateLibraryIfRequestedAsync();
 await app.MigrateBillingIfRequestedAsync();
 await app.MigrateReferralsIfRequestedAsync();
+await app.MigrateAdminIfRequestedAsync();
+await app.ApplyAdminListAsync();
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();
@@ -76,6 +82,7 @@ app.MapCatalogEndpoints();
 app.MapLibraryEndpoints();
 app.MapBillingEndpoints();
 app.MapReferralEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
 

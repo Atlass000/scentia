@@ -154,6 +154,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
 
     private static readonly System.Reflection.Assembly Billing = typeof(Scentia.Billing.Domain.Subscription).Assembly;
     private static readonly System.Reflection.Assembly Referrals = typeof(Scentia.Referrals.Domain.ReferralCode).Assembly;
+    private static readonly System.Reflection.Assembly Admin = typeof(Scentia.Admin.Domain.AdminAction).Assembly;
 
     [Fact]
     public void Billing_layers_are_kept()
@@ -184,16 +185,31 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     }
 
     [Fact]
+    public void Admin_layers_are_kept()
+    {
+        void Check(string from, params string[] forbidden)
+        {
+            var result = Types.InAssembly(Admin).That().ResideInNamespace(from).ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        }
+
+        Check("Scentia.Admin.Domain", "Scentia.Admin.Application", "Scentia.Admin.Infrastructure", "Scentia.Admin.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Admin.Application", "Scentia.Admin.Infrastructure", "Scentia.Admin.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Admin.Infrastructure", "Scentia.Admin.Api");
+    }
+
+    [Fact]
     public void Modules_only_share_the_contracts_project()
     {
         string?[] Refs(System.Reflection.Assembly a) => a.GetReferencedAssemblies().Select(x => x.Name).ToArray();
         foreach (var (module, others) in new[]
         {
-            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
-            (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Referrals", "Scentia.Api" }),
-            (Referrals, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
-            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
-            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
+            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
+            (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
+            (Referrals, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Admin", "Scentia.Api" }),
+            (Admin, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
+            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
+            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
         })
         {
             Assert.All(others, other => Assert.DoesNotContain(other, Refs(module)));

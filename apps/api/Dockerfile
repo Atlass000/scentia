@@ -8,6 +8,7 @@ COPY src/Scentia.Catalog/Scentia.Catalog.csproj src/Scentia.Catalog/
 COPY src/Scentia.Library/Scentia.Library.csproj src/Scentia.Library/
 COPY src/Scentia.Billing/Scentia.Billing.csproj src/Scentia.Billing/
 COPY src/Scentia.Referrals/Scentia.Referrals.csproj src/Scentia.Referrals/
+COPY src/Scentia.Admin/Scentia.Admin.csproj src/Scentia.Admin/
 COPY src/Scentia.Contracts/Scentia.Contracts.csproj src/Scentia.Contracts/
 COPY tests/Scentia.Api.Tests/Scentia.Api.Tests.csproj tests/Scentia.Api.Tests/
 RUN dotnet restore

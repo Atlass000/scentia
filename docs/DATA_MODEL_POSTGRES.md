@@ -60,6 +60,11 @@ Search: `fragrance_notes` join grouped by fragrance with overlap score (exact ti
 | `favorites` | `user_id`, `fragrance_id`, `saved_at`; pk(user_id, fragrance_id) |
 | `search_history` | `id`, `user_id`, `note_ids` text[], `preference`, `results` jsonb (≤ 10), `created_at` |
 
+## admin
+
+> **As built (M4 slice 5, schema `admin`, migration `InitialAdmin`):** one table, `actions` (id, at, admin_id, action, target_type, target_id, `detail` ≤ 2000 chars). It is
+> append-only by design (the audit interface only has write and list). Admin rights live in Identity's role tables and come only from the `Admin:Emails` setting.
+
 ## referrals
 
 > **As built (M4 slice 4, schema `referrals`, migration `InitialReferrals`):** `codes` (user_id pk, code unique 8 chars, `uses`, `reward_days_earned`), `redemptions`

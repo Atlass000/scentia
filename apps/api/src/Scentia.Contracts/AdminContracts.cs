@@ -1,0 +1,96 @@
+namespace Scentia.Contracts;
+
+// What the Admin module needs from the other modules. Each module implements the part about itself;
+// Admin never touches another module's tables.
+
+public sealed record PageOf<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
+
+public sealed record AdminFragranceRow(string Id, string Name, string House, string Status, DateTimeOffset UpdatedAt);
+
+public sealed record AdminFragranceDetail(
+    string Id, string Name, string House, int? Year, string? Concentration, string? Gender, string? Category,
+    string? Family, string? Description, string Status, DateTimeOffset UpdatedAt, IReadOnlyList<string> Sources);
+
+/// <summary>All editable fields at once (a full replace, so nothing is cleared by accident). Name and house are required.</summary>
+public sealed record FragranceEdit(
+    string? Name, string? House, int? Year, string? Concentration, string? Gender, string? Category, string? Family, string? Description);
+
+public sealed record FieldChange(string Field, string? Old, string? New);
+
+public sealed record EditResult(bool Found, IReadOnlyList<string> Errors, IReadOnlyList<FieldChange> Changes)
+{
+    public bool Ok => Found && Errors.Count == 0;
+}
+
+public sealed record CatalogStats(int Published, int Hidden);
+
+public interface ICatalogAdmin
+{
+    Task<PageOf<AdminFragranceRow>> SearchAsync(string? query, string? status, int page, int pageSize, CancellationToken ct);
+
+    Task<AdminFragranceDetail?> GetAsync(string id, CancellationToken ct);
+
+    /// <summary>Hides or publishes a fragrance. Returns false when it does not exist.</summary>
+    Task<bool> SetHiddenAsync(string id, bool hidden, CancellationToken ct);
+
+    Task<EditResult> UpdateAsync(string id, FragranceEdit edit, CancellationToken ct);
+
+    Task<CatalogStats> GetStatsAsync(CancellationToken ct);
+}
+
+public sealed record AdminUserRow(Guid Id, string Email, string DisplayName, bool EmailConfirmed, bool Locked, bool IsAdmin, DateTimeOffset CreatedAt);
+
+public sealed record UserStats(int Total, int Confirmed, int Locked);
+
+public interface IUserAdmin
+{
+    Task<PageOf<AdminUserRow>> SearchAsync(string? query, int page, int pageSize, CancellationToken ct);
+
+    Task<AdminUserRow?> GetAsync(Guid id, CancellationToken ct);
+
+    Task<bool> IsAdminAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Checks the password (a wrong one counts towards the normal lockout).</summary>
+    Task<bool> VerifyPasswordAsync(Guid userId, string? password, CancellationToken ct);
+
+    /// <summary>Locks the account (no sign-in) and ends all its sessions. False when the user does not exist.</summary>
+    Task<bool> LockAsync(Guid userId, CancellationToken ct);
+
+    Task<bool> UnlockAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Ends all sessions of the user (new security stamp).</summary>
+    Task<bool> SignOutEverywhereAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Makes exactly the confirmed accounts with these e-mail addresses admins. Returns how many were granted and revoked.</summary>
+    Task<(int Granted, int Revoked)> ApplyAdminListAsync(IReadOnlyCollection<string> emails, CancellationToken ct);
+
+    Task<UserStats> GetStatsAsync(CancellationToken ct);
+}
+
+public sealed record PlanCount(string Plan, string Status, int Count);
+
+public sealed record UserPlanSummary(string Plan, string Status, DateTimeOffset? EndsAt);
+
+public interface IBillingAdmin
+{
+    Task<IReadOnlyList<PlanCount>> CountSubscriptionsAsync(CancellationToken ct);
+
+    Task<UserPlanSummary> GetUserPlanAsync(Guid userId, CancellationToken ct);
+}
+
+public sealed record UserReferralSummary(bool Redeemed, bool RewardPending, int Uses, int RewardDaysEarned, DateTimeOffset? GrantEndsAt);
+
+public interface IReferralAdmin
+{
+    Task<UserReferralSummary> GetUserAsync(Guid userId, CancellationToken ct);
+
+    Task<int> CountRunningGrantsAsync(CancellationToken ct);
+}
+
+public sealed record ModuleHealth(string Module, bool DatabaseReachable, int PendingMigrations);
+
+/// <summary>Each module reports whether its database is reachable and fully migrated (shown on the admin dashboard).</summary>
+public interface IModuleHealth
+{
+    Task<ModuleHealth> CheckAsync(CancellationToken ct);
+}

@@ -1,0 +1,108 @@
+using System.Reflection;
+using System.Text.Json;
+using Scentia.Admin.Domain;
+using Scentia.Contracts;
+
+namespace Scentia.Admin.Application;
+
+public interface IAdminAudit
+{
+    Task WriteAsync(AdminAction action, CancellationToken ct);
+
+    Task<PageOf<AdminAction>> ListAsync(int page, int pageSize, CancellationToken ct);
+}
+
+public sealed record Dashboard(
+    UserStats Users, CatalogStats Fragrances, IReadOnlyList<PlanCount> Subscriptions, int RunningInviteGrants,
+    IReadOnlyList<ModuleHealth> Health, bool Healthy, string Version, DateTimeOffset ServerTime);
+
+public sealed record AdminUserDetail(AdminUserRow User, UserPlanSummary Plan, UserReferralSummary Referral);
+
+public enum GuardResult { Ok, NotFound, WrongPassword, Protected }
+
+public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, string Action, string TargetType, string TargetId, string? Detail);
+
+/// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
+public sealed class AdminService(
+    ICatalogAdmin catalog, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
+    IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
+{
+    public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
+    {
+        var modules = new List<ModuleHealth>();
+        foreach (var h in health) modules.Add(await h.CheckAsync(ct));
+        var ok = modules.All(m => m.DatabaseReachable && m.PendingMigrations == 0);
+        return new Dashboard(
+            await users.GetStatsAsync(ct), await catalog.GetStatsAsync(ct), await billing.CountSubscriptionsAsync(ct),
+            await referrals.CountRunningGrantsAsync(ct), modules.OrderBy(m => m.Module).ToList(), ok,
+            typeof(AdminService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "unknown",
+            clock.GetUtcNow());
+    }
+
+    public Task<PageOf<AdminFragranceRow>> SearchFragrancesAsync(string? query, string? status, int page, CancellationToken ct) =>
+        catalog.SearchAsync(query, status, page, 25, ct);
+
+    public Task<AdminFragranceDetail?> GetFragranceAsync(string id, CancellationToken ct) => catalog.GetAsync(id, ct);
+
+    public async Task<bool> SetFragranceHiddenAsync(Guid adminId, string id, bool hidden, CancellationToken ct)
+    {
+        if (!await catalog.SetHiddenAsync(id, hidden, ct)) return false;
+        await Record(adminId, hidden ? AdminActions.CatalogHide : AdminActions.CatalogUnhide, "fragrance", id, null, ct);
+        return true;
+    }
+
+    public async Task<EditResult> EditFragranceAsync(Guid adminId, string id, FragranceEdit edit, CancellationToken ct)
+    {
+        var result = await catalog.UpdateAsync(id, edit, ct);
+        if (result.Ok && result.Changes.Count > 0)
+        {
+            await Record(adminId, AdminActions.CatalogEdit, "fragrance", id, JsonSerializer.Serialize(result.Changes), ct);
+        }
+
+        return result;
+    }
+
+    public Task<PageOf<AdminUserRow>> SearchUsersAsync(string? query, int page, CancellationToken ct) => users.SearchAsync(query, page, 25, ct);
+
+    /// <summary>Looking at one user is recorded too: admins can see e-mail addresses.</summary>
+    public async Task<AdminUserDetail?> GetUserAsync(Guid adminId, Guid userId, CancellationToken ct)
+    {
+        if (await users.GetAsync(userId, ct) is not { } user) return null;
+        await Record(adminId, AdminActions.UserView, "user", userId.ToString(), null, ct);
+        return new AdminUserDetail(user, await billing.GetUserPlanAsync(userId, ct), await referrals.GetUserAsync(userId, ct));
+    }
+
+    public Task<GuardResult> LockAsync(Guid adminId, Guid userId, string? password, CancellationToken ct) =>
+        ProtectedChangeAsync(adminId, userId, password, AdminActions.UserLock, users.LockAsync, ct);
+
+    public Task<GuardResult> UnlockAsync(Guid adminId, Guid userId, string? password, CancellationToken ct) =>
+        ProtectedChangeAsync(adminId, userId, password, AdminActions.UserUnlock, users.UnlockAsync, ct);
+
+    public Task<GuardResult> SignOutAsync(Guid adminId, Guid userId, string? password, CancellationToken ct) =>
+        ProtectedChangeAsync(adminId, userId, password, AdminActions.UserSignOut, users.SignOutEverywhereAsync, ct);
+
+    // Order matters: the password is checked first (and counts towards lockout), then who the target is, then the change.
+    private async Task<GuardResult> ProtectedChangeAsync(
+        Guid adminId, Guid userId, string? password, string action, Func<Guid, CancellationToken, Task<bool>> change, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return GuardResult.WrongPassword;
+        if (userId == adminId || await users.IsAdminAsync(userId, ct)) return GuardResult.Protected;
+        if (!await change(userId, ct)) return GuardResult.NotFound;
+        await Record(adminId, action, "user", userId.ToString(), null, ct);
+        return GuardResult.Ok;
+    }
+
+    public async Task<PageOf<AdminActionRow>> ListAuditAsync(int page, CancellationToken ct)
+    {
+        var p = await audit.ListAsync(page, 25, ct);
+        return new PageOf<AdminActionRow>(
+            p.Items.Select(a => new AdminActionRow(a.Id, a.At, a.AdminId, a.Action, a.TargetType, a.TargetId, a.Detail)).ToList(), p.Page, p.PageSize, p.Total);
+    }
+
+    private Task Record(Guid adminId, string action, string type, string target, string? detail, CancellationToken ct) =>
+        audit.WriteAsync(new AdminAction
+        {
+            Id = Guid.NewGuid(), At = clock.GetUtcNow(), AdminId = adminId, Action = action, TargetType = type, TargetId = target,
+            Detail = detail is { Length: > 2000 } ? detail[..2000] : detail,
+        }, ct);
+}

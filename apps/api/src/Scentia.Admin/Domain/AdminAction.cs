@@ -1,0 +1,26 @@
+namespace Scentia.Admin.Domain;
+
+/// <summary>One thing an admin did or looked at. Append-only: nothing in the code updates or deletes these rows.</summary>
+public sealed class AdminAction
+{
+    public Guid Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public Guid AdminId { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public string TargetType { get; set; } = string.Empty;
+    public string TargetId { get; set; } = string.Empty;
+
+    /// <summary>Field names and old/new values of an edit. Never passwords, tokens or other secrets.</summary>
+    public string? Detail { get; set; }
+}
+
+public static class AdminActions
+{
+    public const string CatalogHide = "catalog.hide";
+    public const string CatalogUnhide = "catalog.unhide";
+    public const string CatalogEdit = "catalog.edit";
+    public const string UserView = "user.view";
+    public const string UserLock = "user.lock";
+    public const string UserUnlock = "user.unlock";
+    public const string UserSignOut = "user.sign_out";
+}
