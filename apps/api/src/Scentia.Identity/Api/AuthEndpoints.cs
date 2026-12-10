@@ -81,8 +81,14 @@ public static class AuthEndpoints
                 return InvalidLogin();
             }
 
-            var user = await service.LoginAsync(request.Email, request.Password, ClientOf(http), ct);
-            return user is null ? InvalidLogin() : Results.Ok(user);
+            var result = await service.LoginAsync(request.Email, request.Password, ClientOf(http), ct);
+            return result switch
+            {
+                null => InvalidLogin(),
+                { Next: LoginNext.Done } => Results.Ok(result.User),
+                { Next: LoginNext.VerifyTwoFactor } => Results.Ok(new { twoFactor = "verify" }),
+                _ => Results.Ok(new { twoFactor = "setup" }),
+            };
         }).AllowAnonymous();
 
         group.MapPost("/logout", async (ClaimsPrincipal principal, LoginService service, HttpContext http, CancellationToken ct) =>
@@ -201,6 +207,8 @@ public static class AuthEndpoints
             if (body?.OptIn is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["optIn"] = ["Choose yes or no."] });
             return await marketing.SetAsync(id, body.OptIn.Value, ClientOf(http), ct) ? Results.Ok(new { optIn = body.OptIn.Value }) : Results.Unauthorized();
         }).RequireRateLimiting(SignedInReadPolicy);
+
+        app.MapTwoFactorEndpoints();
 
         return app;
     }

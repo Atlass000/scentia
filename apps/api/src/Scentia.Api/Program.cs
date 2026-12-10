@@ -51,6 +51,7 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 app.EnsureNoLiveStripeKeyUnlessAllowed();
+app.EnsureTwoFactorRequiredInProduction();
 
 await app.MigrateIdentityIfRequestedAsync();
 await app.MigrateCatalogIfRequestedAsync();

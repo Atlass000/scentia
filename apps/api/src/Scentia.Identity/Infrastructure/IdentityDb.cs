@@ -17,6 +17,8 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -32,11 +34,20 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
             audit.HasIndex(e => new { e.UserId, e.At });
             audit.HasIndex(e => e.At);
         });
+        builder.Entity<RecoveryCode>(code =>
+        {
+            code.ToTable("recovery_codes");
+            code.HasKey(c => c.Id);
+            code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
+            code.HasIndex(c => new { c.UserId, c.CodeHash }).IsUnique();
+            code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<AppUser>(user =>
         {
             user.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
             user.Property(u => u.CreatedAt).IsRequired();
             user.Property(u => u.TermsVersion).HasMaxLength(20);
+            user.Property(u => u.TotpSecret).HasMaxLength(512);
         });
     }
 }

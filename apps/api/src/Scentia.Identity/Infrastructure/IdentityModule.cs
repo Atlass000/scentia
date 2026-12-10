@@ -60,13 +60,23 @@ public static class IdentityModule
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
             .AddCookie(IdentityConstants.ApplicationScheme, ConfigureSessionCookie)
             // Identity signs these out when a stale session is rejected; they must exist even though we do not use
-            // external or two-factor sign-in yet (without them a rejected session ends in a 500).
+            // external sign-in (without them a rejected session ends in a 500).
             .AddCookie(IdentityConstants.ExternalScheme, o => o.Cookie.Name = "__Host-scentia-external")
-            .AddCookie(IdentityConstants.TwoFactorUserIdScheme, o => o.Cookie.Name = "__Host-scentia-2fa")
+            // Pending step between "password accepted" and "second factor done": short-lived, same hardening as the session.
+            .AddCookie(IdentityConstants.TwoFactorUserIdScheme, ConfigurePendingCookie)
             .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, o => o.Cookie.Name = "__Host-scentia-2fa-remember");
 
         // Deny by default: every endpoint needs a signed-in user unless it says AllowAnonymous (ASVS V8).
-        services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        services.AddAuthorization(o =>
+        {
+            o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+            o.AddPolicy(Api.TwoFactorEndpoints.PendingPolicy, p => p
+                .AddAuthenticationSchemes(IdentityConstants.TwoFactorUserIdScheme)
+                .RequireAuthenticatedUser());
+        });
+        services.AddOptions<TwoFactorOptions>().BindConfiguration("Security:TwoFactor");
+        services.AddScoped<IRecoveryCodeStore, EfRecoveryCodeStore>();
+        services.AddScoped<TwoFactorService>();
 
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(24));
         services.AddOptions<WebOptions>().BindConfiguration("Web");
@@ -124,6 +134,37 @@ public static class IdentityModule
 
             await SecurityStampValidator.ValidatePrincipalAsync(context);
         };
+    }
+
+    private static void ConfigurePendingCookie(CookieAuthenticationOptions options)
+    {
+        options.Cookie.Name = "__Host-scentia-2fa";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.Path = "/";
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(15);
+        options.SlidingExpiration = false;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    }
+
+    /// <summary>Production must never run with two-step sign-in switched off.</summary>
+    public static void EnsureTwoFactorRequiredInProduction(this WebApplication app)
+    {
+        if (app.Environment.IsProduction()
+            && !app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TwoFactorOptions>>().Value.Required)
+        {
+            throw new InvalidOperationException("Security:TwoFactor:Required cannot be false in Production.");
+        }
     }
 
     /// <summary>Applies pending migrations when <c>Database:MigrateOnStartup</c> is true (development and tests only).</summary>

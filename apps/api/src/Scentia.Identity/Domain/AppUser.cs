@@ -24,6 +24,24 @@ public sealed class AppUser : IdentityUser<Guid>
 
     /// <summary>Set only when the person opted in to marketing e-mail; null means no consent.</summary>
     public DateTimeOffset? MarketingConsentAt { get; set; }
+
+    /// <summary>Authenticator-app secret (base32), encrypted with Data Protection. Set during enrolment, active once <c>TwoFactorEnabled</c>.</summary>
+    public string? TotpSecret { get; set; }
+
+    /// <summary>Time step of the last accepted code: a code can be used once (ASVS V6.5).</summary>
+    public long TotpLastStep { get; set; }
+}
+
+/// <summary>A single-use recovery code. Only a hash is stored.</summary>
+public sealed class RecoveryCode
+{
+    public Guid Id { get; set; }
+
+    public Guid UserId { get; set; }
+
+    public string CodeHash { get; set; } = string.Empty;
+
+    public DateTimeOffset? UsedAt { get; set; }
 }
 
 public static class LegalVersions
