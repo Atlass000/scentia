@@ -11,4 +11,24 @@ public sealed class AppUser : IdentityUser<Guid>
     public string DisplayName { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Date of birth given at sign-up; the service is for adults only (18+).</summary>
+    public DateOnly? DateOfBirth { get; set; }
+
+    public DateTimeOffset? AgeConfirmedAt { get; set; }
+
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+
+    /// <summary>Which version of the terms was accepted (see <see cref="LegalVersions.Terms"/>).</summary>
+    public string? TermsVersion { get; set; }
+
+    /// <summary>Set only when the person opted in to marketing e-mail; null means no consent.</summary>
+    public DateTimeOffset? MarketingConsentAt { get; set; }
+}
+
+public static class LegalVersions
+{
+    public const string Terms = "2026-12-10";
+
+    public const int MinimumAge = 18;
 }

@@ -34,6 +34,7 @@ Not legal advice.
 | Reward grant (user id, plan, end date) | `referrals.grants` | Premium reward | account deletion |
 | Admin actions (time, admin id, action, target id, changed field values of catalog edits) | `admin.actions` | Accountability and security (ASVS V8, V16): every change an admin makes and every time one looks at a user | append-only, kept; refers to people by id only, holds no e-mail address, password or token. When a person deletes their account their id remains in old rows |
 | Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion |
+| Date of birth, 18+ confirmation time, terms version and time, marketing consent time | `identity.AspNetUsers` | Age gate (18+), proof of consent | user | deleted with the account; included in the JSON export |
 
 Access and portability: signed-in users download one JSON file with everything above plus their profile
 (`GET /api/v1/me/export`, button on the account page). Erasure: deleting the account first asks every module that stores

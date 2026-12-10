@@ -65,13 +65,13 @@
   "finder.intro": "Sevdiğin en fazla {max} notayı seç, bu notaları içeren gerçek parfümleri önerelim.",
   "legal.draft": "Taslak metin. Bir avukat tarafından incelenmedi ve kesin değil.",
   "privacy.title": "Gizlilik bildirimi",
-  "privacy.p1": "Yalnızca hizmetin ihtiyaç duyduğu veriyi topluyoruz: e-posta adresin, verdiğin ad, şifren (tuzlu özet olarak saklanır, asla açık metin değil) ve güvenlik için giriş olaylarının zamanı, IP adresi ve tarayıcısı.",
+  "privacy.p1": "Yalnızca hizmetin ihtiyaç duyduğu veriyi topluyoruz: e-posta adresin, verdiğin ad, doğum tarihin (18 yaşından büyük olduğunu doğrulamak için), şifren (tuzlu özet olarak saklanır, asla açık metin değil) ve güvenlik için giriş olaylarının zamanı, IP adresi ve tarayıcısı.",
   "privacy.p2": "Bu veriyi hesabını işletmek, güvende tutmak ve istediğin e-postaları göndermek için kullanırız. Satmayız ve reklam izleyicileri kullanmayız.",
   "privacy.p3": "Hesabını istediğin zaman hesap sayfandan silebilirsin. Silme, profilini kaldırır ve güvenlik kaydındaki IP adresi ile tarayıcı bilgisini siler.",
   "privacy.p4": "Verilerinle ilgili soru ve talepler, deponun güvenlik sayfasında belirtilen iletişim yoluyla iletilebilir.",
   "terms.title": "Kullanım koşulları",
   "terms.p1": "Scentia parfüm keşfetmene yardım eder. Bilgiler her sayfada belirtilen kaynaklardan gelir ve eksik olabilir.",
-  "terms.p2": "Lütfen şifreni gizli tut ve hizmeti kötüye kullanma. Hizmete veya başkalarına zarar veren hesapları sınırlayabilir veya kapatabiliriz.",
+  "terms.p2": "Scentia yalnızca yetişkinler içindir: 18 yaşında veya daha büyük olmalısın. Lütfen şifreni gizli tut ve hizmeti kötüye kullanma. Hizmete veya başkalarına zarar veren hesapları sınırlayabilir veya kapatabiliriz.",
   "terms.p3": "Planlar, fiyatlar ve iade kuralları ücretli planlar başlamadan önce burada açıklanacak.",
   "cookies.title": "Çerez bildirimi",
   "cookies.p1": "Scentia yalnızca zorunlu çerezler kullanır: biri seni oturumda tutar (çıkış yapınca veya bir süre işlem yapmayınca silinir), diğeri dil tercihini hatırlar.",
@@ -262,5 +262,11 @@
   "admin.audit.time": "Zaman",
   "admin.audit.action": "İşlem",
   "admin.audit.target": "Hedef",
-  "admin.audit.admin": "Yönetici kimliği"
+  "admin.audit.admin": "Yönetici kimliği",
+  "register.dob": "Doğum tarihi",
+  "register.dobHint": "Scentia yalnızca yetişkinler (18+) içindir. Sadece yaşını doğrulamak için kullanılır.",
+  "register.age": "18 yaşında veya daha büyük olduğumu onaylıyorum.",
+  "register.termsPrefix": "Şunları kabul ediyorum:",
+  "register.termsAnd": "ve",
+  "register.marketing": "Haber ve lansman e-postaları göndermenizi istiyorum (isteğe bağlı). İstediğim zaman abonelikten çıkabilirim."
 }

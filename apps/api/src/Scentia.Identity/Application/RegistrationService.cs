@@ -6,10 +6,14 @@ using Scentia.Identity.Domain;
 
 namespace Scentia.Identity.Application;
 
+/// <summary>What the visitor declared at sign-up (already validated by the caller).</summary>
+public sealed record RegistrationConsent(DateOnly DateOfBirth, bool MarketingOptIn);
+
 /// <summary>
 /// Registration in two steps (ASVS V6, anti pre-hijacking): the visitor gives an address and a name; the password is
 /// chosen only after following the link sent to that address. Whoever registers an address they do not own therefore
 /// never learns or sets a credential for it. Responses never reveal whether an address is already registered.
+/// Sign-up also records the 18+ declaration with the date of birth, acceptance of the terms and the marketing choice.
 /// </summary>
 public sealed class RegistrationService(
     UserManager<AppUser> users,
@@ -18,7 +22,7 @@ public sealed class RegistrationService(
     IAuditLog audit,
     TimeProvider clock)
 {
-    public async Task RegisterAsync(string email, string displayName, CancellationToken cancellationToken)
+    public async Task RegisterAsync(string email, string displayName, RegistrationConsent consent, CancellationToken cancellationToken)
     {
         var address = email.Trim();
         var existing = await users.FindByEmailAsync(address);
@@ -35,6 +39,11 @@ public sealed class RegistrationService(
             Email = address,
             DisplayName = displayName.Trim(),
             CreatedAt = clock.GetUtcNow(),
+            DateOfBirth = consent.DateOfBirth,
+            AgeConfirmedAt = clock.GetUtcNow(),
+            TermsAcceptedAt = clock.GetUtcNow(),
+            TermsVersion = LegalVersions.Terms,
+            MarketingConsentAt = consent.MarketingOptIn ? clock.GetUtcNow() : null,
         };
 
         // No password yet: the account cannot sign in until the mailbox owner chooses one.

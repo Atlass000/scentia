@@ -65,13 +65,13 @@
   "finder.intro": "Pick up to {max} notes you love and we will suggest real perfumes that contain them.",
   "legal.draft": "Draft text. It has not been reviewed by a lawyer and is not final.",
   "privacy.title": "Privacy notice",
-  "privacy.p1": "We collect only what the service needs: your e-mail address, the name you give us, your password (stored as a salted hash, never in clear text) and, for security, the time, IP address and browser of sign-in events.",
+  "privacy.p1": "We collect only what the service needs: your e-mail address, the name you give us, your date of birth (to confirm you are 18 or older), your password (stored as a salted hash, never in clear text) and, for security, the time, IP address and browser of sign-in events.",
   "privacy.p2": "We use this data to run your account, keep it safe and send the e-mails you ask for. We do not sell it and do not use advertising trackers.",
   "privacy.p3": "You can delete your account at any time from your account page. Deleting removes your profile and erases the IP address and browser details from your security log.",
   "privacy.p4": "Questions or requests about your data can be sent through the contact route listed on the repository's security page.",
   "terms.title": "Terms of use",
   "terms.p1": "Scentia helps you discover fragrances. Information comes from the sources named on each page and may be incomplete.",
-  "terms.p2": "Please keep your password private and do not misuse the service. We may limit or close accounts that harm the service or other people.",
+  "terms.p2": "Scentia is for adults only: you must be 18 or older. Please keep your password private and do not misuse the service. We may limit or close accounts that harm the service or other people.",
   "terms.p3": "Plans, prices and refund rules will be described here before paid plans start.",
   "cookies.title": "Cookie notice",
   "cookies.p1": "Scentia uses only essential cookies: one that keeps you signed in (removed when you sign out or after a period of inactivity) and one that remembers your language.",
@@ -262,5 +262,11 @@
   "admin.audit.time": "Time",
   "admin.audit.action": "Action",
   "admin.audit.target": "Target",
-  "admin.audit.admin": "Admin id"
+  "admin.audit.admin": "Admin id",
+  "register.dob": "Date of birth",
+  "register.dobHint": "Scentia is for adults only (18+). Used only to check your age.",
+  "register.age": "I confirm that I am 18 years old or older.",
+  "register.termsPrefix": "I accept the",
+  "register.termsAnd": "and the",
+  "register.marketing": "Send me news and launch e-mails (optional). You can unsubscribe at any time."
 }

@@ -19,6 +19,19 @@ export default function RegisterPage() {
       fields={[
         { name: 'displayName', label: t('register.name'), autoComplete: 'name' },
         { name: 'email', label: t('register.email'), type: 'email', autoComplete: 'email' },
+        { name: 'dateOfBirth', label: t('register.dob'), type: 'date', autoComplete: 'bday', hint: t('register.dobHint') },
+        { name: 'ageConfirmed', label: t('register.age'), type: 'checkbox' },
+        {
+          name: 'termsAccepted',
+          type: 'checkbox',
+          label: (
+            <>
+              {t('register.termsPrefix')} <Link href="/terms" className="underline">{t('footer.terms')}</Link>{' '}
+              {t('register.termsAnd')} <Link href="/privacy" className="underline">{t('footer.privacy')}</Link>
+            </>
+          ),
+        },
+        { name: 'marketingOptIn', label: t('register.marketing'), type: 'checkbox', optional: true },
       ]}
       onSuccess={() => t('register.done')}
       footer={

@@ -36,6 +36,7 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
         {
             user.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
             user.Property(u => u.CreatedAt).IsRequired();
+            user.Property(u => u.TermsVersion).HasMaxLength(20);
         });
     }
 }

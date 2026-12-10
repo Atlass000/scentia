@@ -11,7 +11,7 @@ public sealed class IdentityDataExporter(IdentityDb db) : IUserDataExporter
     public async Task<object> ExportAsync(Guid userId, CancellationToken cancellationToken)
     {
         var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)
-            .Select(u => new { u.Id, u.Email, u.DisplayName, u.CreatedAt, u.EmailConfirmed })
+            .Select(u => new { u.Id, u.Email, u.DisplayName, u.CreatedAt, u.EmailConfirmed, u.DateOfBirth, u.AgeConfirmedAt, u.TermsAcceptedAt, u.TermsVersion, u.MarketingConsentAt })
             .FirstOrDefaultAsync(cancellationToken);
         var events = await db.AuditEvents.AsNoTracking().Where(e => e.UserId == userId).OrderBy(e => e.At)
             .Select(e => new { e.At, e.Type, e.IpAddress, e.UserAgent })

@@ -93,7 +93,7 @@ public sealed class AdminAccessTests(AdminFixture api) : IClassFixture<AdminFixt
         await AdminHelpers.MakeAdminAsync(api, drop);
         var unconfirmed = TestUsers.NewClient(api);
         var unconfirmedEmail = $"pending-{Guid.NewGuid():N}@example.test";
-        await unconfirmed.PostAsJsonAsync("/api/v1/auth/register", new { email = unconfirmedEmail, displayName = "Pending" });
+        await unconfirmed.PostAsJsonAsync("/api/v1/auth/register", new { email = unconfirmedEmail, displayName = "Pending", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
 
         await using (var scope = api.Factory.Services.CreateAsyncScope())
         {

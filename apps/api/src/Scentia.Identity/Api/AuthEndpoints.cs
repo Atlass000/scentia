@@ -7,7 +7,8 @@ using Scentia.Identity.Application;
 
 namespace Scentia.Identity.Api;
 
-public sealed record RegisterRequest(string? Email, string? DisplayName);
+public sealed record RegisterRequest(
+    string? Email, string? DisplayName, string? DateOfBirth, bool? AgeConfirmed, bool? TermsAccepted, bool? MarketingOptIn);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string? Token, string? Password);
 
@@ -42,7 +43,8 @@ public static class AuthEndpoints
                 return Results.ValidationProblem(problems);
             }
 
-            await service.RegisterAsync(request.Email!, request.DisplayName!, ct);
+            var dateOfBirth = DateOnly.ParseExact(request.DateOfBirth!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            await service.RegisterAsync(request.Email!, request.DisplayName!, new RegistrationConsent(dateOfBirth, request.MarketingOptIn == true), ct);
             return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
         }).AllowAnonymous();
 
@@ -202,6 +204,30 @@ public static class AuthEndpoints
             problems["displayName"] = ["Enter a name of up to 100 characters."];
         }
 
+        if (request.AgeConfirmed != true)
+        {
+            problems["ageConfirmed"] = ["Confirm that you are 18 or older."];
+        }
+
+        if (request.TermsAccepted != true)
+        {
+            problems["termsAccepted"] = ["Accept the terms and the privacy policy to create an account."];
+        }
+
+        if (!DateOnly.TryParseExact(request.DateOfBirth, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var birth)
+            || birth > DateOnly.FromDateTime(DateTime.UtcNow) || birth < new DateOnly(1900, 1, 1))
+        {
+            problems["dateOfBirth"] = ["Enter your date of birth."];
+        }
+        else if (!IsAdult(birth, DateOnly.FromDateTime(DateTime.UtcNow)))
+        {
+            problems["dateOfBirth"] = ["You must be 18 or older to use Scentia."];
+        }
+
         return problems;
     }
+
+    /// <summary>True when the person has had their 18th birthday on or before <paramref name="today"/>.</summary>
+    public static bool IsAdult(DateOnly birth, DateOnly today) => birth.AddYears(Domain.LegalVersions.MinimumAge) <= today;
 }

@@ -47,7 +47,7 @@ public sealed partial class RedTeamTests(ApiFixture api) : IClassFixture<ApiFixt
     {
         var email = NewEmail();
         var client = NewClient();
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
         var link = ConfirmLink().Match(api.Mail.SentTo(email).Last().TextBody);
         var confirm = await client.PostAsJsonAsync("/api/v1/auth/confirm-email",
             new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value, password });
@@ -65,7 +65,7 @@ public sealed partial class RedTeamTests(ApiFixture api) : IClassFixture<ApiFixt
     {
         var email = NewEmail();
         var attacker = NewClient();
-        await attacker.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Mallory", password = Attacker });
+        await attacker.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Mallory", password = Attacker, dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
         var link = ConfirmLink().Match(api.Mail.SentTo(email).Last().TextBody);
 
         // The victim receives the unsolicited mail and follows it, choosing their own password.
@@ -83,7 +83,7 @@ public sealed partial class RedTeamTests(ApiFixture api) : IClassFixture<ApiFixt
     {
         var email = NewEmail();
         var client = NewClient();
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
         var link = ConfirmLink().Match(api.Mail.SentTo(email).Last().TextBody);
         var body = new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value, password = Victim };
         await client.PostAsJsonAsync("/api/v1/auth/confirm-email", body);
@@ -101,9 +101,9 @@ public sealed partial class RedTeamTests(ApiFixture api) : IClassFixture<ApiFixt
     {
         var email = NewEmail();
         var client = NewClient();
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
 
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
 
         Assert.Equal(2, api.Mail.SentTo(email).Count(m => ConfirmLink().IsMatch(m.TextBody)));
     }
@@ -195,7 +195,7 @@ public sealed partial class RedTeamTests(ApiFixture api) : IClassFixture<ApiFixt
         var client = NewClient();
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/register")
         {
-            Content = JsonContent.Create(new { email, displayName = "Ada" }),
+            Content = JsonContent.Create(new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true }),
         };
         request.Headers.Host = "evil.test";
         request.Headers.Add("X-Forwarded-Host", "evil.test");
