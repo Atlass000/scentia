@@ -2,34 +2,25 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
-import { callApi, problemText } from '@/client/api';
+import { Suspense } from 'react';
+import { AuthForm } from '@/components/AuthForm';
 
 function Confirm() {
   const params = useSearchParams();
-  const [state, setState] = useState<{ kind: 'working' } | { kind: 'ok' } | { kind: 'error'; text: string }>({ kind: 'working' });
-
-  useEffect(() => {
-    let cancelled = false;
-    callApi('POST', '/api/v1/auth/confirm-email', { userId: params.get('userId'), token: params.get('token') }).then((r) => {
-      if (!cancelled) setState(r.ok ? { kind: 'ok' } : { kind: 'error', text: problemText(r) });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [params]);
-
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Confirm your e-mail</h1>
-      {state.kind === 'working' && <p>Checking your link…</p>}
-      {state.kind === 'ok' && (
-        <p role="status">
-          Your address is confirmed. <Link href="/login" className="underline">Sign in</Link>
-        </p>
+    <AuthForm
+      title="Confirm your e-mail"
+      intro="Choose a password to finish creating your account."
+      path="/api/v1/auth/confirm-email"
+      submitLabel="Confirm and set password"
+      extra={{ userId: params.get('userId'), token: params.get('token') }}
+      fields={[{ name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password', hint: 'At least 12 characters. A few random words work well.' }]}
+      onSuccess={() => (
+        <>
+          Your account is ready. <Link href="/login" className="underline">Sign in</Link>
+        </>
       )}
-      {state.kind === 'error' && <p role="alert">{state.text}</p>}
-    </main>
+    />
   );
 }
 

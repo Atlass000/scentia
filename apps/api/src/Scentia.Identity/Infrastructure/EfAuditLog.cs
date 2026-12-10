@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Scentia.Identity.Application;
 using Scentia.Identity.Domain;
 
@@ -21,4 +22,9 @@ public sealed class EfAuditLog(IdentityDb db, TimeProvider clock) : IAuditLog
         });
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task ForgetClientDataAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.AuditEvents
+            .Where(e => e.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.IpAddress, (string?)null).SetProperty(e => e.UserAgent, (string?)null), cancellationToken);
 }

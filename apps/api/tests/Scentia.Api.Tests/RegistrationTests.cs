@@ -15,8 +15,12 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
 
     private static string NewEmail() => $"user-{Guid.NewGuid():N}@example.test";
 
-    private Task<HttpResponseMessage> RegisterAsync(string email, string password = GoodPassword, string name = "Ada") =>
-        _client.PostAsJsonAsync("/api/v1/auth/register", new { email, password, displayName = name });
+    private Task<HttpResponseMessage> RegisterAsync(string email, string name = "Ada") =>
+        _client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = name });
+
+    private Task<HttpResponseMessage> ConfirmAsync(Match link, string password, string? token = null) =>
+        _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
+            new { userId = link.Groups["id"].Value, token = token ?? link.Groups["token"].Value, password });
 
     [Fact]
     public async Task Register_sends_a_confirmation_link()
@@ -32,21 +36,17 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
     }
 
     [Fact]
-    public async Task Confirmation_link_confirms_the_address_once()
+    public async Task Link_with_a_password_confirms_the_address_and_cannot_be_used_twice()
     {
         var email = NewEmail();
         await RegisterAsync(email);
         var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
 
-        var first = await _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
-            new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value });
-        var second = await _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
-            new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value });
+        var first = await ConfirmAsync(link, GoodPassword);
+        var second = await ConfirmAsync(link, GoodPassword);
 
         Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
-        // Confirming an already confirmed address is harmless and still succeeds in Identity;
-        // what matters is that a wrong token never does (next test).
-        Assert.Contains(second.StatusCode, new[] { HttpStatusCode.NoContent, HttpStatusCode.BadRequest });
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
     }
 
     [Fact]
@@ -56,10 +56,9 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
         await RegisterAsync(email);
         var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
 
-        var wrongToken = await _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
-            new { userId = link.Groups["id"].Value, token = "AAAA" });
+        var wrongToken = await ConfirmAsync(link, GoodPassword, token: "AAAA");
         var unknownUser = await _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
-            new { userId = Guid.NewGuid(), token = link.Groups["token"].Value });
+            new { userId = Guid.NewGuid(), token = link.Groups["token"].Value, password = GoodPassword });
 
         Assert.Equal(HttpStatusCode.BadRequest, wrongToken.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, unknownUser.StatusCode);
@@ -74,10 +73,12 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
     }
 
     [Fact]
-    public async Task Existing_address_gets_the_same_response_and_a_notice_instead_of_a_link()
+    public async Task Existing_confirmed_address_gets_the_same_response_and_a_notice_instead_of_a_link()
     {
         var email = NewEmail();
         var fresh = await RegisterAsync(email);
+        var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
+        await ConfirmAsync(link, GoodPassword);
 
         var again = await RegisterAsync(email);
 
@@ -91,16 +92,18 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
     [Theory]
     [InlineData("short")]
     [InlineData("elevenchars")]
-    public async Task Weak_password_is_rejected_the_same_for_new_and_existing_addresses(string password)
+    [InlineData("password1234")]
+    public async Task Weak_password_is_refused_without_using_up_the_link(string weak)
     {
-        var existing = NewEmail();
-        await RegisterAsync(existing);
+        var email = NewEmail();
+        await RegisterAsync(email);
+        var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
 
-        var forNew = await RegisterAsync(NewEmail(), password);
-        var forExisting = await RegisterAsync(existing, password);
+        var rejected = await ConfirmAsync(link, weak);
+        var accepted = await ConfirmAsync(link, GoodPassword);
 
-        Assert.Equal(HttpStatusCode.BadRequest, forNew.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, forExisting.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
     }
 
     [Theory]
@@ -117,7 +120,11 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
     [Fact]
     public async Task Oversized_password_is_rejected_before_hashing()
     {
-        var response = await RegisterAsync(NewEmail(), new string('x', 129));
+        var email = NewEmail();
+        await RegisterAsync(email);
+        var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
+
+        var response = await ConfirmAsync(link, new string('x', 129));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -130,15 +137,17 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
         var response = await _client.PostAsJsonAsync("/api/v1/auth/register", new
         {
             email,
-            password = GoodPassword,
             displayName = "Mallory",
+            password = "attacker chosen password",
             emailConfirmed = true,
             lockoutEnabled = false,
             role = "admin",
         });
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
-        // Still has to confirm through the e-mailed link.
+        // Still has to confirm through the e-mailed link, and cannot sign in without a password.
         Assert.Single(api.Mail.SentTo(email));
+        var login = await _client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = "attacker chosen password" });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
     }
 }

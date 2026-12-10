@@ -7,9 +7,9 @@ using Scentia.Identity.Application;
 
 namespace Scentia.Identity.Api;
 
-public sealed record RegisterRequest(string? Email, string? Password, string? DisplayName);
+public sealed record RegisterRequest(string? Email, string? DisplayName);
 
-public sealed record ConfirmEmailRequest(Guid UserId, string? Token);
+public sealed record ConfirmEmailRequest(Guid UserId, string? Token, string? Password);
 
 public sealed record LoginRequest(string? Email, string? Password);
 
@@ -39,25 +39,29 @@ public static class AuthEndpoints
                 return Results.ValidationProblem(problems);
             }
 
-            var result = await service.RegisterAsync(request.Email!, request.Password!, request.DisplayName!, ct);
-            if (!result.IsAccepted)
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = [.. result.PasswordErrors] });
-            }
-
+            await service.RegisterAsync(request.Email!, request.DisplayName!, ct);
             return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
         }).AllowAnonymous();
 
         group.MapPost("/confirm-email", async (ConfirmEmailRequest request, RegistrationService service, HttpContext http, CancellationToken ct) =>
         {
-            var confirmed = !string.IsNullOrWhiteSpace(request.Token)
-                && request.Token.Length <= 2048
-                && await service.ConfirmEmailAsync(request.UserId, request.Token, ClientOf(http), ct);
+            if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 2048)
+            {
+                return InvalidLink();
+            }
 
-            // One answer for unknown user, bad token and expired token.
-            return confirmed
-                ? Results.NoContent()
-                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The link is invalid or has expired.");
+            if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["Use a password of 12 to 128 characters."] });
+            }
+
+            var result = await service.ConfirmEmailAsync(request.UserId, request.Token, request.Password, ClientOf(http), ct);
+            return result.Outcome switch
+            {
+                PasswordOutcome.Done => Results.NoContent(),
+                PasswordOutcome.WeakPassword => Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = [.. result.Errors] }),
+                _ => InvalidLink(),
+            };
         }).AllowAnonymous();
 
         group.MapPost("/login", async (LoginRequest request, LoginService service, HttpContext http, CancellationToken ct) =>
@@ -181,12 +185,6 @@ public static class AuthEndpoints
         if (string.IsNullOrEmpty(name) || name.Length > 100)
         {
             problems["displayName"] = ["Enter a name of up to 100 characters."];
-        }
-
-        // Upper bound protects the hasher from huge inputs; the real policy lives in Identity.
-        if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
-        {
-            problems["password"] = ["Use a password of 12 to 128 characters."];
         }
 
         return problems;
