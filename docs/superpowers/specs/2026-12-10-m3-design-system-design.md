@@ -1,6 +1,6 @@
 # M3 design: design system, layouts, i18n, accessibility
 
-Status: **proposal, waiting for the owner's approval** (no code is written before approval).
+Status: **approved by the owner with the decisions below** (2026-12-10).
 Covers milestone M3 of `docs/superpowers/plans/2026-12-09-rebuild-roadmap.md`. Web only (`apps/web`).
 
 ## Goal
@@ -8,7 +8,17 @@ Covers milestone M3 of `docs/superpowers/plans/2026-12-09-rebuild-roadmap.md`. W
 Replace the placeholder look with one consistent, accessible, bilingual (TR/EN) interface kit that every later
 feature (finder, fragrance pages, favorites, plans, admin) is built from. No new business features in M3.
 
-## Visual direction (owner decides, see questions)
+## Owner decisions (2026-12-10)
+
+1. No logo yet and the site will be redesigned heavily later: **keep the current look**, build the *infrastructure* (tokens in one
+   place, reusable components, i18n, accessibility) so a later redesign is a token and component change, not a rewrite.
+   Visual-direction items below are therefore defaults, not a design commitment.
+2. Default language **English**; the goal is **all major world languages**. The i18n layer must scale to many locales and to
+   right-to-left scripts (Arabic, Hebrew, Persian) from day one. M3 ships English and Turkish; adding a language must be one JSON file.
+3. A plain text wordmark "Scentia" is fine until a logo exists.
+4. Legal pages are drafted by us, reviewed by a lawyer before launch.
+
+## Visual direction (defaults, replaceable)
 
 Fragrance is a sensory, premium topic, so the proposal is calm and editorial, not "techy":
 
@@ -16,8 +26,8 @@ Fragrance is a sensory, premium topic, so the proposal is calm and editorial, no
 - **Colour tokens** (Tailwind 4 `@theme`): warm neutral scale (stone, already in use), one deep accent
   (proposal: dark amber/bronze `#8a5a2b` family) for primary actions, plus success/warning/danger. All text/background
   pairs are checked for WCAG AA contrast (4.5:1 body, 3:1 large text and UI) by a script in CI.
-- **Type:** a serif display face for headings (proposal: Fraunces) and a clean sans for body (Inter), both open-licence,
-  self-hosted at build time through `next/font` so the browser makes no request to a font CDN (privacy, CSP `font-src 'self'`).
+- **Type:** the current system font stack stays for now (no font download, no CDN, fastest). Fonts are one token
+  (`--font-sans`, `--font-display`), so a brand font can be added in the redesign without touching components.
 - **Shape and motion:** 12 px radius, soft shadows, 150 ms transitions, all animation off under `prefers-reduced-motion`.
 - **Dark mode:** deferred; tokens are CSS variables so it can be added later without rewriting components.
 
@@ -42,8 +52,13 @@ New static shells (no data yet): finder (`/finder`), fragrance page layout (`/fr
 
 ## Internationalisation
 
-- Locales: `tr` and `en`; the default follows the visitor's `Accept-Language`, switchable in the header, remembered in a
-  first-party cookie (no tracking).
+- Decision: a small own i18n layer instead of a library (fewer dependencies, no Next 16 compatibility risk, full control of RTL).
+  Language is chosen by cookie, then `Accept-Language`, then English. Path-based locales (`/tr/...`) with `hreflang` are added in M4
+  together with the public fragrance pages, where SEO needs them.
+
+- Locales: `en` (default) and `tr` in M3; any language is added by dropping a dictionary file and one line in the locale list.
+  The visitor's `Accept-Language` picks the language, otherwise English; switchable in the header, remembered in a first-party
+  cookie (no tracking). Layout uses logical CSS properties (`margin-inline-start`, `text-align: start`) and `dir` per locale so right-to-left works.
 - Strings live in one JSON dictionary per language; no hard-coded text in components (a lint rule and a test check that both
   files have the same keys). Library: `next-intl` if it supports Next 16 cleanly, otherwise a small own provider (decided in the plan).
 - Dates, numbers and plural forms through `Intl`.
@@ -76,7 +91,7 @@ simple transitions, brand logo design (a simple wordmark is used until the owner
 5. CSP has no `'unsafe-inline'` for scripts; M3 Red/Blue gate passed and reported.
 6. The owner has seen the running pages (screenshots in the report) and approved.
 
-## Questions for the owner
+## Questions for the owner (answered, see decisions above)
 
 1. Is the warm, editorial direction with a bronze accent right, or do you prefer another mood (cooler and modern, dark and luxurious, colourful)? Any brand colours or a logo already?
 2. Default language for visitors without a preference: Turkish or English?
