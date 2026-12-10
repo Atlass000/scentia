@@ -10,7 +10,7 @@ RUN dotnet restore
 COPY src/ src/
 RUN dotnet publish src/Scentia.Api/Scentia.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS runtime
 WORKDIR /app
 # Pull in OS security fixes released after the base image was built.
 RUN apk upgrade --no-cache
