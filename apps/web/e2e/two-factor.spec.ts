@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { signedInContext } from './helpers';
 
@@ -70,4 +71,24 @@ test('the account page shows two-step status and creates new recovery codes only
   await page.getByRole('button', { name: 'Create codes' }).click();
   await expect(page.getByText('Your new recovery codes')).toBeVisible();
   await context.close();
+});
+
+test('the two-step pages have no WCAG A/AA violations', async ({ page }) => {
+  const check = async () =>
+    (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.help}`);
+
+  await signIn(page, 'tf-verify@example.test');
+  await expect(page.getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeVisible();
+  expect(await check()).toEqual([]);
+
+  await page.context().clearCookies();
+  await signIn(page, 'tf-setup@example.test');
+  await page.getByRole('button', { name: 'Start set-up' }).click();
+  await expect(page.getByAltText(/QR code/)).toBeVisible();
+  expect(await check()).toEqual([]);
+
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Save your recovery codes' })).toBeVisible();
+  expect(await check()).toEqual([]);
 });
