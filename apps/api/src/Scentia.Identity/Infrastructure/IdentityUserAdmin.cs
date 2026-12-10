@@ -6,7 +6,8 @@ using Scentia.Identity.Domain;
 namespace Scentia.Identity.Infrastructure;
 
 /// <summary>Identity's side of the admin area. Never exposes password hashes, tokens or IP addresses.</summary>
-public sealed class IdentityUserAdmin(IdentityDb db, UserManager<AppUser> users, RoleManager<IdentityRole<Guid>> roles, SignInManager<AppUser> signIn, TimeProvider clock) : IUserAdmin, IModuleHealth
+public sealed class IdentityUserAdmin(IdentityDb db, UserManager<AppUser> users, RoleManager<IdentityRole<Guid>> roles, SignInManager<AppUser> signIn, TimeProvider clock,
+    Scentia.Identity.Application.IRecoveryCodeStore recoveryCodes, Scentia.Identity.Application.IMailSender mail) : IUserAdmin, IModuleHealth
 {
     public const string AdminRole = "Admin";
     public const int MaxPageSize = 25;
@@ -77,6 +78,29 @@ public sealed class IdentityUserAdmin(IdentityDb db, UserManager<AppUser> users,
         if (user is null) return false;
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
+        return true;
+    }
+
+    public async Task<bool> ResetTwoFactorAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return false;
+        user.TotpSecret = null;
+        user.TotpLastStep = 0;
+        user.TwoFactorEnabled = false;
+        await users.UpdateAsync(user);
+        await recoveryCodes.ReplaceAsync(user.Id, [], ct);
+        await users.UpdateSecurityStampAsync(user);
+        try
+        {
+            await mail.SendAsync(new Scentia.Identity.Application.MailContent(user.Email!, "Two-step sign-in was reset on your Scentia account",
+                "Scentia support reset the two-step sign-in of your account at your request. You will set it up again the next time you sign in. If you did not ask for this, change your password now and contact us."), ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The reset stands even if the notice cannot be sent.
+        }
+
         return true;
     }
 

@@ -81,6 +81,9 @@ public sealed class AdminService(
     public Task<GuardResult> SignOutAsync(Guid adminId, Guid userId, string? password, CancellationToken ct) =>
         ProtectedChangeAsync(adminId, userId, password, AdminActions.UserSignOut, users.SignOutEverywhereAsync, ct);
 
+    public Task<GuardResult> ResetTwoFactorAsync(Guid adminId, Guid userId, string? password, CancellationToken ct) =>
+        ProtectedChangeAsync(adminId, userId, password, AdminActions.UserResetTwoFactor, users.ResetTwoFactorAsync, ct);
+
     // Order matters: the password is checked first (and counts towards lockout), then who the target is, then the change.
     private async Task<GuardResult> ProtectedChangeAsync(
         Guid adminId, Guid userId, string? password, string action, Func<Guid, CancellationToken, Task<bool>> change, CancellationToken ct)

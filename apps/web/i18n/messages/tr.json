@@ -317,5 +317,6 @@
   "account.twoFactor.password": "Şifren",
   "account.twoFactor.confirm": "Kodları oluştur",
   "account.twoFactor.newCodes": "Yeni kurtarma kodların (eskileri artık çalışmaz):",
-  "pricing.inProgress": "Zaten açık bir ödeme sayfan var. Onu tamamla ya da birkaç dakika sonra tekrar dene."
+  "pricing.inProgress": "Zaten açık bir ödeme sayfan var. Onu tamamla ya da birkaç dakika sonra tekrar dene.",
+  "admin.users.resetTwoFactor": "İki adımlı girişi sıfırla"
 }

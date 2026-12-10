@@ -23,4 +23,5 @@ public static class AdminActions
     public const string UserLock = "user.lock";
     public const string UserUnlock = "user.unlock";
     public const string UserSignOut = "user.sign_out";
+    public const string UserResetTwoFactor = "user.reset_two_factor";
 }

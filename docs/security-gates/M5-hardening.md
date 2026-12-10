@@ -31,7 +31,7 @@ penetration test (M7) and nobody can promise "zero leaks".
 | RT-B-a | Medium | Two checkout pages could create two subscriptions | **Fixed**: one open checkout per user (transactional lock, 30 minutes or until the user comes back), and a second live subscription for a paying user is cancelled at Stripe and never takes over (tested, incl. 6 parallel requests) |
 | M5-a | Low | The first sign-in after confirming the e-mail only needs the password, until the authenticator is set up | Accepted: nothing but the set-up page is reachable in that state; whoever sets the password already owns the mailbox |
 | M5-b | Medium | Data Protection keys (which encrypt the authenticator secrets) are stored in the same database | Open, M6: encrypt keys with a key from the host secret store. Recovery codes are hashed, so only the secrets are affected |
-| M5-c | Medium | No admin-assisted two-step reset; a user who loses the phone **and** the recovery codes needs an operator database procedure | Open, plan an audited admin reset (needs the admin's own two-step) before launch |
+| M5-c | Medium | A user who loses the phone **and** the recovery codes was locked out | **Fixed**: an admin can reset a user's two-step sign-in (admin password re-entry, admins cannot be reset from the panel, all sessions end, user is mailed, audited as `user.reset_two_factor`). Process rule: the admin must confirm the person's identity outside the app first |
 | M5-d | Low | Disposable-mail list is a speed bump; fake accounts on any owned domain still work (RT-R-a) | Open: human check needs an outside service, decide in M6 |
 | M5-e | Low | No online breached-password check | Open, M6 (needs an outside call, owner choice) |
 | M5-f | Low | Refund of the first payment of a cancelled extra subscription is manual | Open, M6 with real Stripe test mode |
@@ -61,4 +61,4 @@ No Critical or High findings.
 
 ## Result
 
-Gate passed for M5 scope with the open items above (M5-b, c, d, e, f) tracked for M6 and before launch.
+Gate passed for M5 scope with the open items above (M5-b, d, e, f) tracked for M6 and before launch.

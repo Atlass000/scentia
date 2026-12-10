@@ -61,6 +61,8 @@ public static class AdminEndpoints
             Protected(user, ct, a => admin.LockAsync(a, id, body?.Password, ct)));
         group.MapPost("/users/{id:guid}/unlock", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             Protected(user, ct, a => admin.UnlockAsync(a, id, body?.Password, ct)));
+        group.MapPost("/users/{id:guid}/reset-two-factor", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.ResetTwoFactorAsync(a, id, body?.Password, ct)));
         group.MapPost("/users/{id:guid}/sign-out", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             Protected(user, ct, a => admin.SignOutAsync(a, id, body?.Password, ct)));
 

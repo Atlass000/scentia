@@ -202,7 +202,7 @@ createServer((request, response) => {
     }
     const adminUser = { id: 'u-1', email: 'someone@example.test', displayName: 'Some One', emailConfirmed: true, locked: false, isAdmin: false, createdAt: '2026-12-01T10:00:00Z' };
     if (url.pathname === '/api/v1/admin/users') return json(response, 200, page([adminUser]));
-    const userAction = /^\/api\/v1\/admin\/users\/([\w-]+)(\/lock|\/unlock|\/sign-out)?$/.exec(url.pathname);
+    const userAction = /^\/api\/v1\/admin\/users\/([\w-]+)(\/lock|\/unlock|\/sign-out|\/reset-two-factor)?$/.exec(url.pathname);
     if (userAction && !userAction[2]) {
       return json(response, 200, { user: { ...adminUser, locked: adminLocked.has(userAction[1]) }, plan: { plan: 'free', status: 'none', endsAt: null }, referral: { redeemed: false, rewardPending: false, uses: 0, rewardDaysEarned: 0, grantEndsAt: null } });
     }

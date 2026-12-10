@@ -92,7 +92,7 @@ function UserDetail({ id }: { id: string }) {
   if (missing) return <Alert kind="error">{t('admin.notFound')}</Alert>;
   if (!d) return <p role="status">{t('account.loading')}</p>;
 
-  async function act(action: 'lock' | 'unlock' | 'sign-out') {
+  async function act(action: 'lock' | 'unlock' | 'sign-out' | 'reset-two-factor') {
     setMsg(null);
     const r = await callApi('POST', `/api/v1/admin/users/${encodeURIComponent(id)}/${action}`, { password });
     setPassword('');
@@ -127,6 +127,7 @@ function UserDetail({ id }: { id: string }) {
                 ? <Button type="button" variant="secondary" onClick={() => act('unlock')} disabled={!password}>{t('admin.users.unlock')}</Button>
                 : <Button type="button" variant="secondary" onClick={() => act('lock')} disabled={!password}>{t('admin.users.lock')}</Button>}
               <Button type="button" variant="secondary" onClick={() => act('sign-out')} disabled={!password}>{t('admin.users.signOut')}</Button>
+              <Button type="button" variant="secondary" onClick={() => act('reset-two-factor')} disabled={!password}>{t('admin.users.resetTwoFactor')}</Button>
             </div>
           </>
         )}
