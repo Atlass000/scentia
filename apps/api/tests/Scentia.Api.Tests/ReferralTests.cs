@@ -288,6 +288,18 @@ public sealed class ReferralApiTests(ReferralFixture api) : IClassFixture<Referr
     }
 
     [Fact]
+    public async Task Exporting_data_never_creates_a_code()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        var export = await user.Client.GetAsync("/api/v1/me/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<ReferralsDb>().Codes.Where(c => c.UserId == user.Id));
+    }
+
+    [Fact]
     public async Task Referral_answers_are_never_cacheable()
     {
         var user = await TestUsers.SignedInAsync(api);
