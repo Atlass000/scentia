@@ -42,6 +42,11 @@ Search: `fragrance_notes` join grouped by fragrance with overlap score (exact ti
 
 ## billing
 
+> **As built (M4 slice 2, schema `library`, migration `InitialLibrary`):** `favorites`, `search_history` (note ids, preference and
+> result ids as `text[]`, last 50 and 12 months), `usage_counters`, and `anonymous_usage` (hash key, day, count; two days). They
+> live in the Library module, not in billing, and have no foreign keys across modules. `plans` and `subscriptions` arrive with
+> slice 3; until then every user has the Free limits from configuration (`Library:*`).
+
 | Table | Key columns |
 |---|---|
 | `plans` | `code` (free/essential/premium), `daily_limit`, `monthly_limit`, `favorite_limit` — single source for limits |

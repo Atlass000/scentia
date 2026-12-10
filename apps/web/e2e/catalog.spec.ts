@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signedInContext } from './helpers';
 
 // M4 slice 1: finder and fragrance pages, plus the attacks this slice adds. The API is a mock (e2e/mock-api.mjs).
 
@@ -135,4 +136,100 @@ test('search engines get hreflang alternates, a sitemap and robots rules', async
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Disallow: /api/');
   expect(robots).toContain('Sitemap:');
+});
+
+// ---- Slice 2: favorites, history, usage, export, plan limits ----
+
+
+test('a visitor without a session is offered sign-in instead of the favorite button', async ({ page }) => {
+  await page.goto('/en/fragrance/tom-ford--oud-wood');
+  await expect(page.getByRole('link', { name: 'Sign in to save favorites' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save to favorites' })).toHaveCount(0);
+});
+
+test('a signed-in user saves and removes a favorite, then sees it on the account page', async ({ browser, baseURL }) => {
+  const context = await signedInContext(browser, baseURL!, 'fav-user');
+  const page = await context.newPage();
+  await page.goto('/en/fragrance/tom-ford--oud-wood');
+  const button = page.getByRole('button', { name: 'Save to favorites' });
+  await button.click();
+  await expect(page.getByRole('button', { name: 'Saved to favorites' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { level: 2, name: 'Favorites' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Oud Wood' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove Oud Wood from favorites' }).click();
+  await expect(page.getByText('No favorites yet.')).toBeVisible();
+  await context.close();
+});
+
+test('the favorites limit is explained', async ({ browser, baseURL }) => {
+  const context = await signedInContext(browser, baseURL!, 'limit-user');
+  const page = await context.newPage();
+  await page.goto('/en/fragrance/tom-ford--oud-wood');
+  await page.getByRole('button', { name: 'Save to favorites' }).click();
+  await expect(page.getByRole('button', { name: 'Saved to favorites' })).toBeVisible();
+  await page.goto('/en/fragrance/evil--xss');
+  await page.getByRole('button', { name: 'Save to favorites' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText("favorites limit");
+  await context.close();
+});
+
+test('the account page shows plan usage, history, and the data download', async ({ browser, baseURL }) => {
+  const context = await signedInContext(browser, baseURL!, 'history-user');
+  const page = await context.newPage();
+  await page.goto('/en/finder');
+  await page.getByRole('button', { name: 'Oud', exact: true }).click();
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  await expect(page.getByText('1 searches left today.')).toBeVisible();
+
+  await page.goto('/account');
+  await expect(page.getByText('Plan: free. Searches today: 1 of 3.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Search history' })).toBeVisible();
+  await expect(page.getByText('1 results')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/v1/me/export');
+  await page.getByRole('button', { name: 'Clear history' }).click();
+  await expect(page.getByText('No searches yet.')).toBeVisible();
+  const download = await page.request.get('/api/v1/me/export');
+  expect(download.headers()['content-disposition']).toContain('attachment');
+  await context.close();
+});
+
+test('plan limits are explained to visitors and to signed-in users', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByRole('button', { name: 'Sage', exact: true }).click();
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('Create a free account');
+  await expect(page.locator('main [role=alert]').getByRole('link', { name: 'Create account' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove Sage' }).click();
+  await page.getByRole('button', { name: 'Basil', exact: true }).click();
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('The limit resets tomorrow');
+});
+
+test('anonymous search results show the remaining free searches', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByRole('button', { name: 'Oud', exact: true }).click();
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  await expect(page.getByText('2 free searches left today. Create a free account to get more.')).toBeVisible();
+});
+
+test('RT-L2 favorites of one user are invisible to another and the account page needs a session', async ({ browser, baseURL }) => {
+  const a = await signedInContext(browser, baseURL!, 'user-a');
+  const pa = await a.newPage();
+  await pa.goto('/en/fragrance/tom-ford--oud-wood');
+  await pa.getByRole('button', { name: 'Save to favorites' }).click();
+  await expect(pa.getByRole('button', { name: 'Saved to favorites' })).toBeVisible();
+
+  const b = await signedInContext(browser, baseURL!, 'user-b');
+  const pb = await b.newPage();
+  await pb.goto('/account');
+  await expect(pb.getByText('No favorites yet.')).toBeVisible();
+
+  const anonymous = await browser.newContext();
+  const pc = await anonymous.newPage();
+  await pc.goto('/account');
+  await expect(pc).toHaveURL(/\/login$/);
+  await a.close(); await b.close(); await anonymous.close();
 });

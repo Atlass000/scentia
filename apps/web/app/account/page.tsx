@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AccountLibrary } from '@/components/AccountLibrary';
 import { AuthForm } from '@/components/AuthForm';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -39,6 +40,7 @@ export default function AccountPage() {
           {t('account.signOut')}
         </Button>
       </Container>
+      <AccountLibrary />
       <AuthForm
         headingLevel={2}
         showBackLink={false}

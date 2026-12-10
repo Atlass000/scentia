@@ -3,7 +3,7 @@ import type { MessageKey, TFunction } from '@/i18n/translate';
 export type ApiResult = { ok: boolean; status: number; data: unknown };
 
 // Same-origin calls: Next.js proxies /api/* to the API, so the session cookie stays on this host.
-export async function callApi(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<ApiResult> {
+export async function callApi(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<ApiResult> {
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',

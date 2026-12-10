@@ -38,10 +38,20 @@ export function Finder({ families, notes }: NotesResponse) {
     const result = await callApi('GET', `/api/v1/fragrances/search?${query.toString()}`);
     if (ticket !== latest.current) return; // a newer search replaced this one
     if (!result.ok) {
-      setState({ kind: 'error', message: result.status === 429 ? problemText(result, t) : t('finder.error') });
+      setState({ kind: 'error', message: errorText(result) });
       return;
     }
     setState({ kind: 'done', data: result.data as SearchResponse });
+  }
+
+  // 429 from the plan limit carries a reason; 429 from the address rate limit does not.
+  function errorText(result: { status: number; data: unknown }) {
+    if (result.status !== 429) return t('finder.error');
+    const data = result.data as { reason?: string; anonymous?: boolean } | null;
+    if (data?.anonymous) return t('finder.limitAnon');
+    if (data?.reason === 'monthly') return t('finder.limitMonthly');
+    if (data?.reason === 'daily') return t('finder.limitDaily');
+    return problemText({ ok: false, status: 429, data }, t);
   }
 
   const full = chosen.length >= maxNotes;
@@ -128,7 +138,17 @@ export function Finder({ families, notes }: NotesResponse) {
 
       <div aria-live="polite" className="space-y-4">
         {state.kind === 'loading' && <p role="status">{t('finder.loading')}</p>}
-        {state.kind === 'error' && <Alert kind="error">{state.message}</Alert>}
+        {state.kind === 'error' && (
+          <Alert kind="error">
+            {state.message}{' '}
+            {state.message === t('finder.limitAnon') && <Link href="/register" className="underline">{t('nav.register')}</Link>}
+          </Alert>
+        )}
+        {state.kind === 'done' && state.data.quota.remainingToday < 1_000_000 && (
+          <p className="text-sm text-muted">
+            {t(state.data.quota.anonymous ? 'finder.quotaAnon' : 'finder.quota', { count: state.data.quota.remainingToday })}
+          </p>
+        )}
         {state.kind === 'done' && state.data.results.length === 0 && <p>{t('finder.empty')}</p>}
         {state.kind === 'done' && state.data.results.length > 0 && (
           <section aria-labelledby="results-heading">

@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using Scentia.Contracts;
 using Scentia.Identity.Domain;
 
 namespace Scentia.Identity.Application;
@@ -28,7 +29,8 @@ public sealed class AccountService(
     SignInManager<AppUser> signIn,
     IMailSender mail,
     IOptions<WebOptions> web,
-    IAuditLog audit)
+    IAuditLog audit,
+    IEnumerable<IUserDataEraser> erasers)
 {
     public async Task RequestPasswordResetAsync(string email, ClientInfo client, CancellationToken ct)
     {
@@ -114,6 +116,12 @@ public sealed class AccountService(
         if (user is null || !await VerifyAsync(user, password))
         {
             return false;
+        }
+
+        // Every module erases its own data first. A failure leaves the account in place so the user can simply try again.
+        foreach (var eraser in erasers)
+        {
+            await eraser.EraseAsync(user.Id, ct);
         }
 
         var deleted = await users.DeleteAsync(user);

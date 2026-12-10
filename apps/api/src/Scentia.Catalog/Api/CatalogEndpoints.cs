@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Scentia.Catalog.Application;
+using System.Security.Claims;
 using Scentia.Catalog.Domain;
+using Scentia.Contracts;
 
 namespace Scentia.Catalog.Api;
 
@@ -22,7 +24,9 @@ public sealed record FragranceDto(
 
 public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance);
 
-public sealed record SearchResponse(IReadOnlyList<SearchResultDto> Results, bool Enriched);
+public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? RemainingThisMonth);
+
+public sealed record SearchResponse(IReadOnlyList<SearchResultDto> Results, bool Enriched, QuotaDto Quota);
 
 /// <summary>Public catalog endpoints. Read-only, anonymous by design, rate limited; input is validated against the vocabulary.</summary>
 public static partial class CatalogEndpoints
@@ -54,7 +58,7 @@ public static partial class CatalogEndpoints
             });
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
-        group.MapGet("/fragrances/search", async (HttpContext http, string? notes, string? preference, string? lang, SearchService search, CancellationToken ct) =>
+        group.MapGet("/fragrances/search", async (HttpContext http, ClaimsPrincipal principal, string? notes, string? preference, string? lang, SearchService search, ISearchGate gate, CancellationToken ct) =>
         {
             if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
             if (!TryPreference(preference, out var pref)) return Invalid("preference", "Use both, niche or designer.");
@@ -63,11 +67,40 @@ public static partial class CatalogEndpoints
             if (ids.Count is 0 or > MaxNotesPerSearch) return Invalid("notes", "Pick 1 to 4 notes.");
             if (ids.Any(id => !vocabulary.Contains(id))) return Invalid("notes", "Unknown note.");
 
-            var result = await search.SearchAsync(ids, pref, ct);
-            Cache(http, 60);
+            // Plan limits: only searches that passed validation are counted, and a search that fails on our side is refunded.
+            Guid? userId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+            var admission = await gate.AdmitAsync(userId, http.Connection.RemoteIpAddress?.ToString(), ct);
+            if (!admission.Allowed)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status429TooManyRequests,
+                    title: admission.Anonymous ? "Daily search limit reached. Create a free account to keep searching." : $"Your {admission.DenyReason} search limit is used up.",
+                    extensions: new Dictionary<string, object?>
+                    {
+                        ["reason"] = admission.DenyReason,
+                        ["anonymous"] = admission.Anonymous,
+                        ["resetsAt"] = admission.ResetsAt,
+                    });
+            }
+
+            SearchResult result;
+            try
+            {
+                result = await search.SearchAsync(ids, pref, ct);
+                await gate.CompleteAsync(admission, ids, pref.ToString().ToLowerInvariant(), result.Results.Select(r => r.Fragrance.Id).ToList(), ct);
+            }
+            catch
+            {
+                await gate.RefundAsync(admission, CancellationToken.None);
+                throw;
+            }
+
+            // Personal answer (it carries the caller's remaining searches): never stored by shared caches.
+            http.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new SearchResponse(
                 result.Results.Select(r => new SearchResultDto(r.Score, r.MatchedNoteIds, ToDto(r.Fragrance, vocabulary, language))).ToList(),
-                result.Enriched));
+                result.Enriched,
+                new QuotaDto(admission.Anonymous, admission.RemainingToday, admission.RemainingThisMonth)));
         }).AllowAnonymous().RequireRateLimiting(SearchPolicy);
 
         // For the sitemap: ids only, capped.

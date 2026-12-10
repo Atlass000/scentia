@@ -69,3 +69,44 @@ public sealed class TightBudgetCatalogFixture : ApiFixture
     protected override void ConfigureTestServices(IServiceCollection services) =>
         services.AddHttpClient<ScentoAdapter>().ConfigurePrimaryHttpMessageHandler(() => Scento);
 }
+
+/// <summary>The catalog with a fake source and real (small) plan limits: 3 a day, 5 a month, 2 favorites, 2 anonymous searches.</summary>
+public class LibraryFixture : ApiFixture
+{
+    public FakeScentoHandler Scento { get; } = new();
+
+    protected override bool SourcesEnabled => true;
+
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>
+    {
+        ["Library:FreeDailySearches"] = "3",
+        ["Library:FreeMonthlySearches"] = "5",
+        ["Library:FreeFavorites"] = "2",
+        ["Library:AnonymousDailySearches"] = "2",
+        ["Library:HistoryKeep"] = "50",
+    };
+
+    protected override void ConfigureTestServices(IServiceCollection services) =>
+        services.AddHttpClient<ScentoAdapter>().ConfigurePrimaryHttpMessageHandler(() => Scento);
+}
+
+/// <summary>Monthly limit lower than the daily one, so the monthly rule can be tested on its own.</summary>
+public sealed class MonthlyLimitFixture : LibraryFixture
+{
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>
+    {
+        ["Library:FreeDailySearches"] = "100",
+        ["Library:FreeMonthlySearches"] = "2",
+    };
+}
+
+/// <summary>Keeps only the last two searches in history.</summary>
+public sealed class ShortHistoryFixture : LibraryFixture
+{
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>
+    {
+        ["Library:FreeDailySearches"] = "100",
+        ["Library:FreeMonthlySearches"] = "100",
+        ["Library:HistoryKeep"] = "2",
+    };
+}

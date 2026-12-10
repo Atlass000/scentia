@@ -19,6 +19,21 @@ Not legal advice.
 | Analytics events | `analytics/*` | Product metrics | app | retention to be defined (phase 7) |
 | Fragrance suggestions (uid, comment) | `catalogSubmissions/*` | Grow the catalog | user | account deletion: pending ones deleted, reviewed ones lose `uid` and `comment` |
 
+### New platform (apps/api, from M4 slice 2)
+
+| Data | Where | Why | Deleted when |
+|---|---|---|---|
+| Favorites (user id, fragrance id, saved at) | PostgreSQL `library.favorites` | Core feature | user removes it; account deletion |
+| Search history (note ids, preference, result ids, time) | `library.search_history` | History feature | the user deletes an entry or clears it; only the newest 50 and nothing older than 12 months is kept; account deletion |
+| Daily search counts (user id, day, count) | `library.usage_counters` | Plan limits (fair use) | account deletion |
+| Anonymous allowance (SHA-256 of day and address, day, count) | `library.anonymous_usage` | Daily limit for visitors without an account; the address itself is **not** stored | rows older than two days are deleted on every use |
+| Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion |
+
+Access and portability: signed-in users download one JSON file with everything above plus their profile
+(`GET /api/v1/me/export`, button on the account page). Erasure: deleting the account first asks every module that stores
+user data (through `IUserDataEraser`) to erase it, then deletes the account; an architecture test fails the build if a module
+with per-user data has no eraser and exporter.
+
 We do **not** collect phone numbers, precise location, or payment card data (Stripe handles cards).
 
 ## Processors and transfers

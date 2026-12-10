@@ -57,6 +57,20 @@ too little. New assets: the availability of the source's goodwill (our quota), t
 | T25 | Elevation of privilege | A new anonymous endpoint added by accident | Allow-list test lists every anonymous endpoint and requires a rate limit on each `/api/` one | `ArchitectureTests` |
 | T26 | Spoofing | A client forges the page language through a header | The proxy deletes any client `x-locale` and sets its own from the address | `catalog.spec.ts` RT-C3, RT-C4 |
 
+## Library module (M4 slice 2)
+
+New assets: favorites, search history and usage counts of each user; the plan limits themselves.
+
+| Id | STRIDE | Threat | Control | Proof |
+|---|---|---|---|---|
+| T27 | Information disclosure / Elevation | User A reads or changes user B's favorites or history (IDOR) | The user id always comes from the session, never from the URL or body; ids in the URL are only fragrance or history-entry ids and are always combined with the session user id | `LibraryTests` RT-L1 |
+| T28 | Tampering | Cross-site request changes favorites with the victim's cookie | SameSite=Strict cookie plus the Origin check on every non-GET request | `LibraryRedTeamTests` RT-L3 |
+| T29 | Repudiation / Fraud | Going over plan limits with parallel requests | Per-user advisory lock around the counter and the favorites count; tested with 30 parallel searches and 6 parallel saves | `LibraryQuotaTests`, `LibraryFavoritesTests` |
+| T30 | Spoofing | Visitor resets the anonymous allowance with forged `X-Forwarded-For` | Forwarded headers are ignored until hosting configures a trusted proxy (M6); the key is the connection address | `LibraryRedTeamTests` RT-L4 |
+| T31 | Information disclosure | Personal answers (quota, history, export) stored by a shared cache | `no-store` on all of them (search answers are `private, no-store`) | `Personal_answers_are_never_cacheable_by_others`, `LibraryQuotaTests` |
+| T32 | Information disclosure | Account deletion leaves personal data in another module | Deletion calls every `IUserDataEraser` first; architecture test requires an eraser and exporter in each module with per-user data | `ArchitectureTests`, `Export_contains_*_deletion_erases_everything` |
+| T33 | Privacy | The address of anonymous visitors stored | Only a SHA-256 hash of day and address is kept, two days at most | `Anonymous_usage_stores_only_a_hash_*` |
+
 ## Accepted and open risks (for the owner)
 
 1. **Forgot-password response time.** Known addresses send a mail, unknown ones do not, so a patient attacker could measure the

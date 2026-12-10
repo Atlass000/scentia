@@ -64,6 +64,11 @@ public class ApiFixture : IAsyncLifetime
                 ["RateLimit:AuthPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["RateLimit:PublicPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["RateLimit:SearchPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["RateLimit:MePerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                // Existing tests search a lot from one address; the limit tests use their own fixture.
+                ["Library:AnonymousDailySearches"] = "100000",
+                ["Library:FreeDailySearches"] = "100000",
+                ["Library:FreeMonthlySearches"] = "100000",
                 ["Sources:Scento:MinIntervalMs"] = "0",
                 // No test may reach the real network: only a fixture that installs a fake source turns this on.
                 ["Sources:Scento:Enabled"] = SourcesEnabled ? "true" : "false",

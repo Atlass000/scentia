@@ -29,6 +29,7 @@ public static class CatalogModule
         services.AddTransient<ISourceAdapter>(sp => sp.GetRequiredService<ScentoAdapter>());
         services.AddScoped<ICatalogStore, EfCatalogStore>();
         services.AddScoped<SearchService>();
+        services.AddScoped<Scentia.Contracts.IFragranceLookup, CatalogFragranceLookup>();
         return services;
     }
 

@@ -25,6 +25,9 @@ public static class AuthEndpoints
 {
     public const string RateLimitPolicy = "auth";
 
+    /// <summary>Generous per-address limit for signed-in reads; the host defines the policy (same name in the Library module).</summary>
+    public const string SignedInReadPolicy = "me";
+
     private const string GenericAccepted = "If the address can be used, we sent an e-mail with the next steps.";
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
@@ -146,13 +149,25 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).RequireRateLimiting(RateLimitPolicy);
 
+        app.MapGet("/api/v1/me/export", async (ClaimsPrincipal principal, ExportService export, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryUserId(principal, out var id))
+            {
+                return Results.Unauthorized();
+            }
+
+            var data = await export.ExportAsync(id, ct);
+            http.Response.Headers.ContentDisposition = "attachment; filename=\"scentia-my-data.json\"";
+            return Results.Json(data);
+        }).RequireRateLimiting(RateLimitPolicy);
+
         app.MapGet("/api/v1/me", async (ClaimsPrincipal principal, Microsoft.AspNetCore.Identity.UserManager<Scentia.Identity.Domain.AppUser> users) =>
         {
             var user = await users.GetUserAsync(principal);
             return user is null
                 ? Results.Unauthorized()
                 : Results.Ok(new UserSummary(user.Id, user.Email!, user.DisplayName));
-        });
+        }).RequireRateLimiting(SignedInReadPolicy);
 
         return app;
     }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fragranceIdPattern, safeHref, type NoteDto } from '@/client/catalog';
+import { FavoriteButton } from '@/components/FavoriteButton';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
@@ -62,6 +63,7 @@ export default async function FragrancePage({ params }: Props) {
       <article>
         <h1 className="text-3xl font-semibold tracking-tight">{fragrance.name}</h1>
         <p className="mt-1 text-lg text-muted">{t('fragrance.by', { house: fragrance.house })}</p>
+        <div className="mt-4"><FavoriteButton fragranceId={fragrance.id} /></div>
 
         {facts.length > 0 && (
           <section aria-labelledby="details" className="mt-8">
