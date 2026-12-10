@@ -9,7 +9,7 @@ A milestone does not close with a row open unless the owner accepts an exception
 |---|---|---|---|
 | V1 Encoding and sanitization | Output encoding by React/Next.js; parameterized queries only (EF Core); no HTML from users | M4 | todo |
 | V2 Validation and business logic | Server-side validation on every endpoint (FluentValidation); business rules in Domain with tests; quota and referral rules enforced server-side | M2/M4 | partly implemented (identity inputs validated with length caps, `RegistrationTests`/`LoginTests`); rest M4 |
-| V3 Web frontend security | CSP, `X-Content-Type-Options`, frame protections, Secure/HttpOnly/SameSite cookies, no secrets in the bundle | M3/M4 | partly implemented (headers and cookie flags tested; CSP still allows inline scripts, tighten in M3) |
+| V3 Web frontend security | CSP, `X-Content-Type-Options`, frame protections, Secure/HttpOnly/SameSite cookies, no secrets in the bundle | M3/M4 | implemented and tested (nonce CSP without inline scripts, headers, same-origin only; `apps/web/e2e/*`; `style-src` still allows inline styles, see M3 gate report) |
 | V4 API and web service | Versioned REST, deny-by-default authorization, content-type checks, rate limiting, problem-details errors without internals | M2/M4 | partly implemented (deny-by-default, rate limiting, problem details, Origin check; `ArchitectureTests`, `HealthTests`) |
 | V5 File handling | No user file uploads in v1 (avatars deferred) | — | n/a |
 | V6 Authentication | Identity: Argon2id/PBKDF2 per Identity defaults, breached-password check, lockout, e-mail verification, MFA-ready, no SMS | M2 | implemented and tested (PBKDF2 Identity default, local common-password list instead of an online breach check, see THREAT_MODEL risks 5 and 6) |

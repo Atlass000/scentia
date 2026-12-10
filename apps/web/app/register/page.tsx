@@ -2,20 +2,26 @@
 
 import Link from 'next/link';
 import { AuthForm } from '@/components/AuthForm';
+import { useT } from '@/i18n/client';
 
 export default function RegisterPage() {
+  const t = useT();
   return (
     <AuthForm
-      title="Create your account"
-      intro="We will e-mail you a link. You choose your password after opening it."
+      title={t('register.title')}
+      intro={t('register.intro')}
       path="/api/v1/auth/register"
-      submitLabel="Create account"
+      submitLabel={t('register.submit')}
       fields={[
-        { name: 'displayName', label: 'Name', autoComplete: 'name' },
-        { name: 'email', label: 'E-mail', type: 'email', autoComplete: 'email' },
+        { name: 'displayName', label: t('register.name'), autoComplete: 'name' },
+        { name: 'email', label: t('register.email'), type: 'email', autoComplete: 'email' },
       ]}
-      onSuccess={() => 'Check your inbox. If the address can be used, we sent an e-mail with the next steps.'}
-      footer={<>Already have an account? <Link href="/login" className="underline">Sign in</Link></>}
+      onSuccess={() => t('register.done')}
+      footer={
+        <>
+          {t('register.haveAccount')} <Link href="/login" className="underline">{t('login.submit')}</Link>
+        </>
+      }
     />
   );
 }

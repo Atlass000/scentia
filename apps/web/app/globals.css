@@ -1,1 +1,39 @@
 @import 'tailwindcss';
+
+/*
+ * Design tokens: the single place that defines the look (colours, later fonts and radii).
+ * A redesign changes these values and the components in components/ui, not the pages.
+ * Every text/background pair used by the kit is checked for WCAG AA contrast by `npm run check:contrast`.
+ */
+@theme {
+  --color-surface: #fafaf9;
+  --color-surface-raised: #ffffff;
+  --color-ink: #1c1917;
+  --color-muted: #57534e;
+  --color-line: #d6d3d1;
+  --color-line-strong: #78716c;
+  --color-brand: #1c1917;
+  --color-brand-fg: #ffffff;
+  --color-focus: #1d4ed8;
+  --color-danger: #991b1b;
+  --color-danger-bg: #fef2f2;
+  --color-danger-line: #fca5a5;
+  --color-success: #064e3b;
+  --color-success-bg: #ecfdf5;
+  --color-success-line: #6ee7b7;
+  --radius-control: 0.375rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
