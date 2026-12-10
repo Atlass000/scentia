@@ -3,25 +3,27 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthForm } from '@/components/AuthForm';
+import { useT } from '@/i18n/client';
 
 export default function LoginPage() {
+  const t = useT();
   const router = useRouter();
   return (
     <AuthForm
-      title="Sign in"
+      title={t('login.title')}
       path="/api/v1/auth/login"
-      submitLabel="Sign in"
+      submitLabel={t('login.submit')}
       fields={[
-        { name: 'email', label: 'E-mail', type: 'email', autoComplete: 'email' },
-        { name: 'password', label: 'Password', type: 'password', autoComplete: 'current-password' },
+        { name: 'email', label: t('login.email'), type: 'email', autoComplete: 'email' },
+        { name: 'password', label: t('login.password'), type: 'password', autoComplete: 'current-password' },
       ]}
       onSuccess={() => {
         router.push('/account');
-        return 'Signed in. Taking you to your account…';
+        return t('login.done');
       }}
       footer={
         <>
-          <Link href="/forgot-password" className="underline">Forgot your password?</Link> · <Link href="/register" className="underline">Create an account</Link>
+          <Link href="/forgot-password" className="underline">{t('login.forgot')}</Link> · <Link href="/register" className="underline">{t('login.create')}</Link>
         </>
       }
     />

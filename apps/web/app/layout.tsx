@@ -1,15 +1,36 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { SiteFooter } from '@/components/SiteFooter';
+import { SiteHeader } from '@/components/SiteHeader';
+import { locales } from '@/i18n/config';
+import { I18nProvider } from '@/i18n/client';
+import { getLocale, getMessages } from '@/i18n/server';
 
 export const metadata: Metadata = {
   title: 'Scentia',
   description: 'Find perfumes by the notes you love.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+  const messages = getMessages(locale);
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-stone-50 text-stone-900 antialiased">{children}</body>
+    <html lang={locale} dir={locales[locale].dir}>
+      <body className="flex min-h-screen flex-col bg-surface text-ink antialiased">
+        <I18nProvider locale={locale} messages={messages}>
+          <a
+            href="#content"
+            className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-10 focus:rounded-control focus:bg-brand focus:px-4 focus:py-2 focus:text-brand-fg"
+          >
+            {messages.skip}
+          </a>
+          <SiteHeader />
+          <main id="content" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </I18nProvider>
+      </body>
     </html>
   );
 }

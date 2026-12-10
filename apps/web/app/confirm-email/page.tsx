@@ -4,20 +4,22 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { AuthForm } from '@/components/AuthForm';
+import { useT } from '@/i18n/client';
 
 function Confirm() {
+  const t = useT();
   const params = useSearchParams();
   return (
     <AuthForm
-      title="Confirm your e-mail"
-      intro="Choose a password to finish creating your account."
+      title={t('confirm.title')}
+      intro={t('confirm.intro')}
       path="/api/v1/auth/confirm-email"
-      submitLabel="Confirm and set password"
+      submitLabel={t('confirm.submit')}
       extra={{ userId: params.get('userId'), token: params.get('token') }}
-      fields={[{ name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password', hint: 'At least 12 characters. A few random words work well.' }]}
+      fields={[{ name: 'password', label: t('confirm.password'), type: 'password', autoComplete: 'new-password', hint: t('confirm.hint') }]}
       onSuccess={() => (
         <>
-          Your account is ready. <Link href="/login" className="underline">Sign in</Link>
+          {t('confirm.done')} <Link href="/login" className="underline">{t('login.submit')}</Link>
         </>
       )}
     />
