@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Scentia.Billing.Application;
 
 /// <summary>Turns a verified Stripe event into a subscription update. Anything unexpected is acknowledged and ignored.</summary>
-public sealed class StripeWebhookHandler(IBillingStore store, PlanCatalog plans, TimeProvider clock, ILogger<StripeWebhookHandler> log)
+public sealed class StripeWebhookHandler(IBillingStore store, IStripeGateway stripe, PlanCatalog plans, TimeProvider clock, ILogger<StripeWebhookHandler> log)
 {
     public async Task<ApplyOutcome> HandleAsync(string payload, CancellationToken ct)
     {
@@ -40,6 +40,20 @@ public sealed class StripeWebhookHandler(IBillingStore store, PlanCatalog plans,
             };
 
             var outcome = await store.ApplyEventAsync(id, type, created, update, clock.GetUtcNow(), ct);
+            if (outcome == ApplyOutcome.ExtraSubscription && update?.SubscriptionId is { } extra)
+            {
+                // The customer already pays through another subscription: end the extra one so they are not billed twice.
+                try
+                {
+                    await stripe.CancelSubscriptionAsync(extra, ct);
+                    log.LogError("A second subscription {Subscription} appeared for a paying customer and was cancelled. Check whether its first payment needs a refund.", extra);
+                }
+                catch (StripeException e)
+                {
+                    log.LogCritical(e, "A second subscription {Subscription} appeared for a paying customer and could NOT be cancelled. Cancel it in the Stripe dashboard.", extra);
+                }
+            }
+
             if (outcome == ApplyOutcome.UnknownUser) log.LogWarning("Stripe event {Type} for an unknown customer was ignored.", type);
             return outcome;
         }

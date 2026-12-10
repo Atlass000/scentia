@@ -18,6 +18,9 @@ public sealed class Subscription
     public DateTimeOffset LastEventAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When a checkout was last opened. While it is recent no second checkout can be opened (one open payment page at a time).</summary>
+    public DateTimeOffset? CheckoutStartedAt { get; set; }
 }
 
 /// <summary>An event id we have already processed (idempotency). Holds no personal data.</summary>

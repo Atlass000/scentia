@@ -7,7 +7,19 @@ public sealed record SubscriptionUpdate(
     Guid? UserId, string? CustomerId, string? SubscriptionId, string? PlanCode, string? Status,
     DateTimeOffset? PeriodEnd, bool? CancelAtPeriodEnd);
 
-public enum ApplyOutcome { Applied, Duplicate, Stale, UnknownUser, Ignored }
+public enum ApplyOutcome
+{
+    Applied,
+    Duplicate,
+    Stale,
+    UnknownUser,
+    Ignored,
+
+    /// <summary>A second live subscription appeared for a user who already pays: the extra one must be cancelled at Stripe.</summary>
+    ExtraSubscription,
+}
+
+public enum CheckoutLock { Taken, AlreadySubscribed, InProgress }
 
 public interface IBillingStore
 {
@@ -20,6 +32,15 @@ public interface IBillingStore
     Task<ApplyOutcome> ApplyEventAsync(string eventId, string type, DateTimeOffset created, SubscriptionUpdate? update, DateTimeOffset now, CancellationToken ct);
 
     Task DeleteUserAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Takes the per-user checkout lock in one transaction: refused when the user already pays, or when a checkout was
+    /// opened less than <paramref name="window"/> ago. Two parallel requests can never both get <see cref="CheckoutLock.Taken"/>.
+    /// </summary>
+    Task<CheckoutLock> TryBeginCheckoutAsync(Guid userId, DateTimeOffset now, TimeSpan window, CancellationToken ct);
+
+    /// <summary>Frees the checkout lock (Stripe could not create the page, or the user came back from it).</summary>
+    Task ReleaseCheckoutAsync(Guid userId, CancellationToken ct);
 }
 
 /// <summary>The only place we talk to Stripe. Tests replace it with a fake that never touches the network.</summary>

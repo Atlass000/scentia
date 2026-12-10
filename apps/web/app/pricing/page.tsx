@@ -42,7 +42,7 @@ export default function PricingPage() {
     if (r.status === 401) return router.push('/login');
     const url = (r.data as { url?: string } | null)?.url;
     if (r.ok && url) window.location.assign(url);
-    else setError(r.status === 409 ? t('pricing.already') : r.status === 503 ? t('pricing.unavailable') : problemText(r, t));
+    else setError(r.status === 409 ? ((r.data as { title?: string } | null)?.title?.includes('payment page') ? t('pricing.inProgress') : t('pricing.already')) : r.status === 503 ? t('pricing.unavailable') : problemText(r, t));
   }
 
   return (

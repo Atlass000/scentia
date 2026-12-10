@@ -42,8 +42,17 @@ public static class BillingEndpoints
                 CheckoutOutcome.Invalid => Results.Problem(statusCode: 400, title: "Unknown plan or interval."),
                 CheckoutOutcome.NotSold => Results.Problem(statusCode: 400, title: "This plan is not on sale."),
                 CheckoutOutcome.AlreadySubscribed => Results.Problem(statusCode: 409, title: "You already have a paid plan. Manage it in billing."),
+                CheckoutOutcome.InProgress => Results.Problem(statusCode: 409, title: "A payment page is already open. Finish it or try again in a few minutes."),
                 _ => Results.Problem(statusCode: 503, title: "Payments are not available right now."),
             };
+        });
+
+        // The user came back from the payment page without paying: allow a new attempt right away.
+        group.MapPost("/checkout/leave", async (ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var id)) return Results.Unauthorized();
+            await billing.LeaveCheckoutAsync(id, ct);
+            return Results.NoContent();
         });
 
         group.MapPost("/portal", async (ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>

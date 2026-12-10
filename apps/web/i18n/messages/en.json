@@ -316,5 +316,6 @@
   "account.twoFactor.regenerate": "Create new recovery codes",
   "account.twoFactor.password": "Your password",
   "account.twoFactor.confirm": "Create codes",
-  "account.twoFactor.newCodes": "Your new recovery codes (the old ones no longer work):"
+  "account.twoFactor.newCodes": "Your new recovery codes (the old ones no longer work):",
+  "pricing.inProgress": "A payment page is already open. Finish it, or come back in a few minutes."
 }

@@ -13,6 +13,10 @@ type Subscription = { plan: 'free' | 'essential' | 'premium'; status: string; re
 function Banner() {
   const { t } = useI18n();
   const checkout = useSearchParams().get('checkout');
+  useEffect(() => {
+    // Back from the payment page without paying: free the checkout so a new attempt works at once.
+    if (checkout === 'cancelled') void callApi('POST', '/api/v1/billing/checkout/leave');
+  }, [checkout]);
   if (checkout === 'success') return <Alert kind="success">{t('account.plan.success')}</Alert>;
   if (checkout === 'cancelled') return <Alert kind="info">{t('account.plan.cancelled')}</Alert>;
   return null;
