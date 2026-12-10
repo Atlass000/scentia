@@ -35,6 +35,7 @@ test('an admin hides and edits a fragrance, and invalid edits show the reasons',
   await page.getByRole('button', { name: 'Hide from visitors' }).click();
   await expect(page.getByRole('button', { name: 'Publish again' })).toBeVisible();
   await page.getByRole('button', { name: 'Publish again' }).click();
+  await expect(page.getByRole('button', { name: 'Hide from visitors' })).toBeVisible();
 
   await page.getByLabel('Name').fill('   ');
   await page.getByRole('button', { name: 'Save changes' }).click();

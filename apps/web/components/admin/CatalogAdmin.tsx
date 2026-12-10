@@ -118,7 +118,7 @@ function FragranceEditor({ id }: { id: string }) {
     if (!d) return;
     const r = await callApi('POST', `/api/v1/admin/fragrances/${encodeURIComponent(id)}/${d.status === 'hidden' ? 'unhide' : 'hide'}`);
     // Only the status changes; text typed into the form but not saved yet is kept.
-    if (r.ok) setD({ ...d, status: d.status === 'hidden' ? 'published' : 'hidden' });
+    if (r.ok) setD((cur) => (cur ? { ...cur, status: cur.status === 'hidden' ? 'published' : 'hidden' } : cur));
     else setMsg({ kind: 'error', text: t('errors.generic') });
   }
 
