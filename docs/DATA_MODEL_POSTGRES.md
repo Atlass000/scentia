@@ -62,6 +62,10 @@ Search: `fragrance_notes` join grouped by fragrance with overlap score (exact ti
 
 ## referrals
 
+> **As built (M4 slice 4, schema `referrals`, migration `InitialReferrals`):** `codes` (user_id pk, code unique 8 chars, `uses`, `reward_days_earned`), `redemptions`
+> (redeemer_id pk, nullable `code_user_id`, `redeemed_at`, `rewarded_at` null while pending) and `grants` (user_id pk, plan, `ends_at`). Rewards are paid after the
+> redeemer's first search. The older sketch below is superseded.
+
 | Table | Key columns |
 |---|---|
 | `referral_codes` | `user_id` pk, `code` unique (random, 8 chars), `max_uses` 50, `reward_days` 30 |

@@ -170,5 +170,22 @@
   "account.plan.upgrade": "Planları gör",
   "account.plan.manage": "Faturalamayı yönet",
   "account.plan.success": "Teşekkürler. Planın etkinleştiriliyor, bu birkaç saniye sürebilir. Hâlâ Ücretsiz görünüyorsa sayfayı yenile.",
-  "account.plan.cancelled": "Ödeme iptal edildi. Hiçbir ücret alınmadı."
+  "account.plan.cancelled": "Ödeme iptal edildi. Hiçbir ücret alınmadı.",
+  "referral.title": "Arkadaşlarını davet et",
+  "referral.intro": "Kodunu paylaş. Bir arkadaşın kayıt olup kodu kullanır ve ilk aramasını yaparsa ikiniz de {days} gün Premium kazanırsınız.",
+  "referral.yourCode": "Kodun:",
+  "referral.copy": "Davet bağlantısını kopyala",
+  "referral.copied": "Bağlantı kopyalandı",
+  "referral.stats": "Davet edilen arkadaş: {uses} / {max}. Kazanılan ödül günü: {earned} / {cap}.",
+  "referral.grant": "Davetlerden gelen Premium {date} tarihine kadar.",
+  "referral.pending": "Ödülün ilk aramandan sonra gelecek.",
+  "referral.haveCode": "Davet kodun var mı?",
+  "referral.haveCodeHint": "Yeni hesaplar ilk 7 gün içinde bir kod kullanabilir. İlk aramandan sonra {days} gün Premium kazanırsın.",
+  "referral.redeem": "Kodu kullan",
+  "referral.redeemed": "Kod kabul edildi. {days} günlük Premium ilk aramandan sonra başlar.",
+  "referral.notFound": "Bu davet kodu yok.",
+  "referral.own": "Kendi kodunu kullanamazsın.",
+  "referral.already": "Zaten bir davet kodu kullandın.",
+  "referral.tooOld": "Davet kodları sadece 7 günden yeni hesaplarda çalışır.",
+  "referral.exhausted": "Bu davet kodunun limiti doldu."
 }

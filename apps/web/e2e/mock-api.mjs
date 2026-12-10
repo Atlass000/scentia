@@ -57,6 +57,19 @@ createServer((request, response) => {
     if (url.pathname === '/api/v1/me/subscription') {
       return json(response, 200, { plan: user.plan ?? 'free', status: user.plan ? 'active' : 'none', renewsOrEndsAt: user.plan ? '2027-01-10T00:00:00Z' : null, cancelAtPeriodEnd: false, canManage: !!user.plan });
     }
+    if (url.pathname === '/api/v1/me/referral' && request.method === 'GET') {
+      return json(response, 200, { code: 'ABCD2345', uses: 2, maxUses: 50, rewardDays: 30, earnedDays: 60, inviterCapDays: 360, redeemed: false, rewardPending: false, canRedeem: true, grantEndsAt: null });
+    }
+    if (url.pathname === '/api/v1/me/referral/redeem' && request.method === 'POST') {
+      let body = '';
+      request.on('data', (c) => (body += c));
+      request.on('end', () => {
+        const code = JSON.parse(body || '{}').code;
+        if (code === 'GOOD2345') return json(response, 200, { code: 'ABCD2345', uses: 2, maxUses: 50, rewardDays: 30, earnedDays: 60, inviterCapDays: 360, redeemed: true, rewardPending: true, canRedeem: false, grantEndsAt: null });
+        return json(response, 404, { title: 'This invite code does not exist.', status: 404 });
+      });
+      return;
+    }
     if (url.pathname === '/api/v1/me/usage') {
       return json(response, 200, { plan: 'free', dailyLimit: 3, usedToday: 1, monthlyLimit: 15, usedThisMonth: 4, favoritesLimit: 5, favoritesCount: user.favorites.size });
     }

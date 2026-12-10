@@ -85,6 +85,19 @@ New assets: the subscription state (which decides plan limits), Stripe keys and 
 | T39 | Denial of service | Webhook flood | Per-address rate limit, 64 KB body cap, no work before the signature check | `Webhook_flood_*`, `Garbage_and_oversized_*` |
 | T40 | Privacy | Deleted account keeps billing | Deletion cancels the Stripe subscription and removes the rows; export lists them | `Export_includes_the_subscription_*` |
 
+## Referrals module (M4 slice 4)
+
+New assets: invite codes, the redemption links between people, free Premium grants.
+
+| Id | STRIDE | Threat | Control | Proof |
+|---|---|---|---|---|
+| T41 | Elevation / Fraud | Guessing codes to get free Premium | 8 characters from a 31 symbol alphabet (about 8.5e11 codes), random from a cryptographic generator; redeem limited to 5 a minute per address; unknown and malformed codes answer the same | `Guessing_codes_is_cut_off_*`, `Every_rejection_*` |
+| T42 | Fraud | Using a code twice, using your own, or racing the last slot | Unique redeemer, own-code rule, advisory lock per code | `Parallel_redeems_of_the_last_slot_*`, `Every_rejection_*` |
+| T43 | Fraud | Paying the reward twice with parallel first searches | Payout locks both people (fixed order, no deadlock) and checks `rewarded_at` inside the transaction | `Parallel_first_searches_pay_the_reward_only_once` |
+| T44 | Fraud | One person farms rewards with many accounts | Confirmed e-mail needed, 7 day window, 50 uses a code, inviter cap 360 days, rewards only after a real search. Not fully solved: each fake account still gets 30 days (see gate report RT-R-a) | `The_inviter_cap_*` |
+| T45 | Information disclosure | Learning who invited whom | Answers never name the other person; ids are not returned | `ReferralView` has no user ids |
+| T46 | Privacy | Deleted inviter stays linked to other people | Deletion removes code, grant and redemption and clears the inviter link on others' rows | `Export_lists_the_referral_data_*` |
+
 ## Accepted and open risks (for the owner)
 
 1. **Forgot-password response time.** Known addresses send a mail, unknown ones do not, so a patient attacker could measure the

@@ -1,6 +1,6 @@
 # M4 slice 4 design: referrals (invite a friend, both get Premium days)
 
-Status: proposed, waiting for the owner. Follows `2026-12-10-m4-slice3-subscription-design.md` (merged). Requirements: PRD F-09.
+Status: approved by the owner 2026-12-10 (old rules kept, rewards stack with paid plans as Premium while they run, inviter cap 360 days, rewards are given after the new user's first search). Follows `2026-12-10-m4-slice3-subscription-design.md` (merged). Requirements: PRD F-09.
 
 ## Scope
 
@@ -11,14 +11,14 @@ Out: paid rewards, leaderboards, e-mail invitations (we never send mail to addre
 
 - A code is 8 characters from an unambiguous alphabet (no 0/O/1/I/L), random from a cryptographic generator, created the first time the owner asks.
 - Redeeming fails, with distinct reasons, when: code unknown, it is your own code, you already redeemed one, your account is older than 7 days, the code has reached 50 uses.
-- A successful redeem gives both sides `reward_days` (30) of Premium, added to whichever is later: now or their current grant end.
+- A successful redeem is first *pending*. When the redeemer completes their first search after redeeming, both sides get `reward_days` (30) of Premium, added to whichever is later: now or their current grant end. The inviter earns at most 360 days in total (`reward_days_earned` on the code); the new user always gets their 30.
 - One redemption per account, ever (unique on the redeemer). The use counter of a code never goes down, even if an account is deleted.
 
 ## Module `Scentia.Referrals` (schema `referrals`)
 
-- References only `Scentia.Contracts`. Tables: `codes` (`user_id` pk, `code` unique, `uses`, `created_at`), `redemptions` (`redeemer_id` pk,
-  `code_user_id`, `redeemed_at`), `grants` (`user_id` pk, `plan_code` "premium", `ends_at`).
-- Contracts additions: `IPlanGrantSource` (Referrals implements: "which plan does a grant give this user right now, or none") and
+- References only `Scentia.Contracts`. Tables: `codes` (`user_id` pk, `code` unique, `uses`, `reward_days_earned`, `created_at`), `redemptions` (`redeemer_id` pk,
+  `code_user_id`, `redeemed_at`, `rewarded_at` null while pending), `grants` (`user_id` pk, `plan_code` "premium", `ends_at`).
+- Contracts additions: `ISearchCompletedListener` (Library calls every listener after a successful signed-in search, failures never break the search; Referrals implements it to pay out pending rewards), `IPlanGrantSource` (Referrals implements: "which plan does a grant give this user right now, or none") and
   `IAccountAge` (Identity implements: when was the account created). Billing's plan lookup takes the better of its Stripe plan and the grant,
   so a paying Essential user is Premium while a grant runs and falls back to Essential afterwards. Nothing is ever charged or refunded by a grant.
 - Redeem is one transaction with a per-code advisory lock, so 100 parallel redeems of a code with 1 slot left give exactly 1.
@@ -48,10 +48,3 @@ prefilled after the first sign-in. The plan card shows "Premium until <date> (in
 Unit: eligibility rules and day arithmetic (ported tests), code format. API: happy path both sides, every rejection, parallel redeems
 at the last slot, grant raises the plan limits then expires, paying user gets the better plan, delete and export, IDOR, rate limit,
 architecture tests. Red/Blue report `docs/security-gates/M4-slice4-referrals.md`.
-
-## Questions for the owner
-
-1. Keep the old rules: 30 days Premium for both, only accounts younger than 7 days can redeem, 50 uses per code?
-2. For someone who already pays: they get Premium while the reward runs, then return to their paid plan (nothing is added to the Stripe subscription). OK?
-3. Cap what one person can earn as inviter? Proposal: at most 360 reward days in total (12 invited friends), more friends can still sign up and get their own 30 days.
-4. Give the reward immediately when the code is redeemed (simple, recommended), or only after the new user's first search (harder to farm, more code)?

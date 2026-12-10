@@ -170,5 +170,22 @@
   "account.plan.upgrade": "See plans",
   "account.plan.manage": "Manage billing",
   "account.plan.success": "Thank you. Your plan is being activated; this can take a moment. Refresh the page if it still shows Free.",
-  "account.plan.cancelled": "Checkout was cancelled. Nothing was charged."
+  "account.plan.cancelled": "Checkout was cancelled. Nothing was charged.",
+  "referral.title": "Invite friends",
+  "referral.intro": "Share your code. When a friend signs up, uses it and makes their first search, you both get {days} days of Premium.",
+  "referral.yourCode": "Your code:",
+  "referral.copy": "Copy invite link",
+  "referral.copied": "Link copied",
+  "referral.stats": "Friends invited: {uses} of {max}. Reward days earned: {earned} of {cap}.",
+  "referral.grant": "Premium from invites until {date}.",
+  "referral.pending": "Your reward arrives after your first search.",
+  "referral.haveCode": "Have an invite code?",
+  "referral.haveCodeHint": "New accounts can use one code in their first 7 days. You get {days} days of Premium after your first search.",
+  "referral.redeem": "Use code",
+  "referral.redeemed": "Code accepted. Your {days} days of Premium start after your first search.",
+  "referral.notFound": "This invite code does not exist.",
+  "referral.own": "You cannot use your own code.",
+  "referral.already": "You have already used an invite code.",
+  "referral.tooOld": "Invite codes only work for accounts less than 7 days old.",
+  "referral.exhausted": "This invite code has reached its limit."
 }
