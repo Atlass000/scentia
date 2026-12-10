@@ -39,9 +39,14 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/v1/auth").RequireRateLimiting(RateLimitPolicy);
 
-        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, CancellationToken ct) =>
+        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
         {
             var problems = Validate(request);
+            if (problems.Count == 0 && DisposableEmail.IsBlocked(request.Email!.Trim(), configuration.GetSection("Security:BlockedEmailDomains").GetChildren().Select(c => c.Value ?? string.Empty).ToArray()))
+            {
+                problems["email"] = ["Use a permanent e-mail address. Temporary mailbox services are not accepted."];
+            }
+
             if (problems.Count > 0)
             {
                 return Results.ValidationProblem(problems);
