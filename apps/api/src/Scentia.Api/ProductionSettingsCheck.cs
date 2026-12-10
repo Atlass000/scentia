@@ -1,0 +1,67 @@
+namespace Scentia.Api;
+
+/// <summary>
+/// Refuses to start in Production with settings that are fine on a laptop but unsafe on the internet
+/// (ASVS V13/V14): plain-http links, any host name accepted, a database without TLS, mail without TLS.
+/// </summary>
+public static class ProductionSettingsCheck
+{
+    public static IReadOnlyList<string> Problems(IConfiguration configuration)
+    {
+        var problems = new List<string>();
+
+        if (!Uri.TryCreate(configuration["Web:BaseUrl"], UriKind.Absolute, out var web) || web.Scheme != Uri.UriSchemeHttps)
+        {
+            problems.Add("Web:BaseUrl must be the public https address of the website.");
+        }
+
+        var hosts = configuration["AllowedHosts"];
+        if (string.IsNullOrWhiteSpace(hosts) || hosts.Split(';', StringSplitOptions.TrimEntries).Contains("*"))
+        {
+            problems.Add("AllowedHosts must list the real host names, not '*'.");
+        }
+
+        var connection = configuration.GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connection))
+        {
+            problems.Add("ConnectionStrings:Default is not set.");
+        }
+        else if (!System.Text.RegularExpressions.Regex.IsMatch(connection, @"ssl\s*mode\s*=\s*(require|verify-ca|verify-full)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                 && !configuration.GetValue<bool>("Security:AllowInsecureDatabase"))
+        {
+            problems.Add("The database connection must use TLS (SSL Mode=Require or stronger).");
+        }
+
+        var mailHost = configuration["Mail:Host"];
+        if (string.IsNullOrWhiteSpace(mailHost) || mailHost.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("Mail:Host must be a real mail server.");
+        }
+
+        if (!configuration.GetValue<bool>("Mail:UseTls"))
+        {
+            problems.Add("Mail:UseTls must be true.");
+        }
+
+        if (configuration.GetValue<bool>("Database:MigrateOnStartup") && !configuration.GetValue<bool>("Security:AllowMigrateOnStartup"))
+        {
+            problems.Add("Database:MigrateOnStartup is for development; apply migrations as a deployment step.");
+        }
+
+        return problems;
+    }
+
+    public static void EnsureSafe(WebApplication app)
+    {
+        if (!app.Environment.IsProduction())
+        {
+            return;
+        }
+
+        var problems = Problems(app.Configuration);
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException("Unsafe Production settings: " + string.Join(" ", problems));
+        }
+    }
+}

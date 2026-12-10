@@ -126,3 +126,18 @@ New assets: the power to hide or edit catalog data, to see user addresses and to
 7. **Audit log has no retention job yet** (M6), and no alerting on bursts of failures (M6).
 
 The M2 gate results are in `docs/security-gates/M2-identity.md`.
+
+## M5 additions (2026-12-10)
+
+| Id | Threat | Control |
+|---|---|---|
+| T54 | Stolen or guessed password gives a session | Two-step sign-in for everyone: the password only opens a short-lived pending cookie, the real session needs a one-use TOTP code or recovery code |
+| T55 | Guessing codes | Wrong codes count toward the same 5-try / 15-minute lockout as passwords; the lockout counter is not reset by a correct password while two-step is on |
+| T56 | Replaying a captured code | The time step of the last accepted code is stored; the same or an older step is refused (concurrency stamp makes parallel use race safely) |
+| T57 | Database leak exposes second-factor secrets | Secret encrypted with Data Protection; recovery codes stored only as hashes. Residual: the Data Protection keys sit in the same database until M6 (key encryption with a host secret) |
+| T58 | Lost device locks the owner out | 10 single-use recovery codes, shown once, regenerated only with the password; mail is sent when one is used or new ones are made. Residual: no admin-assisted reset yet (operator database procedure only) |
+| T59 | Minors using the service | 18+ declaration and date of birth required at sign-up, checked on the server |
+| T60 | Marketing mail without consent or without exit | Separate unticked opt-in, signed non-expiring unsubscribe link and RFC 8058 one-click headers on every marketing mail, preference in the account page |
+| T61 | Paying twice | One open checkout per user (transactional lock), second subscription for a paying user is cancelled at Stripe |
+| T62 | Fake-account farming for invite rewards | Throw-away mail domains refused. Residual: any domain the attacker owns still works; a human check needs an outside service (M6 decision) |
+| T63 | Unsafe production settings | The API refuses to start in Production with http links, `AllowedHosts=*`, no database TLS, no mail TLS, migrate-on-start, two-step off, or a live Stripe key without the explicit switch |

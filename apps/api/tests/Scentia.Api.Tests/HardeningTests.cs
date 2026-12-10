@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
@@ -173,5 +174,39 @@ public sealed class DisposableEmailTests(ApiFixture api) : IClassFixture<ApiFixt
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("permanent e-mail", await response.Content.ReadAsStringAsync());
+    }
+}
+
+public sealed class ProductionSettingsTests
+{
+    private static Microsoft.Extensions.Configuration.IConfiguration Config(params (string Key, string? Value)[] values) =>
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(values.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value))).Build();
+
+    private static readonly (string, string?)[] Good =
+    [
+        ("Web:BaseUrl", "https://scentia.example"), ("AllowedHosts", "scentia.example"),
+        ("ConnectionStrings:Default", "Host=db;Database=s;Username=u;Password=p;SSL Mode=Require"),
+        ("Mail:Host", "smtp.example.com"), ("Mail:UseTls", "true"),
+    ];
+
+    [Fact]
+    public void A_safe_production_configuration_has_no_problems()
+    {
+        Assert.Empty(Scentia.Api.ProductionSettingsCheck.Problems(Config(Good)));
+    }
+
+    [Theory]
+    [InlineData("Web:BaseUrl", "http://scentia.example")]
+    [InlineData("AllowedHosts", "*")]
+    [InlineData("ConnectionStrings:Default", "Host=db;Database=s;Username=u;Password=p")]
+    [InlineData("Mail:Host", "localhost")]
+    [InlineData("Mail:UseTls", "false")]
+    [InlineData("Database:MigrateOnStartup", "true")]
+    public void Each_unsafe_setting_is_reported(string key, string value)
+    {
+        var settings = Good.Where(g => g.Item1 != key).Append((key, value)).ToArray();
+
+        Assert.Single(Scentia.Api.ProductionSettingsCheck.Problems(Config(settings)));
     }
 }
