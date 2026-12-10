@@ -64,12 +64,20 @@ public sealed class BillingService(
     private string WebUrl(string path) => (configuration["Web:BaseUrl"] ?? string.Empty).TrimEnd('/') + path;
 }
 
-/// <summary>Billing's answer to "which paid plan does this user have right now".</summary>
-public sealed class PaidPlanSource(IBillingStore store, PlanCatalog plans, TimeProvider clock) : Scentia.Contracts.IPaidPlanSource
+/// <summary>Billing's answer to "which paid plan does this user have right now": the better of the Stripe plan and any granted plan.</summary>
+public sealed class PaidPlanSource(IBillingStore store, PlanCatalog plans, TimeProvider clock, IEnumerable<Scentia.Contracts.IPlanGrantSource> grants) : Scentia.Contracts.IPaidPlanSource
 {
+    private static int Rank(string? code) => code switch { "premium" => 2, "essential" => 1, _ => 0 };
+
     public async Task<Scentia.Contracts.PlanLimits?> GetAsync(Guid userId, CancellationToken ct)
     {
-        var code = PlanRules.PaidPlan(await store.GetAsync(userId, ct), clock.GetUtcNow());
-        return code is null ? null : plans.LimitsFor(code);
+        var best = PlanRules.PaidPlan(await store.GetAsync(userId, ct), clock.GetUtcNow());
+        foreach (var source in grants)
+        {
+            var granted = await source.GetGrantedPlanAsync(userId, ct);
+            if (Rank(granted) > Rank(best)) best = granted;
+        }
+
+        return best is null ? null : plans.LimitsFor(best);
     }
 }

@@ -1,12 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { RefCapture } from '@/components/RefCapture';
 import { AuthForm } from '@/components/AuthForm';
 import { useT } from '@/i18n/client';
 
 export default function RegisterPage() {
   const t = useT();
   return (
+    <>
+      <Suspense fallback={null}><RefCapture /></Suspense>
     <AuthForm
       title={t('register.title')}
       intro={t('register.intro')}
@@ -23,5 +27,6 @@ export default function RegisterPage() {
         </>
       }
     />
+    </>
   );
 }

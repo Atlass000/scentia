@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Scentia.Contracts;
 using Scentia.Library.Domain;
@@ -7,7 +8,9 @@ using Scentia.Library.Domain;
 namespace Scentia.Library.Application;
 
 /// <summary>Plan limits and history around every search (PRD F-06, F-07).</summary>
-public sealed class SearchGate(ILibraryStore store, IUserPlan plans, IOptions<LibraryOptions> options, TimeProvider clock) : ISearchGate
+public sealed class SearchGate(
+    ILibraryStore store, IUserPlan plans, IOptions<LibraryOptions> options, TimeProvider clock,
+    IEnumerable<ISearchCompletedListener> listeners, Microsoft.Extensions.Logging.ILogger<SearchGate> log) : ISearchGate
 {
     public async Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, CancellationToken ct)
     {
@@ -52,6 +55,18 @@ public sealed class SearchGate(ILibraryStore store, IUserPlan plans, IOptions<Li
                 ResultIds = resultIds.Take(10).ToList(), CreatedAt = now,
             },
             o.HistoryKeep, now.AddMonths(-o.HistoryMonths), ct);
+
+        foreach (var listener in listeners)
+        {
+            try
+            {
+                await listener.OnSearchCompletedAsync(userId, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogError(e, "A search listener failed; the search itself is unaffected.");
+            }
+        }
     }
 
     public async Task RefundAsync(SearchAdmission admission, CancellationToken ct)

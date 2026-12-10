@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AccountLibrary } from '@/components/AccountLibrary';
 import { PlanCard } from '@/components/PlanCard';
+import { ReferralCard } from '@/components/ReferralCard';
 import { AuthForm } from '@/components/AuthForm';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -42,6 +43,7 @@ export default function AccountPage() {
         </Button>
       </Container>
       <PlanCard />
+      <ReferralCard />
       <AccountLibrary />
       <AuthForm
         headingLevel={2}

@@ -39,6 +39,25 @@ public interface IPaidPlanSource
     Task<PlanLimits?> GetAsync(Guid userId, CancellationToken cancellationToken);
 }
 
+/// <summary>Implemented by Referrals: a plan the user has been given for a while (for example an invite reward), or null.</summary>
+public interface IPlanGrantSource
+{
+    /// <summary>The plan code ("essential" or "premium") a grant gives right now, or null when there is none.</summary>
+    Task<string?> GetGrantedPlanAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>Implemented by Identity: how old an account is.</summary>
+public interface IAccountAge
+{
+    Task<DateTimeOffset?> GetCreatedAtAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>Implemented by modules that react to a finished search (Referrals pays out invite rewards). A failure here never breaks the search.</summary>
+public interface ISearchCompletedListener
+{
+    Task OnSearchCompletedAsync(Guid userId, CancellationToken cancellationToken);
+}
+
 /// <summary>Which plan a user is on: the paid plan from <see cref="IPaidPlanSource"/> when there is one, otherwise Free.</summary>
 public interface IUserPlan
 {

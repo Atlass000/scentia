@@ -29,6 +29,9 @@ Not legal advice.
 | Anonymous allowance (SHA-256 of day and address, day, count) | `library.anonymous_usage` | Daily limit for visitors without an account; the address itself is **not** stored | rows older than two days are deleted on every use |
 | Subscription (user id, plan, status, period end, Stripe customer and subscription id) | `billing.subscriptions` | Paid plans (written only from verified Stripe webhooks) | account deletion also cancels the subscription at Stripe (best effort, logged); Stripe keeps its own records. Card details never reach us (Stripe-hosted checkout) |
 | Processed Stripe event ids (event id, type, time) | `billing.stripe_events` | Idempotency | no personal data; kept |
+| Invite code, uses and reward days earned | `referrals.codes` | Referral feature | account deletion |
+| Who used whose code (redeemer id, inviter id, times) | `referrals.redemptions` | Referral rules (one use per account) | account deletion removes your own row; if the inviter deletes their account the link to them is cleared |
+| Reward grant (user id, plan, end date) | `referrals.grants` | Premium reward | account deletion |
 | Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion |
 
 Access and portability: signed-in users download one JSON file with everything above plus their profile

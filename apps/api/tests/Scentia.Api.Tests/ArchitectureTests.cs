@@ -153,6 +153,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     }
 
     private static readonly System.Reflection.Assembly Billing = typeof(Scentia.Billing.Domain.Subscription).Assembly;
+    private static readonly System.Reflection.Assembly Referrals = typeof(Scentia.Referrals.Domain.ReferralCode).Assembly;
 
     [Fact]
     public void Billing_layers_are_kept()
@@ -169,15 +170,30 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     }
 
     [Fact]
+    public void Referrals_layers_are_kept()
+    {
+        void Check(string from, params string[] forbidden)
+        {
+            var result = Types.InAssembly(Referrals).That().ResideInNamespace(from).ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        }
+
+        Check("Scentia.Referrals.Domain", "Scentia.Referrals.Application", "Scentia.Referrals.Infrastructure", "Scentia.Referrals.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Referrals.Application", "Scentia.Referrals.Infrastructure", "Scentia.Referrals.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Referrals.Infrastructure", "Scentia.Referrals.Api");
+    }
+
+    [Fact]
     public void Modules_only_share_the_contracts_project()
     {
         string?[] Refs(System.Reflection.Assembly a) => a.GetReferencedAssemblies().Select(x => x.Name).ToArray();
         foreach (var (module, others) in new[]
         {
-            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Api" }),
-            (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Api" }),
-            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
-            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
+            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
+            (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Referrals", "Scentia.Api" }),
+            (Referrals, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
+            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
+            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Api" }),
         })
         {
             Assert.All(others, other => Assert.DoesNotContain(other, Refs(module)));
@@ -188,7 +204,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     [Fact]
     public void Every_module_that_stores_per_user_data_can_erase_and_export_it()
     {
-        foreach (var assembly in new[] { Library, Catalog, Billing })
+        foreach (var assembly in new[] { Library, Catalog, Billing, Referrals })
         {
             var storesUserData = assembly.GetTypes().Any(t => t.Namespace?.EndsWith(".Domain", StringComparison.Ordinal) == true
                 && t.GetProperty("UserId") is not null);

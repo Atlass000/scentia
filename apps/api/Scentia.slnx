@@ -5,6 +5,7 @@
     <Project Path="src/Scentia.Catalog/Scentia.Catalog.csproj" />
     <Project Path="src/Scentia.Library/Scentia.Library.csproj" />
     <Project Path="src/Scentia.Billing/Scentia.Billing.csproj" />
+    <Project Path="src/Scentia.Referrals/Scentia.Referrals.csproj" />
     <Project Path="src/Scentia.Contracts/Scentia.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
