@@ -22,6 +22,10 @@ public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewP
 
 public sealed record DeleteAccountRequest(string? Password);
 
+public sealed record UnsubscribeRequest(string? Token);
+
+public sealed record MarketingChoice(bool? OptIn);
+
 public static class AuthEndpoints
 {
     public const string RateLimitPolicy = "auth";
@@ -169,6 +173,33 @@ public static class AuthEndpoints
             return user is null
                 ? Results.Unauthorized()
                 : Results.Ok(new UserSummary(user.Id, user.Email!, user.DisplayName));
+        }).RequireRateLimiting(SignedInReadPolicy);
+
+        // One-click unsubscribe (RFC 8058): the mail provider POSTs here with the token in the query string and no cookie.
+        // Authenticity comes from the signed token alone.
+        app.MapPost("/api/v1/marketing/unsubscribe", async (string? token, MarketingService marketing, HttpContext http, CancellationToken ct) =>
+        {
+            // The token is in the query for one-click posts from mail providers (form body, ignored) or in a JSON body from our page.
+            if (string.IsNullOrEmpty(token) && http.Request.HasJsonContentType())
+            {
+                token = (await http.Request.ReadFromJsonAsync<UnsubscribeRequest>(ct))?.Token;
+            }
+
+            return await marketing.UnsubscribeAsync(token ?? string.Empty, ClientOf(http), ct)
+                ? Results.Ok(new { message = "You are unsubscribed." })
+                : InvalidLink();
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
+
+        app.MapGet("/api/v1/me/marketing", async (ClaimsPrincipal principal, MarketingService marketing) =>
+            TryUserId(principal, out var id) && await marketing.GetAsync(id) is { } optIn
+                ? Results.Ok(new { optIn })
+                : Results.Unauthorized()).RequireRateLimiting(SignedInReadPolicy);
+
+        app.MapPut("/api/v1/me/marketing", async (MarketingChoice? body, ClaimsPrincipal principal, MarketingService marketing, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryUserId(principal, out var id)) return Results.Unauthorized();
+            if (body?.OptIn is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["optIn"] = ["Choose yes or no."] });
+            return await marketing.SetAsync(id, body.OptIn.Value, ClientOf(http), ct) ? Results.Ok(new { optIn = body.OptIn.Value }) : Results.Unauthorized();
         }).RequireRateLimiting(SignedInReadPolicy);
 
         return app;

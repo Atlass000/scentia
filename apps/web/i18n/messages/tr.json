@@ -280,5 +280,12 @@
   "cookieBanner.text": "Yalnızca giriş yapmanı ve dilini hatırlamayı sağlayan çerezleri kullanıyoruz. İsteğe bağlı çerezler (şu an hiçbiri kullanılmıyor) yalnızca kabul edersen ayarlanır.",
   "cookieBanner.accept": "Tümünü kabul et",
   "cookieBanner.reject": "Yalnızca zorunlu",
-  "cookieBanner.settings": "Çerez ayarları"
+  "cookieBanner.settings": "Çerez ayarları",
+  "account.marketing.title": "E-posta tercihleri",
+  "account.marketing.label": "Haber ve lansman e-postaları göndermenizi istiyorum. Hesap ve güvenlik e-postaları her zaman gönderilir.",
+  "unsubscribe.title": "Abonelikten çık",
+  "unsubscribe.intro": "Scentia'dan haber ve lansman e-postalarını durdur. Hesap ve güvenlik mesajlarını almaya devam edersin.",
+  "unsubscribe.submit": "Abonelikten çık",
+  "unsubscribe.done": "Abonelikten çıktın. Bizden haber veya lansman e-postası almayacaksın.",
+  "unsubscribe.failed": "Bu bağlantı geçerli değil. Ayarı hesabından da değiştirebilirsin."
 }

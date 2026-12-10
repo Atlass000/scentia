@@ -22,3 +22,13 @@ test('sign-up asks for date of birth, 18+ and terms, and marketing is an unticke
   await expect(page.getByText('Check your inbox', { exact: false })).toBeVisible();
   expect(body).toMatchObject({ dateOfBirth: '1990-05-01', ageConfirmed: true, termsAccepted: true, marketingOptIn: false });
 });
+
+test('the unsubscribe page works from a mail link without signing in', async ({ page }) => {
+  await page.goto('/unsubscribe?token=bad');
+  await page.getByRole('button', { name: 'Unsubscribe' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'not valid' })).toBeVisible();
+
+  await page.goto('/unsubscribe?token=good-token');
+  await page.getByRole('button', { name: 'Unsubscribe' }).click();
+  await expect(page.getByText('You are unsubscribed.', { exact: false })).toBeVisible();
+});

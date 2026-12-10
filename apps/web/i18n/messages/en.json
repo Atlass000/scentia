@@ -280,5 +280,12 @@
   "cookieBanner.text": "We use only the cookies needed to sign you in and remember your language. Optional cookies (none are in use today) are set only if you accept.",
   "cookieBanner.accept": "Accept all",
   "cookieBanner.reject": "Essential only",
-  "cookieBanner.settings": "Cookie settings"
+  "cookieBanner.settings": "Cookie settings",
+  "account.marketing.title": "E-mail preferences",
+  "account.marketing.label": "Send me news and launch e-mails. Account and security e-mails are always sent.",
+  "unsubscribe.title": "Unsubscribe",
+  "unsubscribe.intro": "Stop news and launch e-mails from Scentia. You will still get account and security messages.",
+  "unsubscribe.submit": "Unsubscribe",
+  "unsubscribe.done": "You are unsubscribed. You will not get news or launch e-mails from us.",
+  "unsubscribe.failed": "This link is not valid. You can also change the setting from your account."
 }

@@ -41,6 +41,7 @@ const userOf = (request) => {
 };
 const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fragrances[id].house, savedAt: '2026-12-10T10:00:00Z' });
 
+const marketing = new Map();
 const adminHidden = new Set();
 const adminLocked = new Set();
 
@@ -54,8 +55,29 @@ createServer((request, response) => {
   const lang = url.searchParams.get('lang') === 'tr' ? 'tr' : 'en';
   if (url.pathname === '/health') return json(response, 200, { status: 'ok' });
   const user = userOf(request);
+  if (url.pathname === '/api/v1/marketing/unsubscribe' && request.method === 'POST') {
+    let raw = '';
+    request.on('data', (c) => (raw += c));
+    request.on('end', () => {
+      const token = url.searchParams.get('token') ?? JSON.parse(raw || '{}').token;
+      if (token === 'good-token') json(response, 200, { message: 'You are unsubscribed.' });
+      else json(response, 400, { title: 'The link is invalid or has expired.', status: 400 });
+    });
+    return;
+  }
   if (url.pathname.startsWith('/api/v1/me')) {
     if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (url.pathname === '/api/v1/me/marketing') {
+      if (request.method === 'GET') return json(response, 200, { optIn: marketing.get(user.id) === true });
+      let raw = '';
+      request.on('data', (c) => (raw += c));
+      request.on('end', () => {
+        const optIn = JSON.parse(raw || '{}').optIn;
+        marketing.set(user.id, optIn === true);
+        json(response, 200, { optIn: optIn === true });
+      });
+      return;
+    }
     if (url.pathname === '/api/v1/me') return json(response, 200, { id: user.id, email: `${user.id}@example.test`, displayName: 'Ada' });
     if (url.pathname === '/api/v1/me/subscription') {
       return json(response, 200, { plan: user.plan ?? 'free', status: user.plan ? 'active' : 'none', renewsOrEndsAt: user.plan ? '2027-01-10T00:00:00Z' : null, cancelAtPeriodEnd: false, canManage: !!user.plan });
