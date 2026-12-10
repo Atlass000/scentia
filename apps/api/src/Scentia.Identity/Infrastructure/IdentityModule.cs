@@ -41,6 +41,7 @@ public static class IdentityModule
                 options.Password.RequireNonAlphanumeric = false;
                 options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = true;
+                options.Tokens.PasswordResetTokenProvider = ShortLivedTokenOptions.ProviderName;
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
@@ -49,7 +50,8 @@ public static class IdentityModule
             .AddEntityFrameworkStores<IdentityDb>()
             .AddSignInManager()
             .AddPasswordValidator<CommonPasswordValidator>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<ShortLivedTokenProvider>(ShortLivedTokenOptions.ProviderName);
 
         services.TryAddScoped<ISecurityStampValidator, SecurityStampValidator<AppUser>>();
         // A password change or "sign out everywhere" must take effect on the very next request.

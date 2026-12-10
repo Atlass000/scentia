@@ -45,7 +45,7 @@ public sealed class AccountService(
             new MailContent(
                 user.Email!,
                 "Reset your Scentia password",
-                $"We received a request to reset your Scentia password:\n{link}\n\nThe link is valid for 24 hours and works once. If you did not ask for this, you can ignore this message; your password has not changed."),
+                $"We received a request to reset your Scentia password:\n{link}\n\nThe link is valid for 1 hour and works once. If you did not ask for this, you can ignore this message; your password has not changed."),
             ct);
         await audit.WriteAsync(AuditTypes.PasswordResetRequested, user.Id, client, null, ct);
     }
@@ -123,8 +123,9 @@ public sealed class AccountService(
         }
 
         await signIn.SignOutAsync();
-        // The audit row keeps only the opaque id, so it holds no personal data after deletion.
-        await audit.WriteAsync(AuditTypes.AccountDeleted, user.Id, client, null, ct);
+        // Erasure: IP addresses and browser strings are personal data. The rows keep only the opaque id.
+        await audit.ForgetClientDataAsync(user.Id, ct);
+        await audit.WriteAsync(AuditTypes.AccountDeleted, user.Id, new ClientInfo(null, null), null, ct);
         return true;
     }
 

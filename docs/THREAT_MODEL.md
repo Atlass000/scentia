@@ -33,11 +33,13 @@ The browser is untrusted. The web app holds no secrets and no tokens (the cookie
 | T7 | Repudiation | "I never changed my password" | Audit log for sign-in, failure, logout, confirm, reset request, reset, change, delete (no passwords, no e-mail addresses) | `LoginTests`, `AccountTests` |
 | T8 | Information disclosure | Stack traces and internals in errors | Problem-details responses only; exception handler; no stack traces | `HealthTests` |
 | T9 | Information disclosure | Route discovery by anonymous callers | Deny-by-default: unknown routes answer 401 like protected ones | `HealthTests`, `ArchitectureTests` |
-| T10 | Information disclosure | Leaked reset or confirmation link | Data-protection tokens, single use, 24 h, bound to the security stamp; a password change kills older links and sessions | `AccountTests` |
-| T11 | Denial of service | Huge inputs to the hasher; request floods | Length caps (128 for passwords, 254 for e-mail, 2048 for tokens); rate limiting | `RegistrationTests`, `LoginTests` |
+| T10 | Information disclosure | Leaked reset or confirmation link | Data-protection tokens; reset links 1 h, confirmation links 24 h; bound to the security stamp; a password change kills older links and sessions | `AccountTests` |
+| T11 | Denial of service | Huge inputs to the hasher; request floods | Length caps (128 for passwords, 254 for e-mail, 2048 for tokens); 64 KB body limit; rate limiting | `RegistrationTests`, `LoginTests`, `RedTeamTests` RT-09 |
 | T12 | Denial of service | Mail flooding a victim through forgot-password | Per-IP rate limit. Residual risk: many IPs can still send a few mails; per-address throttling is planned (see below) | `RateLimitTests` |
 | T13 | Elevation of privilege | Forgotten authorization on a new endpoint | Fallback policy requires sign-in; an architecture test lists every anonymous endpoint; adding one needs a code change to the list | `ArchitectureTests` |
 | T14 | Elevation of privilege | Layering shortcuts (domain talking to the database) | Architecture tests on namespaces | `ArchitectureTests` |
+| T16 | Spoofing | Pre-hijacking: attacker registers the victim's address with a password they know | The password is chosen only on the confirmation page (after the mailbox is proven); a link cannot set a password on a finished account | `RedTeamTests` RT-01, RT-02 |
+| T17 | Information disclosure | IP and browser data kept after account deletion | Erased from the audit log on deletion | `RedTeamTests` RT-07 |
 | T15 | Tampering | Stale session after password change | Security stamp validated on every request (interval zero) | `AccountTests.Change_password_*` |
 
 ## Accepted and open risks (for the owner)
@@ -52,3 +54,5 @@ The browser is untrusted. The web app holds no secrets and no tokens (the cookie
 5. **No breached-password online check** (k-anonymity API) yet; we use a local common-password list. Revisit in M4.
 6. **No MFA yet.** The module is MFA-ready; TOTP is scheduled after launch scope is agreed.
 7. **Audit log has no retention job yet** (M6), and no alerting on bursts of failures (M6).
+
+The M2 gate results are in `docs/security-gates/M2-identity.md`.

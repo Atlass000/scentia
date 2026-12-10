@@ -7,8 +7,9 @@ using Scentia.Identity.Domain;
 namespace Scentia.Identity.Application;
 
 /// <summary>
-/// Registration and e-mail confirmation. Responses never reveal whether an address is already registered
-/// (ASVS V6 account enumeration): the caller always gets the same outcome and the real user is told by e-mail.
+/// Registration in two steps (ASVS V6, anti pre-hijacking): the visitor gives an address and a name; the password is
+/// chosen only after following the link sent to that address. Whoever registers an address they do not own therefore
+/// never learns or sets a credential for it. Responses never reveal whether an address is already registered.
 /// </summary>
 public sealed class RegistrationService(
     UserManager<AppUser> users,
@@ -17,10 +18,16 @@ public sealed class RegistrationService(
     IAuditLog audit,
     TimeProvider clock)
 {
-    public async Task<RegistrationResult> RegisterAsync(
-        string email, string password, string displayName, CancellationToken cancellationToken)
+    public async Task RegisterAsync(string email, string displayName, CancellationToken cancellationToken)
     {
         var address = email.Trim();
+        var existing = await users.FindByEmailAsync(address);
+        if (existing is not null)
+        {
+            await NotifyExistingAsync(existing, cancellationToken);
+            return;
+        }
+
         var candidate = new AppUser
         {
             Id = Guid.NewGuid(),
@@ -30,22 +37,8 @@ public sealed class RegistrationService(
             CreatedAt = clock.GetUtcNow(),
         };
 
-        // Judge the password first and independently of the address, so a weak password gives the same answer
-        // for new and existing addresses.
-        var passwordErrors = await ValidatePasswordAsync(candidate, password);
-        if (passwordErrors.Count > 0)
-        {
-            return RegistrationResult.InvalidPassword(passwordErrors);
-        }
-
-        var existing = await users.FindByEmailAsync(address);
-        if (existing is not null)
-        {
-            await NotifyAlreadyRegisteredAsync(existing, password, candidate, cancellationToken);
-            return RegistrationResult.Accepted;
-        }
-
-        var created = await users.CreateAsync(candidate, password);
+        // No password yet: the account cannot sign in until the mailbox owner chooses one.
+        var created = await users.CreateAsync(candidate);
         if (!created.Succeeded)
         {
             if (created.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
@@ -54,29 +47,22 @@ public sealed class RegistrationService(
                 var winner = await users.FindByEmailAsync(address);
                 if (winner is not null)
                 {
-                    await NotifyAlreadyRegisteredAsync(winner, password, candidate, cancellationToken);
+                    await NotifyExistingAsync(winner, cancellationToken);
                 }
-
-                return RegistrationResult.Accepted;
             }
 
-            return RegistrationResult.InvalidPassword(created.Errors.Select(e => e.Description).ToList());
+            return;
         }
 
-        var token = await users.GenerateEmailConfirmationTokenAsync(candidate);
-        var link = ConfirmationLink(candidate.Id, token);
-        await mail.SendAsync(
-            new MailContent(
-                address,
-                "Confirm your Scentia account",
-                $"Hello {candidate.DisplayName},\n\nPlease confirm your e-mail address to finish creating your Scentia account:\n{link}\n\nThe link is valid for 24 hours. If you did not sign up, you can ignore this message."),
-            cancellationToken);
-
-        return RegistrationResult.Accepted;
+        await SendConfirmationAsync(candidate, cancellationToken);
     }
 
-    /// <summary>Confirms an address. Returns false for any problem, without saying which.</summary>
-    public async Task<bool> ConfirmEmailAsync(Guid userId, string token, ClientInfo client, CancellationToken cancellationToken)
+    /// <summary>
+    /// Confirms the address and sets the first password. Returns <see cref="PasswordOutcome.InvalidToken"/> for every
+    /// link problem (unknown user, bad or expired token, account already set up) without saying which.
+    /// </summary>
+    public async Task<PasswordResult> ConfirmEmailAsync(
+        Guid userId, string token, string password, ClientInfo client, CancellationToken cancellationToken)
     {
         string decoded;
         try
@@ -85,30 +71,47 @@ public sealed class RegistrationService(
         }
         catch (FormatException)
         {
-            return false;
+            return PasswordResult.Of(PasswordOutcome.InvalidToken);
         }
 
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null)
+
+        // A link can only ever finish a pending sign-up; it can never change the password of a finished account.
+        if (user is null || user.PasswordHash is not null || user.EmailConfirmed
+            || !await users.VerifyUserTokenAsync(user, users.Options.Tokens.EmailConfirmationTokenProvider, UserManager<AppUser>.ConfirmEmailTokenPurpose, decoded))
         {
-            return false;
+            return PasswordResult.Of(PasswordOutcome.InvalidToken);
         }
 
-        var result = await users.ConfirmEmailAsync(user, decoded);
-        if (result.Succeeded)
+        // Check the password before using the link up, so a typo does not cost the user their link.
+        var errors = await ValidatePasswordAsync(user, password);
+        if (errors.Count > 0)
         {
-            await audit.WriteAsync(AuditTypes.EmailConfirmed, user.Id, client, null, cancellationToken);
+            return new PasswordResult(PasswordOutcome.WeakPassword, errors);
         }
 
-        return result.Succeeded;
+        var confirmed = await users.ConfirmEmailAsync(user, decoded);
+        if (!confirmed.Succeeded)
+        {
+            return PasswordResult.Of(PasswordOutcome.InvalidToken);
+        }
+
+        var added = await users.AddPasswordAsync(user, password);
+        if (!added.Succeeded)
+        {
+            return new PasswordResult(PasswordOutcome.WeakPassword, [.. added.Errors.Select(e => e.Description)]);
+        }
+
+        await audit.WriteAsync(AuditTypes.EmailConfirmed, user.Id, client, null, cancellationToken);
+        return PasswordResult.Of(PasswordOutcome.Done);
     }
 
-    private async Task<List<string>> ValidatePasswordAsync(AppUser candidate, string password)
+    private async Task<List<string>> ValidatePasswordAsync(AppUser user, string password)
     {
         var errors = new List<string>();
         foreach (var validator in users.PasswordValidators)
         {
-            var result = await validator.ValidateAsync(users, candidate, password);
+            var result = await validator.ValidateAsync(users, user, password);
             if (!result.Succeeded)
             {
                 errors.AddRange(result.Errors.Select(e => e.Description));
@@ -118,11 +121,15 @@ public sealed class RegistrationService(
         return errors;
     }
 
-    private async Task NotifyAlreadyRegisteredAsync(
-        AppUser existing, string password, AppUser candidate, CancellationToken cancellationToken)
+    private async Task NotifyExistingAsync(AppUser existing, CancellationToken cancellationToken)
     {
-        // Same expensive work as a real registration so response time does not give the address away.
-        _ = users.PasswordHasher.HashPassword(candidate, password);
+        if (!existing.EmailConfirmed)
+        {
+            // Sign-up never finished (lost mail?): send a fresh link. Safe because the password is chosen at the link.
+            await SendConfirmationAsync(existing, cancellationToken);
+            return;
+        }
+
         await mail.SendAsync(
             new MailContent(
                 existing.Email!,
@@ -131,9 +138,16 @@ public sealed class RegistrationService(
             cancellationToken);
     }
 
-    private string ConfirmationLink(Guid userId, string token)
+    private async Task SendConfirmationAsync(AppUser user, CancellationToken cancellationToken)
     {
+        var token = await users.GenerateEmailConfirmationTokenAsync(user);
         var encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        return $"{web.Value.BaseUrl.TrimEnd('/')}/confirm-email?userId={userId}&token={encoded}";
+        var link = $"{web.Value.BaseUrl.TrimEnd('/')}/confirm-email?userId={user.Id}&token={encoded}";
+        await mail.SendAsync(
+            new MailContent(
+                user.Email!,
+                "Confirm your Scentia account",
+                $"Hello {user.DisplayName},\n\nOpen this link to confirm your e-mail address and choose a password for your Scentia account:\n{link}\n\nThe link is valid for 24 hours. If you did not sign up, you can ignore this message; no account can be used until someone follows the link."),
+            cancellationToken);
     }
 }

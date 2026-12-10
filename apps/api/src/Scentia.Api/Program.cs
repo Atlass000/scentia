@@ -5,6 +5,13 @@ using Scentia.Identity.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The API only takes small JSON bodies (ASVS V13/V4); anything bigger is refused before it is read.
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = RequestLimitsMiddleware.MaxBodyBytes;
+});
+
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddIdentityModule();
@@ -41,6 +48,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<RequestLimitsMiddleware>();
 app.UseMiddleware<OriginCheckMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();

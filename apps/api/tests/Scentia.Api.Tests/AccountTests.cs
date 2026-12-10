@@ -35,10 +35,10 @@ public sealed partial class AccountTests(ApiFixture api) : IClassFixture<ApiFixt
     {
         var email = $"user-{Guid.NewGuid():N}@example.test";
         var client = NewClient();
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password = Password, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
         var link = ConfirmLink().Match(Assert.Single(api.Mail.SentTo(email)).TextBody);
         await client.PostAsJsonAsync("/api/v1/auth/confirm-email",
-            new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value });
+            new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value, password = Password });
         return email;
     }
 
