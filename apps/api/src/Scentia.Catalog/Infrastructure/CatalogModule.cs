@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Scentia.Catalog.Application;
+using Scentia.Catalog.Infrastructure.Sources;
+
+namespace Scentia.Catalog.Infrastructure;
+
+public static class CatalogModule
+{
+    public static IServiceCollection AddCatalogModule(this IServiceCollection services)
+    {
+        services.AddDbContext<CatalogDb>((provider, db) =>
+        {
+            var connection = provider.GetRequiredService<IConfiguration>().GetConnectionString("Default")
+                ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+            db.UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", CatalogDb.Schema));
+        });
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<SearchOptions>().BindConfiguration("Catalog:Search");
+        services.AddOptions<SourcesOptions>().BindConfiguration("Sources:Scento");
+        services.AddSingleton<SourceGate>();
+        services.AddHttpClient<ScentoAdapter>(client => client.Timeout = TimeSpan.FromSeconds(10))
+            // Redirects could lead a request somewhere we never agreed to talk to.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddTransient<ISourceAdapter>(sp => sp.GetRequiredService<ScentoAdapter>());
+        services.AddScoped<ICatalogStore, EfCatalogStore>();
+        services.AddScoped<SearchService>();
+        return services;
+    }
+
+    /// <summary>Applies pending migrations when <c>Database:MigrateOnStartup</c> is true (development and tests only).</summary>
+    public static async Task MigrateCatalogIfRequestedAsync(this WebApplication app)
+    {
+        if (!app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+        {
+            return;
+        }
+
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CatalogDb>().Database.MigrateAsync();
+    }
+}

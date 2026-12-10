@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Scentia.Identity/Scentia.Identity.csproj" />
+    <ProjectReference Include="../Scentia.Catalog/Scentia.Catalog.csproj" />
   </ItemGroup>
 </Project>
