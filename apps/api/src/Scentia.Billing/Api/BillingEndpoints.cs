@@ -14,7 +14,7 @@ public static class BillingEndpoints
     public const string WebhookPolicy = "stripe-webhook";
     private const int MaxWebhookBytes = 64 * 1024;
 
-    public sealed record CheckoutRequest(string? Plan, string? Interval);
+    public sealed record CheckoutRequest(string? Plan, string? Interval, bool? AcceptedRenewalTerms);
 
     public static IEndpointRouteBuilder MapBillingEndpoints(this IEndpointRouteBuilder app)
     {
@@ -28,6 +28,13 @@ public static class BillingEndpoints
         group.MapPost("/checkout", async (CheckoutRequest? body, ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>
         {
             if (!TryId(user, out var id)) return Results.Unauthorized();
+
+            // A paid plan renews by itself: the buyer must have seen and accepted the renewal terms next to the pay button.
+            if (body?.AcceptedRenewalTerms != true)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["acceptedRenewalTerms"] = ["Accept the renewal terms to continue."] });
+            }
+
             var result = await billing.StartCheckoutAsync(id, body?.Plan, body?.Interval, ct);
             return result.Outcome switch
             {

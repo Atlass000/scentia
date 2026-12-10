@@ -12,6 +12,7 @@ test('the pricing page lists the three plans without inventing prices', async ({
 
 test('a signed-out visitor who picks a plan is sent to sign in', async ({ page }) => {
   await page.goto('/pricing');
+  await page.getByLabel(/accept the/).check();
   await page.getByRole('button', { name: 'Choose Essential, monthly' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -20,8 +21,18 @@ test('a signed-in free user picks a plan and is handed to the payment page', asy
   const context = await signedInContext(browser, baseURL!, 'free-user');
   const page = await context.newPage();
   await page.goto('/pricing');
-  await page.getByRole('button', { name: 'Choose Premium, yearly' }).click();
+  const choose = page.getByRole('button', { name: 'Choose Premium, yearly' });
+  await expect(choose).toBeDisabled();
+  await expect(page.getByTestId('renewal-premium-year')).toContainText('Renews automatically every year until you cancel');
+  await page.getByLabel(/accept the/).check();
+  let sent: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/billing/checkout', async (route) => {
+    sent = route.request().postDataJSON();
+    await route.continue();
+  });
+  await choose.click();
   await expect(page).toHaveURL(/localhost:8080\/fake-checkout/);
+  expect(sent).toMatchObject({ plan: 'premium', interval: 'year', acceptedRenewalTerms: true });
   await context.close();
 });
 
