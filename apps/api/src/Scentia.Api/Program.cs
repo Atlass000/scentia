@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Scentia.Api;
+using Scentia.Billing.Api;
+using Scentia.Billing.Infrastructure;
 using Scentia.Catalog.Api;
 using Scentia.Catalog.Infrastructure;
 using Scentia.Identity.Api;
@@ -22,6 +24,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddIdentityModule();
 builder.Services.AddCatalogModule();
 builder.Services.AddLibraryModule();
+builder.Services.AddBillingModule();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>
@@ -30,15 +33,20 @@ builder.Services.AddRateLimiter(options =>
     AddPerAddressPolicy(options, AuthEndpoints.RateLimitPolicy, "RateLimit:AuthPerMinute", 10);
     AddPerAddressPolicy(options, CatalogEndpoints.PublicPolicy, "RateLimit:PublicPerMinute", 120);
     AddPerAddressPolicy(options, LibraryEndpoints.RateLimitPolicy, "RateLimit:MePerMinute", 120);
+    // Stripe calls from a few addresses; generous, but a flood is still cut off.
+    AddPerAddressPolicy(options, BillingEndpoints.WebhookPolicy, "RateLimit:WebhookPerMinute", 300);
     // A search can make us ask an outside source, so it is limited harder than plain reads.
     AddPerAddressPolicy(options, CatalogEndpoints.SearchPolicy, "RateLimit:SearchPerMinute", 20);
 });
 
 var app = builder.Build();
 
+app.EnsureNoLiveStripeKeyUnlessAllowed();
+
 await app.MigrateIdentityIfRequestedAsync();
 await app.MigrateCatalogIfRequestedAsync();
 await app.MigrateLibraryIfRequestedAsync();
+await app.MigrateBillingIfRequestedAsync();
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();
@@ -60,6 +68,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapCatalogEndpoints();
 app.MapLibraryEndpoints();
+app.MapBillingEndpoints();
 
 app.Run();
 

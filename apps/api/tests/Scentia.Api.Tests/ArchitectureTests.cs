@@ -67,6 +67,8 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "GET /api/v1/fragrances/search",
         "GET /api/v1/fragrances/ids",
         "GET /api/v1/fragrances/{id}",
+        // Called by Stripe; authenticity comes from the signed payload (see BillingApiTests).
+        "POST /api/v1/billing/webhook",
     ];
 
     [Fact]
@@ -150,15 +152,32 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         Check("Scentia.Library.Infrastructure", "Scentia.Library.Api");
     }
 
+    private static readonly System.Reflection.Assembly Billing = typeof(Scentia.Billing.Domain.Subscription).Assembly;
+
+    [Fact]
+    public void Billing_layers_are_kept()
+    {
+        void Check(string from, params string[] forbidden)
+        {
+            var result = Types.InAssembly(Billing).That().ResideInNamespace(from).ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        }
+
+        Check("Scentia.Billing.Domain", "Scentia.Billing.Application", "Scentia.Billing.Infrastructure", "Scentia.Billing.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Billing.Application", "Scentia.Billing.Infrastructure", "Scentia.Billing.Api", "Microsoft.EntityFrameworkCore", "Npgsql", "System.Net.Http");
+        Check("Scentia.Billing.Infrastructure", "Scentia.Billing.Api");
+    }
+
     [Fact]
     public void Modules_only_share_the_contracts_project()
     {
         string?[] Refs(System.Reflection.Assembly a) => a.GetReferencedAssemblies().Select(x => x.Name).ToArray();
         foreach (var (module, others) in new[]
         {
-            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Api" }),
-            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Api" }),
-            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Api" }),
+            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Api" }),
+            (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Api" }),
+            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
+            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Api" }),
         })
         {
             Assert.All(others, other => Assert.DoesNotContain(other, Refs(module)));
@@ -169,7 +188,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     [Fact]
     public void Every_module_that_stores_per_user_data_can_erase_and_export_it()
     {
-        foreach (var assembly in new[] { Library, Catalog })
+        foreach (var assembly in new[] { Library, Catalog, Billing })
         {
             var storesUserData = assembly.GetTypes().Any(t => t.Namespace?.EndsWith(".Domain", StringComparison.Ordinal) == true
                 && t.GetProperty("UserId") is not null);

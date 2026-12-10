@@ -33,7 +33,13 @@ public interface IFragranceLookup
 /// <summary>What a plan allows. <see cref="int.MaxValue"/> means unlimited.</summary>
 public sealed record PlanLimits(string Code, int DailySearches, int MonthlySearches, int Favorites);
 
-/// <summary>Which plan a user is on. Library answers "free" until the Subscription module exists.</summary>
+/// <summary>Implemented by Billing: the limits of the paid plan a user currently has, or null when the user has none.</summary>
+public interface IPaidPlanSource
+{
+    Task<PlanLimits?> GetAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>Which plan a user is on: the paid plan from <see cref="IPaidPlanSource"/> when there is one, otherwise Free.</summary>
 public interface IUserPlan
 {
     Task<PlanLimits> GetAsync(Guid userId, CancellationToken cancellationToken);

@@ -22,8 +22,8 @@ public static class LibraryModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<LibraryOptions>().BindConfiguration("Library");
         services.AddScoped<ILibraryStore, EfLibraryStore>();
-        // The Subscription module (slice 3) will register its own IUserPlan before this one; this is the fallback.
-        services.TryAddScoped<IUserPlan, FreePlanProvider>();
+        // Free unless Billing registers an IPaidPlanSource that knows a paid plan for the user.
+        services.AddScoped<IUserPlan, UserPlanProvider>();
         services.AddScoped<ISearchGate, SearchGate>();
         services.AddScoped<LibraryService>();
         services.AddScoped<LibraryUserData>();

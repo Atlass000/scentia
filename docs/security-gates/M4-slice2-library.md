@@ -33,7 +33,7 @@ No Critical, High or Medium findings remain open.
 |---|---|---|
 | Behind a reverse proxy all visitors would share one address until forwarded headers are configured (limits and the anonymous allowance would then apply to everyone together) | Medium for production, none today | M6 hosting (must-do, tracked in THREAT_MODEL risk 3) |
 | History retention is enforced when the user next searches; a scheduled clean-up job comes with hosting | Low | M6 |
-| Limits are the same for everyone (Free) until paid plans arrive | Info | slice 3 |
+| Limits are the same for everyone (Free) until paid plans arrive | Info | slice 3 (done) |
 | Data export is JSON only | Info | on request |
 
 ## Result

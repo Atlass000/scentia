@@ -36,7 +36,7 @@ const sessions = new Map();
 const userOf = (request) => {
   const m = /(?:^|;\s*)mock-session=([\w-]+)/.exec(request.headers.cookie ?? '');
   if (!m) return null;
-  if (!sessions.has(m[1])) sessions.set(m[1], { favorites: new Set(), history: [] });
+  if (!sessions.has(m[1])) sessions.set(m[1], { favorites: new Set(), history: [], plan: m[1].startsWith('paid') ? 'premium' : undefined });
   return { id: m[1], ...sessions.get(m[1]) };
 };
 const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fragrances[id].house, savedAt: '2026-12-10T10:00:00Z' });
@@ -54,6 +54,9 @@ createServer((request, response) => {
   if (url.pathname.startsWith('/api/v1/me')) {
     if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
     if (url.pathname === '/api/v1/me') return json(response, 200, { id: user.id, email: `${user.id}@example.test`, displayName: 'Ada' });
+    if (url.pathname === '/api/v1/me/subscription') {
+      return json(response, 200, { plan: user.plan ?? 'free', status: user.plan ? 'active' : 'none', renewsOrEndsAt: user.plan ? '2027-01-10T00:00:00Z' : null, cancelAtPeriodEnd: false, canManage: !!user.plan });
+    }
     if (url.pathname === '/api/v1/me/usage') {
       return json(response, 200, { plan: 'free', dailyLimit: 3, usedToday: 1, monthlyLimit: 15, usedThisMonth: 4, favoritesLimit: 5, favoritesCount: user.favorites.size });
     }
@@ -91,6 +94,17 @@ createServer((request, response) => {
     }
     return json(response, 404, { title: 'Not Found' });
   }
+  if (url.pathname.startsWith('/api/v1/billing/')) {
+    if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (url.pathname === '/api/v1/billing/checkout' && request.method === 'POST') {
+      return json(response, 200, { url: 'http://localhost:8080/fake-checkout' });
+    }
+    if (url.pathname === '/api/v1/billing/portal' && request.method === 'POST') {
+      return user.plan ? json(response, 200, { url: 'http://localhost:8080/fake-portal' }) : json(response, 409, { title: 'no billing account' });
+    }
+    return json(response, 404, { title: 'Not Found' });
+  }
+  if (url.pathname === '/fake-checkout' || url.pathname === '/fake-portal') return json(response, 200, { ok: true });
   if (url.pathname === '/api/v1/notes') {
     return json(response, 200, {
       families: vocabulary.families.map((f) => ({ id: f.id, name: f[lang] })),

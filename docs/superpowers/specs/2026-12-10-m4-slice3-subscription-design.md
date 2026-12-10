@@ -48,7 +48,7 @@ Prices are not stored by us: Stripe holds the price objects, we only keep an all
 
 - The plan changes only from a verified webhook. The browser returning from Checkout shows "processing" until the webhook arrives.
 - Stripe secret key and webhook secret are only configuration secrets (environment, never the repo). Test keys only: the API refuses
-  to start in Production if the key starts with `sk_live_` unless `Billing:AllowLive=true`, which stays false until the owner approves.
+  to start (any environment) if the key starts with `sk_live_` or `rk_live_` unless `Billing:AllowLive=true`, which stays false until the owner approves.
 - Stripe is called through a small `IStripeGateway` port, so tests use a fake and never reach the network.
 - Account deletion cancels the Stripe subscription (best effort, logged) and removes our rows; the export includes the rows.
 - The webhook endpoint is exempt from the cookie/CSRF rules but has its own rate limit and a 64 KB body cap.

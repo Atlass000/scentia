@@ -46,6 +46,10 @@ Search: `fragrance_notes` join grouped by fragrance with overlap score (exact ti
 > result ids as `text[]`, last 50 and 12 months), `usage_counters`, and `anonymous_usage` (hash key, day, count; two days). They
 > live in the Library module, not in billing, and have no foreign keys across modules. `plans` and `subscriptions` arrive with
 > slice 3; until then every user has the Free limits from configuration (`Library:*`).
+>
+> **As built (M4 slice 3, schema `billing`, migration `InitialBilling`):** `subscriptions` (`user_id` pk, `plan_code` essential/premium/none,
+> `status`, `current_period_end`, `cancel_at_period_end`, Stripe ids, `last_event_at` for out-of-order events) and `stripe_events`
+> (idempotency). There is no `plans` table: limits and Stripe price ids are configuration (`Billing:*`), prices live only in Stripe.
 
 | Table | Key columns |
 |---|---|
