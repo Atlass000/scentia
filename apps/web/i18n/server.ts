@@ -7,6 +7,9 @@ import { makeT, type Messages } from './translate';
 const dictionaries: Record<Locale, Messages> = { en: enMessages, tr: trMessages };
 
 export async function getLocale(): Promise<Locale> {
+  // Addresses like /tr/finder carry their language: proxy.ts copies it into this request header.
+  const fromAddress = (await headers()).get('x-locale');
+  if (isLocale(fromAddress)) return fromAddress;
   const saved = (await cookies()).get(localeCookie)?.value;
   if (isLocale(saved)) return saved;
   const fromBrowser = matchLocale((await headers()).get('accept-language'));

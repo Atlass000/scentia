@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isLocale } from '@/i18n/config';
 
 // Per-request Content-Security-Policy with a nonce (ASVS V3): only scripts we ship, or that carry this request's
 // nonce, run. No 'unsafe-inline' for scripts. Next.js reads the nonce from this header and stamps its own scripts.
@@ -20,6 +21,10 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  // The language in the address (/tr/finder) wins over cookie and browser; a header sent by a client is never trusted.
+  requestHeaders.delete('x-locale');
+  const first = request.nextUrl.pathname.split('/')[1];
+  if (isLocale(first)) requestHeaders.set('x-locale', first);
   requestHeaders.set('Content-Security-Policy', csp);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -29,12 +34,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
+    // Prefetches are included on purpose: the page language comes from the address, so they need it too.
+    { source: '/((?!_next/static|_next/image|favicon.ico).*)' },
   ],
 };

@@ -1,5 +1,8 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Scentia.Api;
+using Scentia.Catalog.Api;
+using Scentia.Catalog.Infrastructure;
 using Scentia.Identity.Api;
 using Scentia.Identity.Infrastructure;
 
@@ -15,28 +18,22 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddIdentityModule();
+builder.Services.AddCatalogModule();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(AuthEndpoints.RateLimitPolicy, context =>
-    {
-        var limit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimit:AuthPerMinute", 10);
-        return RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = limit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-            });
-    });
+    AddPerAddressPolicy(options, AuthEndpoints.RateLimitPolicy, "RateLimit:AuthPerMinute", 10);
+    AddPerAddressPolicy(options, CatalogEndpoints.PublicPolicy, "RateLimit:PublicPerMinute", 120);
+    // A search can make us ask an outside source, so it is limited harder than plain reads.
+    AddPerAddressPolicy(options, CatalogEndpoints.SearchPolicy, "RateLimit:SearchPerMinute", 20);
 });
 
 var app = builder.Build();
 
 await app.MigrateIdentityIfRequestedAsync();
+await app.MigrateCatalogIfRequestedAsync();
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();
@@ -56,8 +53,19 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapCatalogEndpoints();
 
 app.Run();
+
+static void AddPerAddressPolicy(RateLimiterOptions options, string name, string configKey, int defaultLimit) =>
+    options.AddPolicy(name, context =>
+    {
+        // Read lazily so tests and deployments can change it through configuration.
+        var limit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue(configKey, defaultLimit);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
 
 // Makes the entry point visible to the integration tests.
 public partial class Program;

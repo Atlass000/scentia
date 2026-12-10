@@ -63,6 +63,10 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "POST /api/v1/auth/login",
         "POST /api/v1/auth/forgot-password",
         "POST /api/v1/auth/reset-password",
+        "GET /api/v1/notes",
+        "GET /api/v1/fragrances/search",
+        "GET /api/v1/fragrances/ids",
+        "GET /api/v1/fragrances/{id}",
     ];
 
     [Fact]
@@ -77,16 +81,57 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     }
 
     [Fact]
-    public void Every_anonymous_state_changing_endpoint_is_rate_limited()
+    public void Every_anonymous_api_endpoint_is_rate_limited()
     {
         var unprotected = Endpoints()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Any(m => m != "GET") == true)
+            .Where(e => e.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
             .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>() is null)
             .Select(Describe)
             .ToList();
 
         Assert.Empty(unprotected);
+    }
+
+    private static readonly System.Reflection.Assembly Catalog = typeof(Scentia.Catalog.Domain.Fragrance).Assembly;
+
+    private static void AssertCatalogNoDependency(string from, params string[] forbidden)
+    {
+        var result = Types.InAssembly(Catalog)
+            .That().ResideInNamespace(from)
+            .ShouldNot().HaveDependencyOnAny(forbidden)
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+    }
+
+    [Fact]
+    public void Catalog_domain_depends_on_nothing_else_in_the_module_and_not_on_the_database()
+    {
+        AssertCatalogNoDependency("Scentia.Catalog.Domain",
+            "Scentia.Catalog.Application", "Scentia.Catalog.Infrastructure", "Scentia.Catalog.Api",
+            "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Http", "Npgsql");
+    }
+
+    [Fact]
+    public void Catalog_application_does_not_know_infrastructure_api_the_database_or_http_clients()
+    {
+        AssertCatalogNoDependency("Scentia.Catalog.Application",
+            "Scentia.Catalog.Infrastructure", "Scentia.Catalog.Api", "Microsoft.EntityFrameworkCore", "Npgsql", "System.Net.Http");
+    }
+
+    [Fact]
+    public void Catalog_infrastructure_does_not_know_the_http_endpoints()
+    {
+        AssertCatalogNoDependency("Scentia.Catalog.Infrastructure", "Scentia.Catalog.Api");
+    }
+
+    [Fact]
+    public void Modules_do_not_reference_each_other_or_the_host()
+    {
+        Assert.DoesNotContain("Scentia.Identity", Catalog.GetReferencedAssemblies().Select(a => a.Name));
+        Assert.DoesNotContain("Scentia.Api", Catalog.GetReferencedAssemblies().Select(a => a.Name));
+        Assert.DoesNotContain("Scentia.Catalog", Identity.GetReferencedAssemblies().Select(a => a.Name));
     }
 
     [Fact]

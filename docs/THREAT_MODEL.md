@@ -42,6 +42,21 @@ The browser is untrusted. The web app holds no secrets and no tokens (the cookie
 | T17 | Information disclosure | IP and browser data kept after account deletion | Erased from the audit log on deletion | `RedTeamTests` RT-07 |
 | T15 | Tampering | Stale session after password change | Security stamp validated on every request (interval zero) | `AccountTests.Change_password_*` |
 
+## Catalog module (M4 slice 1)
+
+Anonymous visitors can search and read the catalog; the catalog fills itself from an outside source (Scento) when a search finds
+too little. New assets: the availability of the source's goodwill (our quota), the integrity of stored catalog text.
+
+| Id | STRIDE | Threat | Control | Proof |
+|---|---|---|---|---|
+| T20 | Tampering | Hostile text or links from a source reach visitors (XSS, `javascript:` links) | Source text is capped and stripped of control characters; links kept only if `https` on the allowed host; React renders text, never HTML; the UI shows a link only if it is `https` | `CatalogUnitTests` (extractor), `CatalogApiTests.Hostile_source_data_*`, `catalog.spec.ts` RT-C1, RT-C2 |
+| T21 | Spoofing | Source answer redirects us to another host (SSRF) | Host fixed in configuration; redirects disabled; answers cannot name hosts we call | `CatalogApiTests.Redirects_*` |
+| T22 | Denial of service | Visitors make us hammer the source, or exhaust memory/CPU with huge answers | Per-IP limit on searches (20/min), global source budget (30 requests/min), 1 request/s pacing, 1 MB answer cap, depth/node caps, 25 s deadline per search | `CatalogRateLimitTests`, `CatalogRedTeamTests` (budget, parallel searches), `CatalogApiTests.Oversized_*` |
+| T23 | Tampering | SQL injection through search or id parameters | Notes checked against the vocabulary, ids against `^[a-z0-9-]{1,200}$`, EF Core parameters only | `CatalogApiTests.Bad_input_*`, `Unknown_or_malformed_ids_*` |
+| T24 | Information disclosure | A public cache stores a response with a session cookie or internal error | Catalog answers never set cookies; errors are problem details without internals | `CatalogRedTeamTests.Catalog_answers_never_set_cookies_*` |
+| T25 | Elevation of privilege | A new anonymous endpoint added by accident | Allow-list test lists every anonymous endpoint and requires a rate limit on each `/api/` one | `ArchitectureTests` |
+| T26 | Spoofing | A client forges the page language through a header | The proxy deletes any client `x-locale` and sets its own from the address | `catalog.spec.ts` RT-C3, RT-C4 |
+
 ## Accepted and open risks (for the owner)
 
 1. **Forgot-password response time.** Known addresses send a mail, unknown ones do not, so a patient attacker could measure the

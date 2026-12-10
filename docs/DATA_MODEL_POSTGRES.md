@@ -17,6 +17,14 @@ integrity checked in the application).
 
 ## catalog
 
+> **As built (M4 slice 1, schema `catalog`, migration `InitialCatalog`).** Deviations from the plan below, decided while
+> building: the house is stored as columns on `fragrances` (`house`, `house_slug`) instead of a `houses` table; the note
+> vocabulary lives in code (`notes.json`, embedded) instead of a `notes` table, so `fragrance_notes.note_id` has no foreign key
+> (a test checks every note id against the vocabulary); `perfumers` and `unmapped_notes` are `text[]` columns on `fragrances`.
+> Unmapped notes **are** shown on the fragrance page as "Other notes", with the source's own name and no translation.
+> Added: `source_cache` (key, catalog ids, expires at). Tables: `fragrances`, `fragrance_notes`, `accords`, `fragrance_sources`,
+> `source_cache`. The plan follows for reference; later slices add the rest.
+
 | Table | Key columns |
 |---|---|
 | `houses` | `id`, `name` unique, `slug` |

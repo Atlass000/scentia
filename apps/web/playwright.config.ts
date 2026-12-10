@@ -8,10 +8,19 @@ export default defineConfig({
     baseURL: 'http://localhost:3100',
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
-  webServer: {
-    command: 'npx next start -p 3100',
-    url: 'http://localhost:3100/health',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      // Stands in for the API on the port the web app proxies to by default.
+      command: 'node e2e/mock-api.mjs',
+      url: 'http://127.0.0.1:8080/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: 'npx next start -p 3100',
+      url: 'http://localhost:3100/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
 });

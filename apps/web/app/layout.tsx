@@ -7,6 +7,7 @@ import { I18nProvider } from '@/i18n/client';
 import { getLocale, getMessages } from '@/i18n/server';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
   title: 'Scentia',
   description: 'Find perfumes by the notes you love.',
 };
