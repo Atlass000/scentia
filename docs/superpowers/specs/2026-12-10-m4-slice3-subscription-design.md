@@ -1,6 +1,6 @@
 # M4 slice 3 design: paid plans with Stripe (test mode only)
 
-Status: proposed, waiting for the owner. Follows `2026-12-10-m4-slice2-library-design.md` (merged). Requirements: PRD F-07, F-08.
+Status: approved by the owner 2026-12-10 (plans unchanged, both paid plans kept, fake Stripe first, past_due drops to Free at once). Follows `2026-12-10-m4-slice2-library-design.md` (merged). Requirements: PRD F-07, F-08.
 
 ## Scope
 
@@ -28,8 +28,8 @@ Prices are not stored by us: Stripe holds the price objects, we only keep an all
   code change except new limit values (unlimited = null).
 - Tables: `subscriptions` (`user_id` unique, `plan_code`, `status`, `current_period_end`, `stripe_customer_id`,
   `stripe_subscription_id`, `cancel_at_period_end`), `stripe_events` (`event_id` pk, `type`, `processed_at`) for idempotency.
-- Plan rule (ported from the old `plans.ts`, with its tests): active, trialing and past_due keep the paid plan until the period
-  ends; anything else is Free. An expired or missing row means Free.
+- Plan rule (owner decision): only `active` and `trialing` give the paid plan. `past_due`, `unpaid`, `canceled`, `incomplete*`, an
+  expired period or a missing row mean Free at once. A subscription set to cancel at period end stays paid until the period ends.
 
 ## Endpoints
 
@@ -72,10 +72,3 @@ page. Texts in en and tr. Mock API for e2e gets the new endpoints.
 
 Create a free Stripe account, stay in **Test mode**, create the products and prices, and put the keys into the hosting
 configuration when we reach M6. Nothing is paid and no card is needed for test mode.
-
-## Questions for the owner
-
-1. Keep the three plans and limits above (Free, Essential, Premium monthly + yearly)?
-2. Is "Premium 100/day, no monthly cap" fine, or do you want one paid plan only at launch?
-3. OK to build and test everything with a fake Stripe now, and try the real Stripe test mode later at M6?
-4. Past-due payments keep the paid plan until the period ends (Stripe retries); OK?
