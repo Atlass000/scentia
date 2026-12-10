@@ -71,6 +71,20 @@ New assets: favorites, search history and usage counts of each user; the plan li
 | T32 | Information disclosure | Account deletion leaves personal data in another module | Deletion calls every `IUserDataEraser` first; architecture test requires an eraser and exporter in each module with per-user data | `ArchitectureTests`, `Export_contains_*_deletion_erases_everything` |
 | T33 | Privacy | The address of anonymous visitors stored | Only a SHA-256 hash of day and address is kept, two days at most | `Anonymous_usage_stores_only_a_hash_*` |
 
+## Billing module (M4 slice 3)
+
+New assets: the subscription state (which decides plan limits), Stripe keys and the webhook secret.
+
+| Id | STRIDE | Threat | Control | Proof |
+|---|---|---|---|---|
+| T34 | Spoofing / Elevation | Forged webhook gives a free user a paid plan | HMAC-SHA256 signature over the raw body, constant-time compare, 5 minute window; the plan changes only from a verified webhook, never from the browser | `BillingApiTests` (forged, tampered, replayed, unsigned), `WebhookSignatureTests` |
+| T35 | Tampering | Replayed or out-of-order events undo a newer state | Event ids stored (idempotent), events older than the newest applied are ignored, one transaction with an advisory lock per customer | `The_same_event_twice_*` |
+| T36 | Tampering | Client picks its own price | Client sends only plan and interval; the price id comes from our allow-list; an unknown price in an event gives no paid plan | `Checkout_maps_plan_*`, `A_price_that_is_not_on_our_list_*` |
+| T37 | Elevation | Buying or managing for another user | User id from the session only; the portal uses the customer id stored for that user | `One_user_can_never_reach_*` |
+| T38 | Information disclosure | Stripe key or webhook secret leaks | Only in configuration/secret store, never logged or returned; bodies are not logged; the API refuses to start with a live key unless `Billing:AllowLive` | `BillingSafetyTests` |
+| T39 | Denial of service | Webhook flood | Per-address rate limit, 64 KB body cap, no work before the signature check | `Webhook_flood_*`, `Garbage_and_oversized_*` |
+| T40 | Privacy | Deleted account keeps billing | Deletion cancels the Stripe subscription and removes the rows; export lists them | `Export_includes_the_subscription_*` |
+
 ## Accepted and open risks (for the owner)
 
 1. **Forgot-password response time.** Known addresses send a mail, unknown ones do not, so a patient attacker could measure the

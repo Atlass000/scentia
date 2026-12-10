@@ -12,6 +12,7 @@ export async function SiteHeader() {
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
           <Link href={`/${locale}/finder`} className="py-2 underline-offset-4 hover:underline">{t('nav.finder')}</Link>
+          <Link href="/pricing" className="py-2 underline-offset-4 hover:underline">{t('nav.pricing')}</Link>
           <Link href="/login" className="py-2 underline-offset-4 hover:underline">{t('nav.signIn')}</Link>
           <Link href="/register" className="py-2 underline-offset-4 hover:underline">{t('nav.register')}</Link>
           <LanguageSwitcher />

@@ -62,12 +62,17 @@ public sealed class SearchGate(ILibraryStore store, IUserPlan plans, IOptions<Li
     }
 }
 
-/// <summary>The plan every user has until the Subscription module exists (slice 3).</summary>
-public sealed class FreePlanProvider(IOptions<LibraryOptions> options) : IUserPlan
+/// <summary>Free limits unless a paid plan (Billing, through <see cref="IPaidPlanSource"/>) says otherwise.</summary>
+public sealed class UserPlanProvider(IOptions<LibraryOptions> options, IEnumerable<IPaidPlanSource> paid) : IUserPlan
 {
-    public Task<PlanLimits> GetAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<PlanLimits> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
+        foreach (var source in paid)
+        {
+            if (await source.GetAsync(userId, cancellationToken) is { } plan) return plan;
+        }
+
         var o = options.Value;
-        return Task.FromResult(new PlanLimits("free", o.FreeDailySearches, o.FreeMonthlySearches, o.FreeFavorites));
+        return new PlanLimits("free", o.FreeDailySearches, o.FreeMonthlySearches, o.FreeFavorites);
     }
 }
