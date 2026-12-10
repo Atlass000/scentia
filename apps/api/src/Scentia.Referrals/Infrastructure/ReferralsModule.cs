@@ -22,6 +22,9 @@ public static class ReferralsModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<ReferralOptions>().BindConfiguration("Referrals");
         services.AddScoped<IReferralStore, EfReferralStore>();
+        services.AddScoped<ReferralAdminView>();
+        services.AddScoped<IReferralAdmin>(sp => sp.GetRequiredService<ReferralAdminView>());
+        services.AddScoped<IModuleHealth>(sp => sp.GetRequiredService<ReferralAdminView>());
         services.AddScoped<ReferralService>();
         services.AddScoped<IPlanGrantSource, GrantSource>();
         services.AddScoped<ISearchCompletedListener, RewardListener>();

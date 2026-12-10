@@ -1,0 +1,90 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Scentia.Admin.Application;
+using Scentia.Admin.Infrastructure;
+using Scentia.Contracts;
+
+namespace Scentia.Admin.Api;
+
+/// <summary>
+/// Everything under /api/v1/admin needs the admin policy (an architecture test enforces it), is rate limited and never cached.
+/// </summary>
+public static class AdminEndpoints
+{
+    public const string RateLimitPolicy = "admin";
+
+    public sealed record PasswordRequest(string? Password);
+
+    public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/admin").RequireAuthorization(AdminModule.Policy).RequireRateLimiting(RateLimitPolicy)
+            .AddEndpointFilter(async (context, next) =>
+            {
+                context.HttpContext.Response.Headers.CacheControl = "no-store";
+                return await next(context);
+            });
+
+        // Lets the web app ask "am I an admin?" without loading data. Anyone else gets the standard 401/403.
+        group.MapGet("/whoami", () => Results.NoContent());
+
+        group.MapGet("/dashboard", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.GetDashboardAsync(ct)));
+
+        group.MapGet("/fragrances", async (string? query, string? status, int? page, AdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.SearchFragrancesAsync(query, status, page ?? 1, ct)));
+
+        group.MapGet("/fragrances/{id}", async (string id, AdminService admin, CancellationToken ct) =>
+            ValidId(id) && await admin.GetFragranceAsync(id, ct) is { } f ? Results.Ok(f) : Results.NotFound());
+
+        group.MapPost("/fragrances/{id}/hide", (string id, ClaimsPrincipal user, AdminService admin, CancellationToken ct) => SetHidden(id, true, user, admin, ct));
+        group.MapPost("/fragrances/{id}/unhide", (string id, ClaimsPrincipal user, AdminService admin, CancellationToken ct) => SetHidden(id, false, user, admin, ct));
+
+        group.MapPut("/fragrances/{id}", async (string id, FragranceEdit? edit, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!ValidId(id) || !TryAdmin(user, out var adminId)) return Results.NotFound();
+            if (edit is null) return Results.Problem(statusCode: 400, title: "A body is required.");
+            var result = await admin.EditFragranceAsync(adminId, id, edit, ct);
+            if (!result.Found) return Results.NotFound();
+            return result.Errors.Count > 0
+                ? Results.Problem(statusCode: 400, title: "The changes are not valid.", extensions: new Dictionary<string, object?> { ["errors"] = result.Errors })
+                : Results.Ok(new { changed = result.Changes.Select(c => c.Field) });
+        });
+
+        group.MapGet("/users", async (string? query, int? page, AdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.SearchUsersAsync(query, page ?? 1, ct)));
+
+        group.MapGet("/users/{id:guid}", async (Guid id, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            TryAdmin(user, out var adminId) && await admin.GetUserAsync(adminId, id, ct) is { } detail ? Results.Ok(detail) : Results.NotFound());
+
+        group.MapPost("/users/{id:guid}/lock", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.LockAsync(a, id, body?.Password, ct)));
+        group.MapPost("/users/{id:guid}/unlock", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.UnlockAsync(a, id, body?.Password, ct)));
+        group.MapPost("/users/{id:guid}/sign-out", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.SignOutAsync(a, id, body?.Password, ct)));
+
+        group.MapGet("/audit", async (int? page, AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListAuditAsync(page ?? 1, ct)));
+
+        return app;
+    }
+
+    private static async Task<IResult> SetHidden(string id, bool hidden, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        ValidId(id) && TryAdmin(user, out var adminId) && await admin.SetFragranceHiddenAsync(adminId, id, hidden, ct) ? Results.NoContent() : Results.NotFound();
+
+    private static async Task<IResult> Protected(ClaimsPrincipal user, CancellationToken ct, Func<Guid, Task<GuardResult>> run)
+    {
+        if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+        return await run(adminId) switch
+        {
+            GuardResult.Ok => Results.NoContent(),
+            GuardResult.NotFound => Results.NotFound(),
+            GuardResult.WrongPassword => Results.Problem(statusCode: 403, title: "The password is not correct."),
+            _ => Results.Problem(statusCode: 409, title: "Admins cannot be changed here."),
+        };
+    }
+
+    private static bool ValidId(string id) => id.Length is > 0 and <= 200 && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
+    private static bool TryAdmin(ClaimsPrincipal user, out Guid id) => Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out id);
+}

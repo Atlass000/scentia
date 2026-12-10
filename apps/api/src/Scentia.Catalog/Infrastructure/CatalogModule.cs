@@ -28,6 +28,9 @@ public static class CatalogModule
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddTransient<ISourceAdapter>(sp => sp.GetRequiredService<ScentoAdapter>());
         services.AddScoped<ICatalogStore, EfCatalogStore>();
+        services.AddScoped<CatalogAdminService>();
+        services.AddScoped<Scentia.Contracts.ICatalogAdmin>(sp => sp.GetRequiredService<CatalogAdminService>());
+        services.AddScoped<Scentia.Contracts.IModuleHealth>(sp => sp.GetRequiredService<CatalogAdminService>());
         services.AddScoped<SearchService>();
         services.AddScoped<Scentia.Contracts.IFragranceLookup, CatalogFragranceLookup>();
         return services;

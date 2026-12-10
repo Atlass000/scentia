@@ -98,6 +98,20 @@ New assets: invite codes, the redemption links between people, free Premium gran
 | T45 | Information disclosure | Learning who invited whom | Answers never name the other person; ids are not returned | `ReferralView` has no user ids |
 | T46 | Privacy | Deleted inviter stays linked to other people | Deletion removes code, grant and redemption and clears the inviter link on others' rows | `Export_lists_the_referral_data_*` |
 
+## Admin area (M4 slice 5)
+
+New assets: the power to hide or edit catalog data, to see user addresses and to lock accounts; the admin accounts themselves.
+
+| Id | STRIDE | Threat | Control | Proof |
+|---|---|---|---|---|
+| T47 | Elevation | A normal user reaches an admin endpoint | Policy `admin` on the whole `/api/v1/admin` group (deny by default, no anonymous), role re-read from the database on every request; a test walks every admin endpoint and expects 401 signed out and 403 for a normal user | `Every_admin_endpoint_*` |
+| T48 | Elevation | Becoming admin through the app | There is no endpoint or screen for it: the role is applied only from `Admin:Emails` at startup, only to confirmed accounts, and removed from everyone else | `The_configured_list_is_the_only_source_*` |
+| T49 | Elevation | A revoked admin keeps working until the cookie expires | The role is checked in the database each request | `Taking_the_role_away_*` |
+| T50 | Repudiation | An admin changes things or reads personal data without trace | Every change and every view of a single user is written to an append-only audit trail (no update or delete in code, no write endpoint); the trail is readable in the panel | `The_audit_trail_can_only_be_added_to_and_read`, `AdminCatalogTests`, `AdminUserTests` |
+| T51 | Tampering | A stolen admin session locks users or changes data silently | Lock, unlock and sign-out need the admin's password again (wrong tries count towards the normal lockout); admins cannot be changed through the panel; two-factor sign-in for admins is planned for M5 | `Locking_needs_the_password_*`, `Guessing_the_admin_password_*` |
+| T52 | Injection | Search or edit text used as a query or stored as markup | Parameterised queries, `%` `_` `\` escaped in LIKE, field whitelist with length caps and control characters refused, the web renders everything as text | `Search_treats_wildcards_*`, `Invalid_edits_*` |
+| T53 | Information disclosure | The panel leaks secrets | Admin user views show no hashes, stamps, IP addresses or Stripe ids; answers are `no-store`; the area is `noindex` | `An_admin_finds_users_*`, `Admin_answers_are_never_cacheable_*` |
+
 ## Accepted and open risks (for the owner)
 
 1. **Forgot-password response time.** Known addresses send a mail, unknown ones do not, so a patient attacker could measure the

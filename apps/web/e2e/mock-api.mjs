@@ -41,6 +41,9 @@ const userOf = (request) => {
 };
 const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fragrances[id].house, savedAt: '2026-12-10T10:00:00Z' });
 
+const adminHidden = new Set();
+const adminLocked = new Set();
+
 const json = (response, status, body, extra = {}) => {
   response.writeHead(status, { 'Content-Type': 'application/json', ...extra });
   response.end(JSON.stringify(body));
@@ -104,6 +107,63 @@ createServer((request, response) => {
       if (i >= 0) user.history.splice(i, 1);
       response.writeHead(i >= 0 ? 204 : 404).end();
       return;
+    }
+    return json(response, 404, { title: 'Not Found' });
+  }
+  if (url.pathname.startsWith('/api/v1/admin/')) {
+    if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (!user.id.startsWith('admin')) return json(response, 403, { title: 'Forbidden', status: 403 });
+    const page = (items) => ({ items, page: 1, pageSize: 25, total: items.length });
+    if (url.pathname === '/api/v1/admin/whoami') { response.writeHead(204).end(); return; }
+    if (url.pathname === '/api/v1/admin/dashboard') {
+      return json(response, 200, {
+        users: { total: 12, confirmed: 10, locked: 1 }, fragrances: { published: 40, hidden: 2 },
+        subscriptions: [{ plan: 'premium', status: 'active', count: 3 }], runningInviteGrants: 4,
+        health: ['admin', 'billing', 'catalog', 'identity', 'library', 'referrals'].map((module) => ({ module, databaseReachable: true, pendingMigrations: 0 })),
+        healthy: true, version: '0.1.0', serverTime: '2026-12-10T12:00:00Z',
+      });
+    }
+    if (url.pathname === '/api/v1/admin/fragrances' && request.method === 'GET') {
+      return json(response, 200, page(Object.values(fragrances).map((f) => ({ id: f.id, name: f.name, house: f.house, status: adminHidden.has(f.id) ? 'hidden' : 'published', updatedAt: '2026-12-10T10:00:00Z' }))));
+    }
+    const adminFragrance = /^\/api\/v1\/admin\/fragrances\/([a-z0-9-]+)(\/hide|\/unhide)?$/.exec(url.pathname);
+    if (adminFragrance) {
+      const f = fragrances[adminFragrance[1]];
+      if (!f) return json(response, 404, { title: 'Not Found' });
+      if (adminFragrance[2]) { if (adminFragrance[2] === '/hide') adminHidden.add(f.id);
+        else adminHidden.delete(f.id); response.writeHead(204).end(); return; }
+      if (request.method === 'PUT') {
+        let body = '';
+        request.on('data', (c) => (body += c));
+        request.on('end', () => {
+          const edit = JSON.parse(body || '{}');
+          if (!String(edit.name ?? '').trim()) return json(response, 400, { title: 'The changes are not valid.', errors: ['name is required.'] });
+          // The shared fixture is not changed, so other tests keep seeing the same names.
+          return json(response, 200, { changed: ['name'] });
+        });
+        return;
+      }
+      return json(response, 200, { id: f.id, name: f.name, house: f.house, year: f.year, concentration: f.concentration, gender: f.gender, category: f.category, family: f.family, description: f.description, status: adminHidden.has(f.id) ? 'hidden' : 'published', updatedAt: '2026-12-10T10:00:00Z', sources: ['scento'] });
+    }
+    const adminUser = { id: 'u-1', email: 'someone@example.test', displayName: 'Some One', emailConfirmed: true, locked: false, isAdmin: false, createdAt: '2026-12-01T10:00:00Z' };
+    if (url.pathname === '/api/v1/admin/users') return json(response, 200, page([adminUser]));
+    const userAction = /^\/api\/v1\/admin\/users\/([\w-]+)(\/lock|\/unlock|\/sign-out)?$/.exec(url.pathname);
+    if (userAction && !userAction[2]) {
+      return json(response, 200, { user: { ...adminUser, locked: adminLocked.has(userAction[1]) }, plan: { plan: 'free', status: 'none', endsAt: null }, referral: { redeemed: false, rewardPending: false, uses: 0, rewardDaysEarned: 0, grantEndsAt: null } });
+    }
+    if (userAction && request.method === 'POST') {
+      let body = '';
+      request.on('data', (c) => (body += c));
+      request.on('end', () => {
+        if (JSON.parse(body || '{}').password !== 'right-password') return json(response, 403, { title: 'The password is not correct.' });
+        if (userAction[2] === '/lock') adminLocked.add(userAction[1]);
+        if (userAction[2] === '/unlock') adminLocked.delete(userAction[1]);
+        response.writeHead(204).end();
+      });
+      return;
+    }
+    if (url.pathname === '/api/v1/admin/audit') {
+      return json(response, 200, page([{ id: 'a-1', at: '2026-12-10T11:00:00Z', adminId: 'admin-1', action: 'catalog.hide', targetType: 'fragrance', targetId: 'evil--xss', detail: null }]));
     }
     return json(response, 404, { title: 'Not Found' });
   }

@@ -26,6 +26,9 @@ public static class BillingModule
         services.AddScoped<IBillingStore, EfBillingStore>();
         services.AddHttpClient<IStripeGateway, StripeHttpGateway>(c => c.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<BillingAdminView>();
+        services.AddScoped<IBillingAdmin>(sp => sp.GetRequiredService<BillingAdminView>());
+        services.AddScoped<IModuleHealth>(sp => sp.GetRequiredService<BillingAdminView>());
         services.AddScoped<BillingService>();
         services.AddScoped<StripeWebhookHandler>();
         services.AddScoped<IPaidPlanSource, PaidPlanSource>();

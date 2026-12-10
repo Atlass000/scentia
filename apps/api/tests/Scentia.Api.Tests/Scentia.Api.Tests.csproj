@@ -20,6 +20,7 @@
     <ProjectReference Include="../../src/Scentia.Library/Scentia.Library.csproj" />
     <ProjectReference Include="../../src/Scentia.Billing/Scentia.Billing.csproj" />
     <ProjectReference Include="../../src/Scentia.Referrals/Scentia.Referrals.csproj" />
+    <ProjectReference Include="../../src/Scentia.Admin/Scentia.Admin.csproj" />
     <ProjectReference Include="../../src/Scentia.Contracts/Scentia.Contracts.csproj" />
   </ItemGroup>
 </Project>

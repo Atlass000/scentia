@@ -15,5 +15,6 @@
     <ProjectReference Include="../Scentia.Library/Scentia.Library.csproj" />
     <ProjectReference Include="../Scentia.Billing/Scentia.Billing.csproj" />
     <ProjectReference Include="../Scentia.Referrals/Scentia.Referrals.csproj" />
+    <ProjectReference Include="../Scentia.Admin/Scentia.Admin.csproj" />
   </ItemGroup>
 </Project>
