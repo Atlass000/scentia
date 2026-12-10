@@ -55,6 +55,33 @@ createServer((request, response) => {
   const lang = url.searchParams.get('lang') === 'tr' ? 'tr' : 'en';
   if (url.pathname === '/health') return json(response, 200, { status: 'ok' });
   const user = userOf(request);
+  const pending = /(?:^|;\s*)mock-pending=(verify|setup)/.exec(request.headers.cookie ?? '')?.[1];
+  const readJson = (then) => {
+    let raw = '';
+    request.on('data', (c) => (raw += c));
+    request.on('end', () => then(JSON.parse(raw || '{}')));
+  };
+  const recoveryCodes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JKMN-PQ${String(i).padStart(2, '0')}`);
+  if (url.pathname === '/api/v1/auth/login' && request.method === 'POST') {
+    return readJson((body) => {
+      const state = String(body.email ?? '').startsWith('tf-setup') ? 'setup' : 'verify';
+      json(response, 200, { twoFactor: state }, { 'Set-Cookie': `mock-pending=${state}; Path=/` });
+    });
+  }
+  if (url.pathname.startsWith('/api/v1/auth/two-factor')) {
+    if (!pending) return json(response, 401, { title: 'The sign-in step has expired. Sign in again.', status: 401 });
+    if (url.pathname === '/api/v1/auth/two-factor') return json(response, 200, { state: pending });
+    if (url.pathname.endsWith('/setup')) {
+      return json(response, 200, { sharedKey: 'ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567', otpAuthUri: 'otpauth://totp/Scentia:ada%40example.test?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Scentia' });
+    }
+    return readJson((body) => {
+      const ok = body.code === '123456' || (body.recoveryCode && recoveryCodes.includes(String(body.recoveryCode)));
+      if (!ok) return json(response, 401, { title: 'The code is not correct, or the account is temporarily locked.', status: 401 });
+      const cookie = 'mock-session=two-factor-user; Path=/';
+      if (url.pathname.endsWith('/enable')) return json(response, 200, { user: {}, recoveryCodes }, { 'Set-Cookie': cookie });
+      return json(response, 200, { user: {} }, { 'Set-Cookie': cookie });
+    });
+  }
   if (url.pathname === '/api/v1/marketing/unsubscribe' && request.method === 'POST') {
     let raw = '';
     request.on('data', (c) => (raw += c));
@@ -67,6 +94,12 @@ createServer((request, response) => {
   }
   if (url.pathname.startsWith('/api/v1/me')) {
     if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (url.pathname === '/api/v1/me/two-factor') return json(response, 200, { enabled: true, recoveryCodesLeft: 7 });
+    if (url.pathname === '/api/v1/me/two-factor/recovery-codes') {
+      return readJson((body) => (body.password === 'right-password'
+        ? json(response, 200, { recoveryCodes })
+        : json(response, 400, { title: 'The password is not correct.', status: 400 })));
+    }
     if (url.pathname === '/api/v1/me/marketing') {
       if (request.method === 'GET') return json(response, 200, { optIn: marketing.get(user.id) === true });
       let raw = '';

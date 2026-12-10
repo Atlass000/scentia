@@ -7,6 +7,7 @@ const pages = [
   '/login',
   '/register',
   '/unsubscribe',
+  '/two-factor',
   '/forgot-password',
   '/confirm-email?userId=00000000-0000-0000-0000-000000000000&token=x',
   '/reset-password?userId=00000000-0000-0000-0000-000000000000&token=x',
