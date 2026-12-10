@@ -5,6 +5,8 @@ using Scentia.Catalog.Api;
 using Scentia.Catalog.Infrastructure;
 using Scentia.Identity.Api;
 using Scentia.Identity.Infrastructure;
+using Scentia.Library.Api;
+using Scentia.Library.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +21,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddIdentityModule();
 builder.Services.AddCatalogModule();
+builder.Services.AddLibraryModule();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>
@@ -26,6 +29,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     AddPerAddressPolicy(options, AuthEndpoints.RateLimitPolicy, "RateLimit:AuthPerMinute", 10);
     AddPerAddressPolicy(options, CatalogEndpoints.PublicPolicy, "RateLimit:PublicPerMinute", 120);
+    AddPerAddressPolicy(options, LibraryEndpoints.RateLimitPolicy, "RateLimit:MePerMinute", 120);
     // A search can make us ask an outside source, so it is limited harder than plain reads.
     AddPerAddressPolicy(options, CatalogEndpoints.SearchPolicy, "RateLimit:SearchPerMinute", 20);
 });
@@ -34,6 +38,7 @@ var app = builder.Build();
 
 await app.MigrateIdentityIfRequestedAsync();
 await app.MigrateCatalogIfRequestedAsync();
+await app.MigrateLibraryIfRequestedAsync();
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();
@@ -54,6 +59,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapCatalogEndpoints();
+app.MapLibraryEndpoints();
 
 app.Run();
 

@@ -17,5 +17,7 @@
     <ProjectReference Include="../../src/Scentia.Api/Scentia.Api.csproj" />
     <ProjectReference Include="../../src/Scentia.Identity/Scentia.Identity.csproj" />
     <ProjectReference Include="../../src/Scentia.Catalog/Scentia.Catalog.csproj" />
+    <ProjectReference Include="../../src/Scentia.Library/Scentia.Library.csproj" />
+    <ProjectReference Include="../../src/Scentia.Contracts/Scentia.Contracts.csproj" />
   </ItemGroup>
 </Project>

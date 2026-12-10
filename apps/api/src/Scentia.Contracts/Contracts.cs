@@ -1,0 +1,63 @@
+namespace Scentia.Contracts;
+
+// The only thing modules share: small interfaces and records, no logic and no dependencies.
+// A module may reference Scentia.Contracts but never another module.
+
+/// <summary>A module that keeps personal data about a user implements this, so account deletion cannot forget it (GDPR/KVKK).</summary>
+public interface IUserDataEraser
+{
+    string Name { get; }
+
+    /// <summary>Deletes everything the module holds about the user. Must be safe to run twice.</summary>
+    Task EraseAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>A module that keeps personal data about a user implements this, so "download my data" is complete.</summary>
+public interface IUserDataExporter
+{
+    string Name { get; }
+
+    /// <summary>Everything the module holds about the user, as plain data that serialises to JSON.</summary>
+    Task<object> ExportAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+public sealed record FragranceSummary(string Id, string Name, string House);
+
+/// <summary>Implemented by Catalog: published fragrances by id.</summary>
+public interface IFragranceLookup
+{
+    /// <summary>Only published fragrances are returned; unknown or hidden ids are simply missing from the result.</summary>
+    Task<IReadOnlyDictionary<string, FragranceSummary>> GetSummariesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken);
+}
+
+/// <summary>What a plan allows. <see cref="int.MaxValue"/> means unlimited.</summary>
+public sealed record PlanLimits(string Code, int DailySearches, int MonthlySearches, int Favorites);
+
+/// <summary>Which plan a user is on. Library answers "free" until the Subscription module exists.</summary>
+public interface IUserPlan
+{
+    Task<PlanLimits> GetAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>The outcome of asking whether a search may run. Carries what is needed to refund it.</summary>
+public sealed record SearchAdmission(
+    bool Allowed,
+    string? DenyReason,
+    DateTimeOffset? ResetsAt,
+    int RemainingToday,
+    int? RemainingThisMonth,
+    bool Anonymous,
+    Guid? UserId,
+    string? AnonymousKey,
+    DateOnly Day);
+
+/// <summary>Implemented by Library, called by Catalog around every search: plan limits, history.</summary>
+public interface ISearchGate
+{
+    Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, CancellationToken cancellationToken);
+
+    Task CompleteAsync(SearchAdmission admission, IReadOnlyList<string> noteIds, string preference, IReadOnlyList<string> resultIds, CancellationToken cancellationToken);
+
+    /// <summary>The search failed on our side: give the count back.</summary>
+    Task RefundAsync(SearchAdmission admission, CancellationToken cancellationToken);
+}

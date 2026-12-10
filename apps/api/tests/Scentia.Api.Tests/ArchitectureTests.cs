@@ -134,6 +134,61 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         Assert.DoesNotContain("Scentia.Catalog", Identity.GetReferencedAssemblies().Select(a => a.Name));
     }
 
+    private static readonly System.Reflection.Assembly Library = typeof(Scentia.Library.Domain.Favorite).Assembly;
+
+    [Fact]
+    public void Library_layers_are_kept()
+    {
+        void Check(string from, params string[] forbidden)
+        {
+            var result = Types.InAssembly(Library).That().ResideInNamespace(from).ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        }
+
+        Check("Scentia.Library.Domain", "Scentia.Library.Application", "Scentia.Library.Infrastructure", "Scentia.Library.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Library.Application", "Scentia.Library.Infrastructure", "Scentia.Library.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Library.Infrastructure", "Scentia.Library.Api");
+    }
+
+    [Fact]
+    public void Modules_only_share_the_contracts_project()
+    {
+        string?[] Refs(System.Reflection.Assembly a) => a.GetReferencedAssemblies().Select(x => x.Name).ToArray();
+        foreach (var (module, others) in new[]
+        {
+            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Api" }),
+            (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Api" }),
+            (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Api" }),
+        })
+        {
+            Assert.All(others, other => Assert.DoesNotContain(other, Refs(module)));
+        }
+    }
+
+    // Privacy by construction: a module that stores rows per user must be able to erase and export them.
+    [Fact]
+    public void Every_module_that_stores_per_user_data_can_erase_and_export_it()
+    {
+        foreach (var assembly in new[] { Library, Catalog })
+        {
+            var storesUserData = assembly.GetTypes().Any(t => t.Namespace?.EndsWith(".Domain", StringComparison.Ordinal) == true
+                && t.GetProperty("UserId") is not null);
+            if (!storesUserData) continue;
+            Assert.Contains(assembly.GetTypes(), t => typeof(Scentia.Contracts.IUserDataEraser).IsAssignableFrom(t) && !t.IsInterface);
+            Assert.Contains(assembly.GetTypes(), t => typeof(Scentia.Contracts.IUserDataExporter).IsAssignableFrom(t) && !t.IsInterface);
+        }
+    }
+
+    [Fact]
+    public void Every_user_scoped_endpoint_is_signed_in_only_and_rate_limited()
+    {
+        var me = Endpoints().Where(e => e.RoutePattern.RawText?.StartsWith("/api/v1/me", StringComparison.Ordinal) == true).ToList();
+
+        Assert.NotEmpty(me);
+        Assert.All(me, e => Assert.Null(e.Metadata.GetMetadata<IAllowAnonymous>()));
+        Assert.All(me, e => Assert.NotNull(e.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()));
+    }
+
     [Fact]
     public async Task Fallback_policy_requires_a_signed_in_user()
     {
