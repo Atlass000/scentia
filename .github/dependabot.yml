@@ -1,6 +1,4 @@
 version: 2
-# The legacy Firebase/Expo code (app/, backend/, admin/, root package.json) is frozen
-# and intentionally excluded: its major-version PRs would break code we are retiring.
 updates:
   - package-ecosystem: npm
     directory: /apps/web

@@ -1,6 +1,6 @@
 name: Platform
 
-# Checks for the new stack (apps/api, apps/web, infra). The legacy Firebase code is checked by ci.yml.
+# Checks for the new stack (apps/api, apps/web, infra).
 on:
   push:
     branches: [main]

@@ -10,7 +10,7 @@ Last updated: 2026-11-25.
 |---|---|---|
 | What | Verified perfume database (≈1,400 perfumes; pyramids from houses / authorized retailers) | Fragrance database (≈10,000+), MCP server |
 | Endpoint | `https://www.scento.com/api/perfume/v1` (REST, no key) | `https://jdkwlwyysgofljkobpmr.supabase.co/functions/v1/mcp` (MCP over HTTP) |
-| Adapter | `apps/api/src/Scentia.Catalog/Infrastructure/Sources/ScentoAdapter.cs` (legacy: `backend/functions/src/catalog/sources/scento.ts`) | _not implemented in the new API until permission is granted_ (legacy: `.../sources/perfumePicks.ts`) |
+| Adapter | `apps/api/src/Scentia.Catalog/Infrastructure/Sources/ScentoAdapter.cs` | _not implemented in the new API until permission is granted_ |
 | Calls we make | `GET /materials/match?materials=a,b` (≤ 4), `GET /perfumes?q=`, `GET /perfumes/{slug}` | `tools/call search_fragrances {query, limit≤10}`, `get_fragrance {slug_or_name}` |
 | Terms (checked 2026-11-25) | ToS §22: may build tools that read from it; may not overload it or "copy it wholesale to rebuild a competing catalogue"; no attribution clause, answers link to scento.com | "Quote freely with attribution: Source: Perfume Picks — Fragrance DNA & Collection Journal (perfumepicks.app)"; commercial use not addressed; 60 calls/minute |
 | How we comply | Only on demand for a user's search (≤ 3 source groups per search, ≤ 8 perfumes completed per group, 7-day cache), 1 request per second, hard cap of 30 requests per minute for the whole site, 25-second limit per search, no crawling; every record links to its scento.com page | Same on-demand pattern, ≤ 1 req/1.1 s, attribution on every record; **written permission requested** (see below) |
@@ -23,8 +23,8 @@ control characters and length-capped; links are kept only when `https` and on `s
 a source that is down, slow or sends garbage never breaks a search. Tests: `CatalogUnitTests`, `CatalogApiTests` (a fake
 source, no test touches the network).
 
-Contract tests (`backend/test/contract`, workflow `contract.yml`) call both services on every
-adapter change and weekly, and record the real responses. First live run: 2026-11-25, both green.
+The old live contract tests were removed with the legacy code (docs/LEGACY.md); a new
+live-source check for the C# adapter is planned for M6.
 
 ### Not used (and why)
 
