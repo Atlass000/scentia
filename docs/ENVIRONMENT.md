@@ -18,6 +18,8 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Billing__Prices__Essential`, `__PremiumMonthly`, `__PremiumYearly` | when payments start | no | Stripe price ids. |
 | `Sources__Scento__*` | no | no | Catalog source switches. Perfume Picks stays off until permission arrives. |
 | `RateLimit__*PerMinute` | no | no | Tuning only. |
+| `Database__MigrateOnly` | deploy step | no | With `Database__MigrateOnStartup=true`: apply migrations and exit (used by `infra/prod/deploy.sh` as the database owner). |
+| `Retention__Enabled` | no | no | Daily cleanup job, default on. |
 | `Database__MigrateOnStartup` | no | no | Development and tests only. Refused in Production: migrate as a deployment step. |
 | `SITE_URL` (web) | yes | no | Public address of the Next.js app. |
 

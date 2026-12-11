@@ -197,6 +197,14 @@ public sealed class ProductionSettingsTests
         Assert.Empty(Scentia.Api.ProductionSettingsCheck.Problems(Config(Good)));
     }
 
+    [Fact]
+    public void The_migrate_only_deployment_step_may_migrate()
+    {
+        var settings = Good.Append(("Database:MigrateOnStartup", "true")).Append(("Database:MigrateOnly", "true")).ToArray();
+
+        Assert.Empty(Scentia.Api.ProductionSettingsCheck.Problems(Config(settings)));
+    }
+
     [Theory]
     [InlineData("Web:BaseUrl", "http://scentia.example")]
     [InlineData("AllowedHosts", "*")]

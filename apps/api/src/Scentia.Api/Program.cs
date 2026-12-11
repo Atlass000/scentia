@@ -63,6 +63,12 @@ await app.MigrateReferralsIfRequestedAsync();
 await app.MigrateAdminIfRequestedAsync();
 await app.ApplyAdminListAsync();
 
+// Deployment step: `Database:MigrateOnly=true` applies the migrations and exits (run with the owner's database user).
+if (app.Configuration.GetValue<bool>("Database:MigrateOnly"))
+{
+    return;
+}
+
 // Real client address behind the reverse proxy; must run before anything that reads the address or scheme.
 if (ForwardedHeadersSetup.Build(app.Configuration) is { } forwarded)
 {

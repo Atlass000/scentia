@@ -48,7 +48,8 @@ public static class ProductionSettingsCheck
             problems.Add("Mail:UseTls must be true.");
         }
 
-        if (configuration.GetValue<bool>("Database:MigrateOnStartup") && !configuration.GetValue<bool>("Security:AllowMigrateOnStartup"))
+        if (configuration.GetValue<bool>("Database:MigrateOnStartup") && !configuration.GetValue<bool>("Security:AllowMigrateOnStartup")
+            && !configuration.GetValue<bool>("Database:MigrateOnly"))
         {
             problems.Add("Database:MigrateOnStartup is for development; apply migrations as a deployment step.");
         }
