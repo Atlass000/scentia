@@ -31,6 +31,7 @@ builder.Services.AddLibraryModule();
 builder.Services.AddBillingModule();
 builder.Services.AddReferralsModule();
 builder.Services.AddAdminModule();
+builder.Services.AddHostedService<RetentionWorker>();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>

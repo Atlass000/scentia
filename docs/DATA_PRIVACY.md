@@ -24,7 +24,7 @@ Not legal advice.
 | Data | Where | Why | Deleted when |
 |---|---|---|---|
 | Favorites (user id, fragrance id, saved at) | PostgreSQL `library.favorites` | Core feature | user removes it; account deletion |
-| Search history (note ids, preference, result ids, time) | `library.search_history` | History feature | the user deletes an entry or clears it; only the newest 50 and nothing older than 12 months is kept; account deletion |
+| Search history (note ids, preference, result ids, time) | `library.search_history` | History feature | the user deletes an entry or clears it; only the newest 50 and nothing older than 12 months is kept; account deletion; a daily job also removes entries older than 12 months for everyone |
 | Daily search counts (user id, day, count) | `library.usage_counters` | Plan limits (fair use) | account deletion |
 | Anonymous allowance (SHA-256 of day and address, day, count) | `library.anonymous_usage` | Daily limit for visitors without an account; the address itself is **not** stored | rows older than two days are deleted on every use |
 | Subscription (user id, plan, status, period end, Stripe customer and subscription id) | `billing.subscriptions` | Paid plans (written only from verified Stripe webhooks) | account deletion also cancels the subscription at Stripe (best effort, logged); Stripe keeps its own records. Card details never reach us (Stripe-hosted checkout) |
@@ -33,7 +33,7 @@ Not legal advice.
 | Who used whose code (redeemer id, inviter id, times) | `referrals.redemptions` | Referral rules (one use per account) | account deletion removes your own row; if the inviter deletes their account the link to them is cleared |
 | Reward grant (user id, plan, end date) | `referrals.grants` | Premium reward | account deletion |
 | Admin actions (time, admin id, action, target id, changed field values of catalog edits) | `admin.actions` | Accountability and security (ASVS V8, V16): every change an admin makes and every time one looks at a user | append-only, kept; refers to people by id only, holds no e-mail address, password or token. When a person deletes their account their id remains in old rows |
-| Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion |
+| Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion or after 12 months (daily job); events deleted after 24 months |
 | Authenticator secret (encrypted), time step of last accepted code, hashed recovery codes | `identity.AspNetUsers`, `identity.recovery_codes` | Two-step sign-in (ASVS V6) | user | deleted with the account (recovery codes cascade); only a yes/no is exported |
 | Date of birth, 18+ confirmation time, terms version and time, marketing consent time | `identity.AspNetUsers` | Age gate (18+), proof of consent | user | deleted with the account; included in the JSON export |
 

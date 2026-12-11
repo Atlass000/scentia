@@ -92,6 +92,7 @@ public static class IdentityModule
         services.AddScoped<MarketingService>();
         services.AddScoped<Scentia.Contracts.IUserDataExporter, IdentityDataExporter>();
         services.AddScoped<Scentia.Contracts.IAccountAge, IdentityAccountAge>();
+        services.AddScoped<Scentia.Contracts.IRetentionTask, IdentityRetention>();
         services.AddScoped<IdentityUserAdmin>();
         services.AddScoped<Scentia.Contracts.IUserAdmin>(sp => sp.GetRequiredService<IdentityUserAdmin>());
         services.AddScoped<Scentia.Contracts.IModuleHealth>(sp => sp.GetRequiredService<IdentityUserAdmin>());

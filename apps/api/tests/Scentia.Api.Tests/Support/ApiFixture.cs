@@ -61,6 +61,7 @@ public class ApiFixture : IAsyncLifetime
                 ["ConnectionStrings:Default"] = connection,
                 ["Database:MigrateOnStartup"] = "true",
                 ["Web:BaseUrl"] = "https://app.test",
+                ["Retention:Enabled"] = "false",
                 // Most tests sign in with a password only; TwoFactorTests turn the requirement on for their own host.
                 ["Security:TwoFactor:Required"] = "false",
                 ["RateLimit:AuthPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
