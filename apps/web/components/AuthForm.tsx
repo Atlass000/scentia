@@ -11,8 +11,10 @@ import { TextField } from './ui/TextField';
 
 export type FieldSpec = {
   name: string;
-  label: string;
-  type?: 'text' | 'email' | 'password';
+  label: ReactNode;
+  type?: 'text' | 'email' | 'password' | 'date' | 'checkbox';
+  // Checkboxes are required unless marked optional (e.g. marketing consent).
+  optional?: boolean;
   autoComplete?: string;
   hint?: string;
 };
@@ -56,7 +58,12 @@ export function AuthForm({
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    const form = event.currentTarget;
+    const values: Record<string, unknown> = Object.fromEntries(new FormData(form).entries());
+    // Checkboxes go to the API as real booleans (an unticked box is absent from FormData).
+    for (const f of fields) {
+      if (f.type === 'checkbox') values[f.name] = (form.elements.namedItem(f.name) as HTMLInputElement).checked;
+    }
     const result = await callApi(method, path, { ...values, ...extra });
     setBusy(false);
     if (result.ok) setDone(onSuccess(result));
@@ -72,18 +79,26 @@ export function AuthForm({
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4">
             {intro && <p className="text-muted">{intro}</p>}
-            {fields.map((f) => (
+            {fields.map((f) =>
+              f.type === 'checkbox' ? (
+                <label key={f.name} className="flex items-start gap-3 text-sm text-ink">
+                  <input type="checkbox" name={f.name} required={!f.optional} className="mt-1 size-5 shrink-0" />
+                  <span>{f.label}</span>
+                </label>
+              ) : (
               <TextField
                 key={f.name}
                 name={f.name}
-                label={f.label}
+                label={f.label as string}
                 type={f.type ?? 'text'}
                 autoComplete={f.autoComplete}
                 hint={f.hint}
                 required
+                max={f.type === 'date' ? new Date().toISOString().slice(0, 10) : undefined}
                 maxLength={f.type === 'password' ? 128 : 254}
               />
-            ))}
+              ),
+            )}
             {error && <Alert kind="error">{error}</Alert>}
             <Button type="submit" disabled={busy}>
               {busy ? t('form.wait') : submitLabel}

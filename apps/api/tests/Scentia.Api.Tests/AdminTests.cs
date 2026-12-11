@@ -93,7 +93,7 @@ public sealed class AdminAccessTests(AdminFixture api) : IClassFixture<AdminFixt
         await AdminHelpers.MakeAdminAsync(api, drop);
         var unconfirmed = TestUsers.NewClient(api);
         var unconfirmedEmail = $"pending-{Guid.NewGuid():N}@example.test";
-        await unconfirmed.PostAsJsonAsync("/api/v1/auth/register", new { email = unconfirmedEmail, displayName = "Pending" });
+        await unconfirmed.PostAsJsonAsync("/api/v1/auth/register", new { email = unconfirmedEmail, displayName = "Pending", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
 
         await using (var scope = api.Factory.Services.CreateAsyncScope())
         {
@@ -353,5 +353,49 @@ public sealed class AdminFloodTests(AdminFloodFixture api) : IClassFixture<Admin
         for (var i = 0; i < 12; i++) statuses.Add((await admin.Client.GetAsync("/api/v1/admin/dashboard")).StatusCode);
 
         Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
+    }
+}
+
+public sealed class AdminTwoFactorResetTests(AdminFixture api) : IClassFixture<AdminFixture>
+{
+    [Fact]
+    public async Task An_admin_can_reset_a_users_two_step_sign_in_with_their_password_and_it_is_audited_and_mailed()
+    {
+        var admin = await AdminHelpers.MakeAdminAsync(api, await TestUsers.SignedInAsync(api));
+        var target = await TestUsers.SignedInAsync(api);
+        await using (var scope = api.Factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Scentia.Identity.Domain.AppUser>>();
+            var user = (await users.FindByIdAsync(target.Id.ToString()))!;
+            user.TwoFactorEnabled = true;
+            user.TotpSecret = "protected-secret";
+            await users.UpdateAsync(user);
+            await scope.ServiceProvider.GetRequiredService<Scentia.Identity.Application.IRecoveryCodeStore>().ReplaceAsync(user.Id, ["AAAA"], default);
+        }
+
+        var url = $"/api/v1/admin/users/{target.Id}/reset-two-factor";
+        Assert.Equal(HttpStatusCode.Forbidden, (await AdminHelpers.Post(admin, url, new { password = "wrong password here" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AdminHelpers.Post(admin, url, new { password = admin.Password })).StatusCode);
+
+        await using var check = api.Factory.Services.CreateAsyncScope();
+        var after = (await check.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Scentia.Identity.Domain.AppUser>>().FindByIdAsync(target.Id.ToString()))!;
+        Assert.False(after.TwoFactorEnabled);
+        Assert.Null(after.TotpSecret);
+        Assert.Equal(0, await check.ServiceProvider.GetRequiredService<Scentia.Identity.Application.IRecoveryCodeStore>().CountUnusedAsync(target.Id, default));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await target.Client.GetAsync("/api/v1/me")).StatusCode); // sessions ended
+        Assert.Contains(api.Mail.SentTo(target.Email), m => m.Subject.Contains("Two-step sign-in was reset"));
+        var audit = await admin.Client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/admin/audit");
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(), a => a.GetProperty("action").GetString() == "user.reset_two_factor" && a.GetProperty("targetId").GetString() == target.Id.ToString());
+    }
+
+    [Fact]
+    public async Task Resetting_needs_an_admin_and_never_works_on_admins_or_unknown_users()
+    {
+        var admin = await AdminHelpers.MakeAdminAsync(api, await TestUsers.SignedInAsync(api));
+        var ordinary = await TestUsers.SignedInAsync(api);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await ordinary.Client.PostAsJsonAsync($"/api/v1/admin/users/{admin.Id}/reset-two-factor", new { password = TestUsers.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await AdminHelpers.Post(admin, $"/api/v1/admin/users/{admin.Id}/reset-two-factor", new { password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await AdminHelpers.Post(admin, $"/api/v1/admin/users/{Guid.NewGuid()}/reset-two-factor", new { password = admin.Password })).StatusCode);
     }
 }

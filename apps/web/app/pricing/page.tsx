@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { callApi, problemText } from '@/client/api';
@@ -27,6 +28,7 @@ export default function PricingPage() {
   const router = useRouter();
   const [current, setCurrent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     callApi('GET', '/api/v1/me/subscription').then((r) => {
@@ -36,11 +38,11 @@ export default function PricingPage() {
 
   async function choose(plan: string, interval: string) {
     setError(null);
-    const r = await callApi('POST', '/api/v1/billing/checkout', { plan, interval });
+    const r = await callApi('POST', '/api/v1/billing/checkout', { plan, interval, acceptedRenewalTerms: accepted });
     if (r.status === 401) return router.push('/login');
     const url = (r.data as { url?: string } | null)?.url;
     if (r.ok && url) window.location.assign(url);
-    else setError(r.status === 409 ? t('pricing.already') : r.status === 503 ? t('pricing.unavailable') : problemText(r, t));
+    else setError(r.status === 409 ? ((r.data as { title?: string } | null)?.title?.includes('payment page') ? t('pricing.inProgress') : t('pricing.already')) : r.status === 503 ? t('pricing.unavailable') : problemText(r, t));
   }
 
   return (
@@ -59,9 +61,14 @@ export default function PricingPage() {
               'choices' in p && current === 'free' || ('choices' in p && current === null) ? (
                 <div className="mt-4 flex flex-col gap-2">
                   {p.choices.map((c) => (
-                    <Button key={c.interval} type="button" onClick={() => choose(c.plan, c.interval)}>
-                      {t(c.label, { plan: t(`plan.${p.code}` as 'plan.free') })}
-                    </Button>
+                    <div key={c.interval} className="flex flex-col gap-1">
+                      <Button type="button" disabled={!accepted} onClick={() => choose(c.plan, c.interval)}>
+                        {t(c.label, { plan: t(`plan.${p.code}` as 'plan.free') })}
+                      </Button>
+                      <p className="text-xs text-muted" data-testid={`renewal-${p.code}-${c.interval}`}>
+                        {t(c.interval === 'year' ? 'pricing.renewal.year' : 'pricing.renewal.month')}
+                      </p>
+                    </div>
                   ))}
                 </div>
               ) : null
@@ -69,6 +76,20 @@ export default function PricingPage() {
           </li>
         ))}
       </ul>
+      <section aria-labelledby="renewal-h" className="mt-6 rounded-control border border-line bg-surface-raised p-4">
+        <h2 id="renewal-h" className="text-base font-semibold">{t('pricing.renewal.title')}</h2>
+        <ul className="mt-2 list-disc ps-5 text-sm">
+          <li>{t('pricing.renewal.auto')}</li>
+          <li>{t('pricing.renewal.cancel')}</li>
+          <li>{t('pricing.renewal.refund')}</li>
+        </ul>
+        <label className="mt-3 flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 size-5 shrink-0" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+          <span>
+            {t('pricing.renewal.accept')} <Link href="/terms" className="underline">{t('footer.terms')}</Link>
+          </span>
+        </label>
+      </section>
       <p className="mt-6 text-sm text-muted">{t('pricing.note')}</p>
     </Container>
   );

@@ -241,11 +241,93 @@ public sealed class BillingApiTests(BillingFixture api) : IClassFixture<BillingF
     }
 
     [Fact]
+    public async Task Only_one_payment_page_can_be_open_at_a_time_even_when_requests_race()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var body = new { plan = "premium", interval = "month", acceptedRenewalTerms = true };
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)));
+
+        Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(5, results.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(1, api.Stripe.Checkouts.Count(c => c.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task Coming_back_from_the_payment_page_allows_a_new_attempt_at_once()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var body = new { plan = "essential", interval = "month", acceptedRenewalTerms = true };
+
+        Assert.Equal(HttpStatusCode.OK, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await user.Client.PostAsync("/api/v1/billing/checkout/leave", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_failed_checkout_does_not_leave_the_lock_behind()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var body = new { plan = "premium", interval = "month", acceptedRenewalTerms = true };
+        api.Stripe.Fail = true;
+        try
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+        }
+        finally
+        {
+            api.Stripe.Fail = false;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_second_live_subscription_for_a_paying_user_is_cancelled_and_never_takes_over()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var customer = "cus_" + Guid.NewGuid().ToString("N")[..12];
+        await SubscribeAsync(user, customer, "active", "price_essential");
+        Assert.Equal("essential", (await PlanOf(user)).GetProperty("plan").GetString());
+
+        var extraId = "sub_extra" + Guid.NewGuid().ToString("N")[..8];
+        var extra = new
+        {
+            id = extraId, customer, status = "active", cancel_at_period_end = false, metadata = new { user_id = user.Id },
+            items = new { data = new[] { new { price = new { id = "price_premium_month" }, current_period_end = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds() } } },
+        };
+        Assert.Equal(HttpStatusCode.OK, (await PostWebhookAsync(Event("evt_" + Guid.NewGuid().ToString("N"), "customer.subscription.created", extra))).StatusCode);
+
+        Assert.Contains(extraId, api.Stripe.Cancelled);
+        Assert.Equal("essential", (await PlanOf(user)).GetProperty("plan").GetString()); // the original plan is untouched
+    }
+
+    [Fact]
+    public async Task Checkout_is_refused_unless_the_renewal_terms_were_accepted()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        var before = api.Stripe.Checkouts.Count(c => c.UserId == user.Id);
+
+        foreach (var body in new object[]
+        {
+            new { plan = "premium", interval = "month" },
+            new { plan = "premium", interval = "month", acceptedRenewalTerms = false },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
+        }
+
+        Assert.Equal(before, api.Stripe.Checkouts.Count(c => c.UserId == user.Id));
+    }
+
+    [Fact]
     public async Task Checkout_maps_plan_and_interval_to_an_allow_listed_price_and_ignores_anything_else()
     {
         var user = await TestUsers.SignedInAsync(api);
 
-        var ok = await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "year" });
+        var ok = await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "year", acceptedRenewalTerms = true });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal("https://checkout.stripe.test/session", (await ok.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString());
         var call = api.Stripe.Checkouts.Last(c => c.UserId == user.Id);
@@ -255,8 +337,9 @@ public sealed class BillingApiTests(BillingFixture api) : IClassFixture<BillingF
 
         foreach (var body in new object[]
         {
-            new { plan = "premium", interval = "week" }, new { plan = "gold", interval = "month" }, new { plan = "free", interval = "month" },
-            new { plan = "essential", interval = "year" }, new { plan = "premium" }, new { price = "price_premium_month" },
+            new { plan = "premium", interval = "week", acceptedRenewalTerms = true }, new { plan = "gold", interval = "month", acceptedRenewalTerms = true },
+            new { plan = "free", interval = "month", acceptedRenewalTerms = true }, new { plan = "essential", interval = "year", acceptedRenewalTerms = true },
+            new { plan = "premium", acceptedRenewalTerms = true }, new { price = "price_premium_month", acceptedRenewalTerms = true },
         })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", body)).StatusCode);
@@ -272,7 +355,7 @@ public sealed class BillingApiTests(BillingFixture api) : IClassFixture<BillingF
         var customer = "cus_" + Guid.NewGuid().ToString("N")[..12];
         await SubscribeAsync(user, customer);
 
-        Assert.Equal(HttpStatusCode.Conflict, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "essential", interval = "month" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "essential", interval = "month", acceptedRenewalTerms = true })).StatusCode);
         var portal = await user.Client.PostAsync("/api/v1/billing/portal", null);
         Assert.Equal(HttpStatusCode.OK, portal.StatusCode);
         Assert.Contains(customer, api.Stripe.Portals);
@@ -297,7 +380,7 @@ public sealed class BillingApiTests(BillingFixture api) : IClassFixture<BillingF
         api.Stripe.Fail = true;
         try
         {
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "month" })).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "month", acceptedRenewalTerms = true })).StatusCode);
         }
         finally
         {
@@ -392,7 +475,7 @@ public sealed class BillingSafetyTests
             Assert.Equal(HttpStatusCode.ServiceUnavailable, (await fixture.Factory.CreateClient().SendAsync(request)).StatusCode);
 
             var user = await TestUsers.SignedInAsync(fixture);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "month" })).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await user.Client.PostAsJsonAsync("/api/v1/billing/checkout", new { plan = "premium", interval = "month", acceptedRenewalTerms = true })).StatusCode);
         }
         finally
         {

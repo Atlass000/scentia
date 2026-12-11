@@ -11,7 +11,7 @@ settings) can only be checked once the owner has a Stripe test account (planned 
 
 | Id | Severity | Finding | Status |
 |---|---|---|---|
-| RT-B-a | Medium (money), Low today | A user who opens two checkout pages and pays in both would get two subscriptions at Stripe, because "already subscribed" is only known after the first webhook | **Open, must be fixed before live payments.** Plan: when a second active subscription arrives for a customer that already has one, cancel the extra one at Stripe and log it. No effect in test mode. |
+| RT-B-a | Medium (money), Low today | A user who opens two checkout pages and pays in both would get two subscriptions at Stripe, because "already subscribed" is only known after the first webhook | **Fixed in M5 (2026-12-10).** (1) One open checkout per user: a per-user lock taken in a transaction (advisory lock) refuses a second payment page for 30 minutes unless the user came back from the first (`/billing/checkout/leave`) or Stripe failed. (2) If a second live subscription still arrives for a paying user, the webhook never lets it take over, cancels it at Stripe and logs it (refund of its first payment is still a manual or M6 step). Tests: parallel checkouts, leave, failure release, extra subscription. |
 | RT-B-b | Low | Events created in the same second can be applied in either order (Stripe orders by second) | Accepted: the newest second wins; the paid state is re-sent by Stripe on every change. Revisit with real test-mode events in M6. |
 | RT-B-c | Info | A late renewal webhook could flicker a paying user to Free | Mitigated: a one day grace after the period end (`PlanRules.PeriodGrace`); `past_due` itself is Free at once by owner decision. |
 

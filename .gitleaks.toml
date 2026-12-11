@@ -1,0 +1,7 @@
+# Gitleaks configuration. Keeps all default rules and adds one narrow exception.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Commit 0a0ffc8 had the public RFC 6238 example key in a unit test (not a secret); the test now builds it at run time."
+commits = ["0a0ffc8caa2c6d5adb5c0b7d31956d8ea441ac11"]

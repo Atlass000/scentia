@@ -58,6 +58,12 @@ public interface IUserAdmin
 
     Task<bool> UnlockAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>
+    /// Switches the user's two-step sign-in off, drops the secret and recovery codes and ends all sessions. The user
+    /// must set it up again at the next sign-in. For a user who lost the device and the recovery codes.
+    /// </summary>
+    Task<bool> ResetTwoFactorAsync(Guid userId, CancellationToken ct);
+
     /// <summary>Ends all sessions of the user (new security stamp).</summary>
     Task<bool> SignOutEverywhereAsync(Guid userId, CancellationToken ct);
 

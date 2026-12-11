@@ -28,4 +28,10 @@ public static class AuditTypes
     public const string PasswordResetRequested = "password_reset_requested";
     public const string PasswordReset = "password_reset";
     public const string AccountDeleted = "account_deleted";
+    public const string TwoFactorEnabled = "two_factor_enabled";
+    public const string TwoFactorFailed = "two_factor_failed";
+    public const string RecoveryCodeUsed = "recovery_code_used";
+    public const string RecoveryCodesRegenerated = "recovery_codes_regenerated";
+    public const string MarketingOptedIn = "marketing_opted_in";
+    public const string MarketingOptedOut = "marketing_opted_out";
 }

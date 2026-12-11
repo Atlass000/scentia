@@ -14,7 +14,7 @@ public static class BillingEndpoints
     public const string WebhookPolicy = "stripe-webhook";
     private const int MaxWebhookBytes = 64 * 1024;
 
-    public sealed record CheckoutRequest(string? Plan, string? Interval);
+    public sealed record CheckoutRequest(string? Plan, string? Interval, bool? AcceptedRenewalTerms);
 
     public static IEndpointRouteBuilder MapBillingEndpoints(this IEndpointRouteBuilder app)
     {
@@ -28,6 +28,13 @@ public static class BillingEndpoints
         group.MapPost("/checkout", async (CheckoutRequest? body, ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>
         {
             if (!TryId(user, out var id)) return Results.Unauthorized();
+
+            // A paid plan renews by itself: the buyer must have seen and accepted the renewal terms next to the pay button.
+            if (body?.AcceptedRenewalTerms != true)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["acceptedRenewalTerms"] = ["Accept the renewal terms to continue."] });
+            }
+
             var result = await billing.StartCheckoutAsync(id, body?.Plan, body?.Interval, ct);
             return result.Outcome switch
             {
@@ -35,8 +42,17 @@ public static class BillingEndpoints
                 CheckoutOutcome.Invalid => Results.Problem(statusCode: 400, title: "Unknown plan or interval."),
                 CheckoutOutcome.NotSold => Results.Problem(statusCode: 400, title: "This plan is not on sale."),
                 CheckoutOutcome.AlreadySubscribed => Results.Problem(statusCode: 409, title: "You already have a paid plan. Manage it in billing."),
+                CheckoutOutcome.InProgress => Results.Problem(statusCode: 409, title: "A payment page is already open. Finish it or try again in a few minutes."),
                 _ => Results.Problem(statusCode: 503, title: "Payments are not available right now."),
             };
+        });
+
+        // The user came back from the payment page without paying: allow a new attempt right away.
+        group.MapPost("/checkout/leave", async (ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var id)) return Results.Unauthorized();
+            await billing.LeaveCheckoutAsync(id, ct);
+            return Results.NoContent();
         });
 
         group.MapPost("/portal", async (ClaimsPrincipal user, BillingService billing, CancellationToken ct) =>

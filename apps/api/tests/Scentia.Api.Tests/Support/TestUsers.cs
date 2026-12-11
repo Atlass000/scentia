@@ -33,7 +33,7 @@ public static partial class TestUsers
     {
         var email = $"user-{Guid.NewGuid():N}@example.test";
         var client = NewClient(api);
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
         var link = ConfirmLink().Match(api.Mail.SentTo(email).Single().TextBody);
         await client.PostAsJsonAsync("/api/v1/auth/confirm-email",
             new { userId = link.Groups["id"].Value, token = link.Groups["token"].Value, password = Password });

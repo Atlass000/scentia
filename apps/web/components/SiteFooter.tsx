@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookieSettingsButton } from './CookieConsent';
 import { getT } from '@/i18n/server';
 
 export async function SiteFooter() {
@@ -11,6 +12,7 @@ export async function SiteFooter() {
           <Link href="/privacy" className="py-2 underline-offset-4 hover:underline">{t('footer.privacy')}</Link>
           <Link href="/terms" className="py-2 underline-offset-4 hover:underline">{t('footer.terms')}</Link>
           <Link href="/cookies" className="py-2 underline-offset-4 hover:underline">{t('footer.cookies')}</Link>
+          <CookieSettingsButton />
         </nav>
       </div>
     </footer>

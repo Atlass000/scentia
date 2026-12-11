@@ -7,7 +7,8 @@ using Scentia.Identity.Application;
 
 namespace Scentia.Identity.Api;
 
-public sealed record RegisterRequest(string? Email, string? DisplayName);
+public sealed record RegisterRequest(
+    string? Email, string? DisplayName, string? DateOfBirth, bool? AgeConfirmed, bool? TermsAccepted, bool? MarketingOptIn);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string? Token, string? Password);
 
@@ -20,6 +21,10 @@ public sealed record ResetPasswordRequest(Guid UserId, string? Token, string? Ne
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
 public sealed record DeleteAccountRequest(string? Password);
+
+public sealed record UnsubscribeRequest(string? Token);
+
+public sealed record MarketingChoice(bool? OptIn);
 
 public static class AuthEndpoints
 {
@@ -34,15 +39,21 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/v1/auth").RequireRateLimiting(RateLimitPolicy);
 
-        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, CancellationToken ct) =>
+        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
         {
             var problems = Validate(request);
+            if (problems.Count == 0 && DisposableEmail.IsBlocked(request.Email!.Trim(), configuration.GetSection("Security:BlockedEmailDomains").GetChildren().Select(c => c.Value ?? string.Empty).ToArray()))
+            {
+                problems["email"] = ["Use a permanent e-mail address. Temporary mailbox services are not accepted."];
+            }
+
             if (problems.Count > 0)
             {
                 return Results.ValidationProblem(problems);
             }
 
-            await service.RegisterAsync(request.Email!, request.DisplayName!, ct);
+            var dateOfBirth = DateOnly.ParseExact(request.DateOfBirth!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            await service.RegisterAsync(request.Email!, request.DisplayName!, new RegistrationConsent(dateOfBirth, request.MarketingOptIn == true), ct);
             return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
         }).AllowAnonymous();
 
@@ -75,8 +86,14 @@ public static class AuthEndpoints
                 return InvalidLogin();
             }
 
-            var user = await service.LoginAsync(request.Email, request.Password, ClientOf(http), ct);
-            return user is null ? InvalidLogin() : Results.Ok(user);
+            var result = await service.LoginAsync(request.Email, request.Password, ClientOf(http), ct);
+            return result switch
+            {
+                null => InvalidLogin(),
+                { Next: LoginNext.Done } => Results.Ok(result.User),
+                { Next: LoginNext.VerifyTwoFactor } => Results.Ok(new { twoFactor = "verify" }),
+                _ => Results.Ok(new { twoFactor = "setup" }),
+            };
         }).AllowAnonymous();
 
         group.MapPost("/logout", async (ClaimsPrincipal principal, LoginService service, HttpContext http, CancellationToken ct) =>
@@ -169,6 +186,35 @@ public static class AuthEndpoints
                 : Results.Ok(new UserSummary(user.Id, user.Email!, user.DisplayName));
         }).RequireRateLimiting(SignedInReadPolicy);
 
+        // One-click unsubscribe (RFC 8058): the mail provider POSTs here with the token in the query string and no cookie.
+        // Authenticity comes from the signed token alone.
+        app.MapPost("/api/v1/marketing/unsubscribe", async (string? token, MarketingService marketing, HttpContext http, CancellationToken ct) =>
+        {
+            // The token is in the query for one-click posts from mail providers (form body, ignored) or in a JSON body from our page.
+            if (string.IsNullOrEmpty(token) && http.Request.HasJsonContentType())
+            {
+                token = (await http.Request.ReadFromJsonAsync<UnsubscribeRequest>(ct))?.Token;
+            }
+
+            return await marketing.UnsubscribeAsync(token ?? string.Empty, ClientOf(http), ct)
+                ? Results.Ok(new { message = "You are unsubscribed." })
+                : InvalidLink();
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
+
+        app.MapGet("/api/v1/me/marketing", async (ClaimsPrincipal principal, MarketingService marketing) =>
+            TryUserId(principal, out var id) && await marketing.GetAsync(id) is { } optIn
+                ? Results.Ok(new { optIn })
+                : Results.Unauthorized()).RequireRateLimiting(SignedInReadPolicy);
+
+        app.MapPut("/api/v1/me/marketing", async (MarketingChoice? body, ClaimsPrincipal principal, MarketingService marketing, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryUserId(principal, out var id)) return Results.Unauthorized();
+            if (body?.OptIn is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["optIn"] = ["Choose yes or no."] });
+            return await marketing.SetAsync(id, body.OptIn.Value, ClientOf(http), ct) ? Results.Ok(new { optIn = body.OptIn.Value }) : Results.Unauthorized();
+        }).RequireRateLimiting(SignedInReadPolicy);
+
+        app.MapTwoFactorEndpoints();
+
         return app;
     }
 
@@ -202,6 +248,30 @@ public static class AuthEndpoints
             problems["displayName"] = ["Enter a name of up to 100 characters."];
         }
 
+        if (request.AgeConfirmed != true)
+        {
+            problems["ageConfirmed"] = ["Confirm that you are 18 or older."];
+        }
+
+        if (request.TermsAccepted != true)
+        {
+            problems["termsAccepted"] = ["Accept the terms and the privacy policy to create an account."];
+        }
+
+        if (!DateOnly.TryParseExact(request.DateOfBirth, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var birth)
+            || birth > DateOnly.FromDateTime(DateTime.UtcNow) || birth < new DateOnly(1900, 1, 1))
+        {
+            problems["dateOfBirth"] = ["Enter your date of birth."];
+        }
+        else if (!IsAdult(birth, DateOnly.FromDateTime(DateTime.UtcNow)))
+        {
+            problems["dateOfBirth"] = ["You must be 18 or older to use Scentia."];
+        }
+
         return problems;
     }
+
+    /// <summary>True when the person has had their 18th birthday on or before <paramref name="today"/>.</summary>
+    public static bool IsAdult(DateOnly birth, DateOnly today) => birth.AddYears(Domain.LegalVersions.MinimumAge) <= today;
 }

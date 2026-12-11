@@ -42,7 +42,13 @@ public sealed class EfBillingStore(BillingDb db) : IBillingStore
 
             if (row is not null)
             {
-                if (row.LastEventAt > created)
+                // Already paying through one subscription and Stripe now reports a different one: never let it take over.
+                if (row.StripeSubscriptionId is { } current && update.SubscriptionId is { } incoming && incoming != current
+                    && PlanRules.PaidPlan(row, now) is not null)
+                {
+                    outcome = ApplyOutcome.ExtraSubscription;
+                }
+                else if (row.LastEventAt > created)
                 {
                     outcome = ApplyOutcome.Stale;
                 }
@@ -56,6 +62,7 @@ public sealed class EfBillingStore(BillingDb db) : IBillingStore
                     row.Status = update.Status ?? row.Status;
                     row.CurrentPeriodEnd = update.PeriodEnd ?? row.CurrentPeriodEnd;
                     row.CancelAtPeriodEnd = update.CancelAtPeriodEnd ?? row.CancelAtPeriodEnd;
+                    row.CheckoutStartedAt = null; // Stripe has spoken: the open checkout (if any) is over
                     outcome = ApplyOutcome.Applied;
                 }
             }
@@ -73,6 +80,30 @@ public sealed class EfBillingStore(BillingDb db) : IBillingStore
 
         return outcome;
     }
+
+    public async Task<CheckoutLock> TryBeginCheckoutAsync(Guid userId, DateTimeOffset now, TimeSpan window, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"checkout:" + userId}, 0))", ct);
+
+        var row = await db.Subscriptions.SingleOrDefaultAsync(s => s.UserId == userId, ct);
+        if (PlanRules.PaidPlan(row, now) is not null) return CheckoutLock.AlreadySubscribed;
+        if (row?.CheckoutStartedAt is { } started && now - started < window) return CheckoutLock.InProgress;
+
+        if (row is null)
+        {
+            row = new Subscription { UserId = userId, LastEventAt = DateTimeOffset.MinValue, UpdatedAt = now };
+            db.Subscriptions.Add(row);
+        }
+
+        row.CheckoutStartedAt = now;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return CheckoutLock.Taken;
+    }
+
+    public async Task ReleaseCheckoutAsync(Guid userId, CancellationToken ct) =>
+        await db.Subscriptions.Where(s => s.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CheckoutStartedAt, (DateTimeOffset?)null), ct);
 
     public async Task DeleteUserAsync(Guid userId, CancellationToken ct) =>
         await db.Subscriptions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);

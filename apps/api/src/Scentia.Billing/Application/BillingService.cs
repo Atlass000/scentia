@@ -7,7 +7,7 @@ namespace Scentia.Billing.Application;
 
 public sealed record SubscriptionView(string Plan, string Status, DateTimeOffset? RenewsOrEndsAt, bool CancelAtPeriodEnd, bool CanManage);
 
-public enum CheckoutOutcome { Started, Invalid, NotSold, AlreadySubscribed, Unavailable }
+public enum CheckoutOutcome { Started, Invalid, NotSold, AlreadySubscribed, InProgress, Unavailable }
 
 public sealed record CheckoutResult(CheckoutOutcome Outcome, string? Url = null);
 
@@ -23,6 +23,12 @@ public sealed class BillingService(
             paid is not null && s!.CancelAtPeriodEnd, s?.StripeCustomerId is not null);
     }
 
+    /// <summary>Stripe checkout pages live at least 30 minutes; until then the user cannot open a second one.</summary>
+    public static readonly TimeSpan CheckoutWindow = TimeSpan.FromMinutes(30);
+
+    /// <summary>Called when the user comes back from the payment page without paying.</summary>
+    public Task LeaveCheckoutAsync(Guid userId, CancellationToken ct) => store.ReleaseCheckoutAsync(userId, ct);
+
     public async Task<CheckoutResult> StartCheckoutAsync(Guid userId, string? plan, string? interval, CancellationToken ct)
     {
         if (!options.Value.CheckoutConfigured) return new CheckoutResult(CheckoutOutcome.Unavailable);
@@ -30,17 +36,23 @@ public sealed class BillingService(
         var price = plans.PriceFor(plan, interval);
         if (price is null) return new CheckoutResult(CheckoutOutcome.NotSold);
 
-        var s = await store.GetAsync(userId, ct);
-        if (PlanRules.PaidPlan(s, clock.GetUtcNow()) is not null) return new CheckoutResult(CheckoutOutcome.AlreadySubscribed);
+        // One open payment page at a time and none for someone who already pays: this is what stops a double subscription.
+        switch (await store.TryBeginCheckoutAsync(userId, clock.GetUtcNow(), CheckoutWindow, ct))
+        {
+            case CheckoutLock.AlreadySubscribed: return new CheckoutResult(CheckoutOutcome.AlreadySubscribed);
+            case CheckoutLock.InProgress: return new CheckoutResult(CheckoutOutcome.InProgress);
+        }
 
         try
         {
+            var s = await store.GetAsync(userId, ct);
             var url = await stripe.CreateCheckoutUrlAsync(userId, price, s?.StripeCustomerId, WebUrl("/account?checkout=success"), WebUrl("/account?checkout=cancelled"), ct);
             return new CheckoutResult(CheckoutOutcome.Started, url);
         }
         catch (StripeException e)
         {
             log.LogError(e, "Stripe checkout could not be created.");
+            await store.ReleaseCheckoutAsync(userId, CancellationToken.None);
             return new CheckoutResult(CheckoutOutcome.Unavailable);
         }
     }

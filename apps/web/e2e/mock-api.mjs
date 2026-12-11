@@ -41,6 +41,7 @@ const userOf = (request) => {
 };
 const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fragrances[id].house, savedAt: '2026-12-10T10:00:00Z' });
 
+const marketing = new Map();
 const adminHidden = new Set();
 const adminLocked = new Set();
 
@@ -54,8 +55,62 @@ createServer((request, response) => {
   const lang = url.searchParams.get('lang') === 'tr' ? 'tr' : 'en';
   if (url.pathname === '/health') return json(response, 200, { status: 'ok' });
   const user = userOf(request);
+  const pending = /(?:^|;\s*)mock-pending=(verify|setup)/.exec(request.headers.cookie ?? '')?.[1];
+  const readJson = (then) => {
+    let raw = '';
+    request.on('data', (c) => (raw += c));
+    request.on('end', () => then(JSON.parse(raw || '{}')));
+  };
+  const recoveryCodes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JKMN-PQ${String(i).padStart(2, '0')}`);
+  if (url.pathname === '/api/v1/auth/login' && request.method === 'POST') {
+    return readJson((body) => {
+      const state = String(body.email ?? '').startsWith('tf-setup') ? 'setup' : 'verify';
+      json(response, 200, { twoFactor: state }, { 'Set-Cookie': `mock-pending=${state}; Path=/` });
+    });
+  }
+  if (url.pathname.startsWith('/api/v1/auth/two-factor')) {
+    if (!pending) return json(response, 401, { title: 'The sign-in step has expired. Sign in again.', status: 401 });
+    if (url.pathname === '/api/v1/auth/two-factor') return json(response, 200, { state: pending });
+    if (url.pathname.endsWith('/setup')) {
+      return json(response, 200, { sharedKey: 'ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567', otpAuthUri: 'otpauth://totp/Scentia:ada%40example.test?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Scentia' });
+    }
+    return readJson((body) => {
+      const ok = body.code === '123456' || (body.recoveryCode && recoveryCodes.includes(String(body.recoveryCode)));
+      if (!ok) return json(response, 401, { title: 'The code is not correct, or the account is temporarily locked.', status: 401 });
+      const cookie = 'mock-session=two-factor-user; Path=/';
+      if (url.pathname.endsWith('/enable')) return json(response, 200, { user: {}, recoveryCodes }, { 'Set-Cookie': cookie });
+      return json(response, 200, { user: {} }, { 'Set-Cookie': cookie });
+    });
+  }
+  if (url.pathname === '/api/v1/marketing/unsubscribe' && request.method === 'POST') {
+    let raw = '';
+    request.on('data', (c) => (raw += c));
+    request.on('end', () => {
+      const token = url.searchParams.get('token') ?? JSON.parse(raw || '{}').token;
+      if (token === 'good-token') json(response, 200, { message: 'You are unsubscribed.' });
+      else json(response, 400, { title: 'The link is invalid or has expired.', status: 400 });
+    });
+    return;
+  }
   if (url.pathname.startsWith('/api/v1/me')) {
     if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
+    if (url.pathname === '/api/v1/me/two-factor') return json(response, 200, { enabled: true, recoveryCodesLeft: 7 });
+    if (url.pathname === '/api/v1/me/two-factor/recovery-codes') {
+      return readJson((body) => (body.password === 'right-password'
+        ? json(response, 200, { recoveryCodes })
+        : json(response, 400, { title: 'The password is not correct.', status: 400 })));
+    }
+    if (url.pathname === '/api/v1/me/marketing') {
+      if (request.method === 'GET') return json(response, 200, { optIn: marketing.get(user.id) === true });
+      let raw = '';
+      request.on('data', (c) => (raw += c));
+      request.on('end', () => {
+        const optIn = JSON.parse(raw || '{}').optIn;
+        marketing.set(user.id, optIn === true);
+        json(response, 200, { optIn: optIn === true });
+      });
+      return;
+    }
     if (url.pathname === '/api/v1/me') return json(response, 200, { id: user.id, email: `${user.id}@example.test`, displayName: 'Ada' });
     if (url.pathname === '/api/v1/me/subscription') {
       return json(response, 200, { plan: user.plan ?? 'free', status: user.plan ? 'active' : 'none', renewsOrEndsAt: user.plan ? '2027-01-10T00:00:00Z' : null, cancelAtPeriodEnd: false, canManage: !!user.plan });
@@ -147,7 +202,7 @@ createServer((request, response) => {
     }
     const adminUser = { id: 'u-1', email: 'someone@example.test', displayName: 'Some One', emailConfirmed: true, locked: false, isAdmin: false, createdAt: '2026-12-01T10:00:00Z' };
     if (url.pathname === '/api/v1/admin/users') return json(response, 200, page([adminUser]));
-    const userAction = /^\/api\/v1\/admin\/users\/([\w-]+)(\/lock|\/unlock|\/sign-out)?$/.exec(url.pathname);
+    const userAction = /^\/api\/v1\/admin\/users\/([\w-]+)(\/lock|\/unlock|\/sign-out|\/reset-two-factor)?$/.exec(url.pathname);
     if (userAction && !userAction[2]) {
       return json(response, 200, { user: { ...adminUser, locked: adminLocked.has(userAction[1]) }, plan: { plan: 'free', status: 'none', endsAt: null }, referral: { redeemed: false, rewardPending: false, uses: 0, rewardDaysEarned: 0, grantEndsAt: null } });
     }

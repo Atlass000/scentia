@@ -17,8 +17,12 @@ export default function LoginPage() {
         { name: 'email', label: t('login.email'), type: 'email', autoComplete: 'email' },
         { name: 'password', label: t('login.password'), type: 'password', autoComplete: 'current-password' },
       ]}
-      onSuccess={() => {
-        router.push('/account');
+      onSuccess={(result) => {
+        // Password accepted, but the account still needs its second step (or its mandatory set-up).
+        const next = (result.data as { twoFactor?: string } | null)?.twoFactor;
+        if (next === 'verify') router.push('/two-factor');
+        else if (next === 'setup') router.push('/two-factor/setup');
+        else router.push('/account');
         return t('login.done');
       }}
       footer={

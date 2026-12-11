@@ -30,3 +30,18 @@ test('a code in an invite link is kept and prefilled after sign-in, and junk is 
   await expect(page.getByLabel('Have an invite code?')).toHaveValue('GOOD2345');
   await context.close();
 });
+
+test('the account page lets the user switch marketing e-mail on and off', async ({ browser, baseURL }) => {
+  const context = await signedInContext(browser, baseURL!, 'mkt-user');
+  const page = await context.newPage();
+  await page.goto('/account');
+  const box = page.getByLabel(/news and launch e-mails/);
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await page.reload();
+  await expect(page.getByLabel(/news and launch e-mails/)).toBeChecked();
+  await page.getByLabel(/news and launch e-mails/).uncheck();
+  await page.reload();
+  await expect(page.getByLabel(/news and launch e-mails/)).not.toBeChecked();
+  await context.close();
+});

@@ -16,7 +16,7 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
     private static string NewEmail() => $"user-{Guid.NewGuid():N}@example.test";
 
     private Task<HttpResponseMessage> RegisterAsync(string email, string name = "Ada") =>
-        _client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = name });
+        _client.PostAsJsonAsync("/api/v1/auth/register", new { email, displayName = name, dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
 
     private Task<HttpResponseMessage> ConfirmAsync(Match link, string password, string? token = null) =>
         _client.PostAsJsonAsync("/api/v1/auth/confirm-email",
@@ -138,6 +138,9 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
         {
             email,
             displayName = "Mallory",
+            dateOfBirth = "1990-01-01",
+            ageConfirmed = true,
+            termsAccepted = true,
             password = "attacker chosen password",
             emailConfirmed = true,
             lockoutEnabled = false,
@@ -149,5 +152,33 @@ public sealed partial class RegistrationTests(ApiFixture api) : IClassFixture<Ap
         Assert.Single(api.Mail.SentTo(email));
         var login = await _client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = "attacker chosen password" });
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sign_up_without_the_adult_declaration_the_terms_or_a_valid_birth_date_is_refused()
+    {
+        async Task<HttpStatusCode> Try(object body) =>
+            (await _client.PostAsJsonAsync("/api/v1/auth/register", body)).StatusCode;
+
+        var email = NewEmail();
+        var ok = new { email, displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true };
+        Assert.Equal(HttpStatusCode.Accepted, await Try(ok));
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = false, termsAccepted = true }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Ada", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = false }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Ada", ageConfirmed = true, termsAccepted = true }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Ada", dateOfBirth = "not a date", ageConfirmed = true, termsAccepted = true }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Ada", dateOfBirth = "2999-01-01", ageConfirmed = true, termsAccepted = true }));
+        var minor = DateTime.UtcNow.AddYears(-17).ToString("yyyy-MM-dd");
+        Assert.Equal(HttpStatusCode.BadRequest, await Try(new { email = NewEmail(), displayName = "Kid", dateOfBirth = minor, ageConfirmed = true, termsAccepted = true }));
+    }
+
+    [Fact]
+    public void Age_check_counts_the_exact_eighteenth_birthday()
+    {
+        var today = new DateOnly(2026, 12, 10);
+        Assert.True(Scentia.Identity.Api.AuthEndpoints.IsAdult(new DateOnly(2008, 12, 10), today));
+        Assert.False(Scentia.Identity.Api.AuthEndpoints.IsAdult(new DateOnly(2008, 12, 11), today));
+        Assert.True(Scentia.Identity.Api.AuthEndpoints.IsAdult(new DateOnly(2000, 2, 29), today));
     }
 }
