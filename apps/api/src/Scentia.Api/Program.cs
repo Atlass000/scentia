@@ -25,12 +25,13 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
-builder.Services.AddIdentityModule();
+builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule();
 builder.Services.AddLibraryModule();
 builder.Services.AddBillingModule();
 builder.Services.AddReferralsModule();
 builder.Services.AddAdminModule();
+builder.Services.AddHostedService<RetentionWorker>();
 
 // Brute-force and abuse protection for the anonymous auth endpoints (ASVS V2/V6), per client address.
 builder.Services.AddRateLimiter(options =>
@@ -61,6 +62,18 @@ await app.MigrateBillingIfRequestedAsync();
 await app.MigrateReferralsIfRequestedAsync();
 await app.MigrateAdminIfRequestedAsync();
 await app.ApplyAdminListAsync();
+
+// Deployment step: `Database:MigrateOnly=true` applies the migrations and exits (run with the owner's database user).
+if (app.Configuration.GetValue<bool>("Database:MigrateOnly"))
+{
+    return;
+}
+
+// Real client address behind the reverse proxy; must run before anything that reads the address or scheme.
+if (ForwardedHeadersSetup.Build(app.Configuration) is { } forwarded)
+{
+    app.UseForwardedHeaders(forwarded);
+}
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();

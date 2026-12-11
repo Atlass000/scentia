@@ -1,0 +1,120 @@
+# Production stack for one VM: docker compose --env-file infra/prod/.env -f infra/prod/docker-compose.yml up -d
+# Only Caddy publishes ports (80, 443). The database is on an internal network and has no published port.
+name: scentia-prod
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [edge]
+    depends_on: [web]
+
+  web:
+    image: scentia-web:${TAG:-latest}
+    build:
+      context: ../../apps/web
+      args: {}
+    restart: unless-stopped
+    environment:
+      SITE_URL: https://${DOMAIN}
+      API_URL: http://api:8080
+    networks: [edge, internal]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [api]
+
+  api:
+    image: scentia-api:${TAG:-latest}
+    build:
+      context: ../../apps/api
+    restart: unless-stopped
+    environment: &apienv
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=postgres;Database=scentia;Username=scentia_app;Password=${APP_DB_PASSWORD:?set APP_DB_PASSWORD};SSL Mode=Require;Trust Server Certificate=true
+      Web__BaseUrl: https://${DOMAIN}
+      # The web container forwards requests to the API under the name "api".
+      AllowedHosts: api
+      Mail__Host: ${MAIL_HOST:?set MAIL_HOST}
+      Mail__Port: ${MAIL_PORT:-587}
+      Mail__User: ${MAIL_USER:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__From: ${MAIL_FROM:?set MAIL_FROM}
+      Mail__UseTls: "true"
+      DataProtection__CertificatePath: /run/keys/dp.pfx
+      DataProtection__CertificatePassword: ${DP_CERT_PASSWORD:?set DP_CERT_PASSWORD}
+      # Requests reach the API from the web container, which got them from Caddy: believe X-Forwarded-For from this network only.
+      Proxy__KnownNetworks__0: 172.16.0.0/12
+      Billing__SecretKey: ${BILLING_SECRET_KEY:-}
+      Billing__WebhookSecret: ${BILLING_WEBHOOK_SECRET:-}
+      Billing__Prices__Essential: ${BILLING_PRICE_ESSENTIAL:-}
+      Billing__Prices__PremiumMonthly: ${BILLING_PRICE_PREMIUM_MONTHLY:-}
+      Billing__Prices__PremiumYearly: ${BILLING_PRICE_PREMIUM_YEARLY:-}
+    volumes:
+      - ./secrets/dp.pfx:/run/keys/dp.pfx:ro
+    # "egress" gives the api outbound access (mail, Stripe, catalog sources); nothing publishes a port on it.
+    networks: [internal, db, egress]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # One-off: applies the migrations as the database owner, then exits. Run by deploy.sh.
+  migrate:
+    image: scentia-api:${TAG:-latest}
+    profiles: ["migrate"]
+    environment:
+      <<: *apienv
+      ConnectionStrings__Default: Host=postgres;Database=scentia;Username=scentia;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};SSL Mode=Require;Trust Server Certificate=true
+      Database__MigrateOnStartup: "true"
+      Database__MigrateOnly: "true"
+    volumes:
+      - ./secrets/dp.pfx:/run/keys/dp.pfx:ro
+    networks: [db]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scentia
+      POSTGRES_USER: scentia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    # TLS with a self-signed server certificate made by init.sh (the database is only reachable from the api container).
+    command: >
+      postgres -c ssl=on -c ssl_cert_file=/var/lib/postgresql/tls/server.crt -c ssl_key_file=/var/lib/postgresql/tls/server.key
+      -c log_connections=on -c log_disconnections=on
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./secrets/tls:/var/lib/postgresql/tls:ro
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scentia -d scentia"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  edge: {}
+  egress: {}
+  internal: { internal: true }
+  db: { internal: true }
+
+volumes:
+  pgdata:
+  caddy_data:

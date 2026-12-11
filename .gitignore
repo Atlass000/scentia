@@ -56,3 +56,8 @@ bin/
 obj/
 TestResults/
 *.user
+
+# Production server files (never commit)
+infra/prod/secrets/
+infra/prod/backups/
+infra/prod/.env

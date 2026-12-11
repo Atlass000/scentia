@@ -32,6 +32,11 @@ public static class ProductionSettingsCheck
             problems.Add("The database connection must use TLS (SSL Mode=Require or stronger).");
         }
 
+        if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePath"]))
+        {
+            problems.Add("DataProtection:CertificatePath must point to the certificate that encrypts the data-protection keys.");
+        }
+
         var mailHost = configuration["Mail:Host"];
         if (string.IsNullOrWhiteSpace(mailHost) || mailHost.Equals("localhost", StringComparison.OrdinalIgnoreCase))
         {
@@ -43,7 +48,8 @@ public static class ProductionSettingsCheck
             problems.Add("Mail:UseTls must be true.");
         }
 
-        if (configuration.GetValue<bool>("Database:MigrateOnStartup") && !configuration.GetValue<bool>("Security:AllowMigrateOnStartup"))
+        if (configuration.GetValue<bool>("Database:MigrateOnStartup") && !configuration.GetValue<bool>("Security:AllowMigrateOnStartup")
+            && !configuration.GetValue<bool>("Database:MigrateOnly"))
         {
             problems.Add("Database:MigrateOnStartup is for development; apply migrations as a deployment step.");
         }
