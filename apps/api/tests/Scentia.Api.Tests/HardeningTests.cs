@@ -188,6 +188,7 @@ public sealed class ProductionSettingsTests
         ("Web:BaseUrl", "https://scentia.example"), ("AllowedHosts", "scentia.example"),
         ("ConnectionStrings:Default", "Host=db;Database=s;Username=u;Password=p;SSL Mode=Require"),
         ("Mail:Host", "smtp.example.com"), ("Mail:UseTls", "true"),
+        ("DataProtection:CertificatePath", "/run/secrets/dp.pfx"),
     ];
 
     [Fact]
@@ -203,6 +204,7 @@ public sealed class ProductionSettingsTests
     [InlineData("Mail:Host", "localhost")]
     [InlineData("Mail:UseTls", "false")]
     [InlineData("Database:MigrateOnStartup", "true")]
+    [InlineData("DataProtection:CertificatePath", "")]
     public void Each_unsafe_setting_is_reported(string key, string value)
     {
         var settings = Good.Where(g => g.Item1 != key).Append((key, value)).ToArray();

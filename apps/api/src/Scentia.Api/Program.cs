@@ -25,7 +25,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
-builder.Services.AddIdentityModule();
+builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule();
 builder.Services.AddLibraryModule();
 builder.Services.AddBillingModule();
@@ -61,6 +61,12 @@ await app.MigrateBillingIfRequestedAsync();
 await app.MigrateReferralsIfRequestedAsync();
 await app.MigrateAdminIfRequestedAsync();
 await app.ApplyAdminListAsync();
+
+// Real client address behind the reverse proxy; must run before anything that reads the address or scheme.
+if (ForwardedHeadersSetup.Build(app.Configuration) is { } forwarded)
+{
+    app.UseForwardedHeaders(forwarded);
+}
 
 // Errors go to clients as RFC 9457 problem details, never as stack traces.
 app.UseExceptionHandler();

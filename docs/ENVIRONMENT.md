@@ -9,6 +9,8 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Web__BaseUrl` | yes | no | Public `https://` address. Used for mailed links and the Origin check. |
 | `AllowedHosts` | yes | no | Real host names, never `*`. |
 | `Mail__Host`, `Mail__Port`, `Mail__User`, `Mail__Password`, `Mail__From`, `Mail__UseTls=true` | yes | `Mail__Password` | Real mail server over TLS. |
+| `DataProtection__CertificatePath`, `DataProtection__CertificatePassword` | yes | `CertificatePassword` | PKCS#12 file that encrypts the data-protection keys in the database. Create once (`openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj /CN=scentia-keys` then `openssl pkcs12 -export`), keep it off the database host's backups, and back it up separately: without it sealed values cannot be read. |
+| `Proxy__KnownProxies__0..n`, `Proxy__KnownNetworks__0..n` | behind a proxy | no | Addresses (or CIDR such as `172.16.0.0/12` for the docker network) of the reverse proxy. Only from these is `X-Forwarded-For` believed. Without them the header is ignored and every client looks like the proxy. |
 | `Security__TwoFactor__Required` | no | no | Defaults to `true`. `false` is refused in Production. |
 | `Security__BlockedEmailDomains__0..n` | no | no | Extra throw-away mail domains to refuse at sign-up. |
 | `Admin__Emails__0..n` | no | no | Only these confirmed accounts get the admin role. Do not set before every named person has two-step sign-in. |

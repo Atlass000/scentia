@@ -32,6 +32,11 @@ public static class ProductionSettingsCheck
             problems.Add("The database connection must use TLS (SSL Mode=Require or stronger).");
         }
 
+        if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePath"]))
+        {
+            problems.Add("DataProtection:CertificatePath must point to the certificate that encrypts the data-protection keys.");
+        }
+
         var mailHost = configuration["Mail:Host"];
         if (string.IsNullOrWhiteSpace(mailHost) || mailHost.Equals("localhost", StringComparison.OrdinalIgnoreCase))
         {

@@ -18,7 +18,7 @@ namespace Scentia.Identity.Infrastructure;
 public static class IdentityModule
 {
     /// <summary>Registers everything the Identity module needs. Configuration is read lazily.</summary>
-    public static IServiceCollection AddIdentityModule(this IServiceCollection services)
+    public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<IdentityDb>((provider, db) =>
         {
@@ -27,9 +27,10 @@ public static class IdentityModule
             db.UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", IdentityDb.Schema));
         });
 
-        services.AddDataProtection()
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName("scentia")
             .PersistKeysToDbContext<IdentityDb>();
+        ProtectKeysIfConfigured(dataProtection, configuration);
 
         services.AddIdentityCore<AppUser>(options =>
             {
@@ -177,5 +178,28 @@ public static class IdentityModule
 
         await using var scope = app.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IdentityDb>().Database.MigrateAsync();
+    }
+
+    /// <summary>
+    /// Encrypts the data-protection keys stored in PostgreSQL with a certificate (ASVS V6.4), so a copy of the database
+    /// alone cannot open sealed values (authenticator secrets, signed links). Switched on by
+    /// <c>DataProtection:CertificatePath</c> (+ <c>DataProtection:CertificatePassword</c>); Production refuses to start without it.
+    /// </summary>
+    private static void ProtectKeysIfConfigured(IDataProtectionBuilder builder, IConfiguration configuration)
+    {
+        var path = configuration["DataProtection:CertificatePath"];
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        if (!File.Exists(path))
+        {
+            throw new InvalidOperationException("DataProtection:CertificatePath does not point to a file.");
+        }
+
+        builder.ProtectKeysWithCertificate(
+            System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
+                path, configuration["DataProtection:CertificatePassword"]));
     }
 }
