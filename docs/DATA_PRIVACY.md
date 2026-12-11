@@ -25,7 +25,7 @@ Not legal advice.
 |---|---|---|---|
 | Favorites (user id, fragrance id, saved at) | PostgreSQL `library.favorites` | Core feature | user removes it; account deletion |
 | Search history (note ids, preference, result ids, time) | `library.search_history` | History feature | the user deletes an entry or clears it; only the newest 50 and nothing older than 12 months is kept; account deletion; a daily job also removes entries older than 12 months for everyone |
-| Daily search counts (user id, day, count) | `library.usage_counters` | Plan limits (fair use) | account deletion |
+| Daily search counts (user id, day, count) | `library.usage_counters` | Plan limits (fair use) | account deletion; rows older than about 2 months are deleted daily |
 | Anonymous allowance (SHA-256 of day and address, day, count) | `library.anonymous_usage` | Daily limit for visitors without an account; the address itself is **not** stored | rows older than two days are deleted on every use |
 | Subscription (user id, plan, status, period end, Stripe customer and subscription id) | `billing.subscriptions` | Paid plans (written only from verified Stripe webhooks) | account deletion also cancels the subscription at Stripe (best effort, logged); Stripe keeps its own records. Card details never reach us (Stripe-hosted checkout) |
 | Processed Stripe event ids (event id, type, time) | `billing.stripe_events` | Idempotency | no personal data; kept |
