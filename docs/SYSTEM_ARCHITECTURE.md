@@ -58,7 +58,7 @@ apps/api/            ASP.NET Core solution (src/<Module>.{Domain,Application,Inf
 docs/                as today
 infra/               docker-compose.yml, Dockerfiles, deployment manifests (once hosting is chosen)
 .github/workflows/   CI: build, test, lint, dependency + container scan, SAST
-app/ backend/ admin/ frozen legacy until retired
+(legacy Firebase code removed, see docs/LEGACY.md)
 ```
 
 Not created: `packages/` (add `packages/api-client` generated from OpenAPI only when needed),

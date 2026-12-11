@@ -1,6 +1,6 @@
 # Development (new stack)
 
-Local setup for `apps/api`, `apps/web` and `infra`. The old Firebase code (`app/`, `backend/`, `admin/`) is frozen.
+Local setup for `apps/api`, `apps/web` and `infra`. The old Firebase code was removed (`docs/LEGACY.md`).
 
 ## Needed
 - .NET SDK 10 (LTS), Node.js 22+, Docker (with Compose)

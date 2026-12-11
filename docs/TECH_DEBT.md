@@ -1,6 +1,7 @@
 # Technical debt
 
-Open items found in the M0 audit (2026-12-09) and not fixed yet. Update when one is closed.
+Items found in the M0 audit (2026-12-09). Items 1-9 concerned the legacy Expo/Firebase code and are closed
+by its removal (docs/LEGACY.md). Open debt now lives in the security-gate reports (docs/security-gates/).
 Owner decision 2026-12-09: web first, native apps later.
 
 | # | Item | Why it matters | Planned |
