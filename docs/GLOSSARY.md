@@ -31,3 +31,13 @@ Words used in the code and docs, plus how the note vocabulary works.
 - **Growing it:** the admin catalog page shows how many source notes are unmapped. Add the most
   frequent ones (new note or alias), keep ids lowercase-hyphenated, add TR and EN names, then
   run `npm test -w backend`.
+
+## Estimated values (recommendation engine)
+Shown to visitors as estimates, never stored, never presented as facts. Missing data gives "unknown", not a guess.
+
+| Value | Rule |
+|---|---|
+| Intensity | From the concentration a source gave: cologne = light; eau de toilette = moderate; eau de parfum, parfum, extrait = strong. Anything else = unknown. |
+| Season | Families that make up at least 30 % of the notes (the only family when there are three notes or fewer): citrus and fresh = spring, summer; floral = spring; woody, chypre, fougere = autumn; oriental and gourmand = autumn, winter. No notes = unknown. |
+| Accord family | An accord name is mapped to a note family by keyword (for example "white floral" = floral, "warm spicy" = oriental). Unknown accords are ignored. |
+| Tier weight | An exact note counts 3 points times: top 0.8, heart 1.0, base 1.0, untiered 0.9. Another note of the same family counts 1 point. Accords add up to 10 %. |

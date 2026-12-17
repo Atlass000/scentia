@@ -233,3 +233,49 @@ test('RT-L2 favorites of one user are invisible to another and the account page 
   await expect(pc).toHaveURL(/\/login$/);
   await a.close(); await b.close(); await anonymous.close();
 });
+
+test('notes to avoid and filters are sent to the search and the answer shows estimates as estimates', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByRole('button', { name: 'Oud', exact: true }).click();
+
+  await page.getByText('Notes to avoid (optional)').click();
+  await page.getByRole('button', { name: 'Mint', exact: true }).last().click();
+  await expect(page.getByText('1 of 10 notes to avoid')).toBeVisible();
+  // a note that is wanted cannot also be avoided
+  await expect(page.getByRole('button', { name: 'Oud', exact: true }).last()).toBeDisabled();
+  await page.getByLabel('Strength').selectOption('strong');
+  await page.getByLabel('Season (estimated from notes)').selectOption('autumn');
+
+  const request = page.waitForRequest((r) => r.url().includes('/api/v1/fragrances/search'));
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  const sent = new URL((await request).url());
+  expect(sent.searchParams.get('avoid')).toBe('mint');
+  expect(sent.searchParams.get('intensity')).toBe('strong');
+  expect(sent.searchParams.get('season')).toBe('autumn');
+
+  await expect(page.getByText('Strength: Strong (from concentration)')).toBeVisible();
+  await expect(page.getByText('Seasons (estimated from notes): Autumn, Winter')).toBeVisible();
+});
+
+test('choosing a note that was marked as avoided removes it from the avoid list', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByText('Notes to avoid (optional)').click();
+  await page.getByRole('button', { name: 'Rose', exact: true }).last().click();
+  await expect(page.getByText('1 of 10 notes to avoid')).toBeVisible();
+  await page.getByRole('button', { name: 'Rose', exact: true }).first().click();
+  await expect(page.getByText('0 of 10 notes to avoid')).toBeVisible();
+});
+
+test('the fragrance page lists similar fragrances and escapes their text', async ({ page }) => {
+  await page.goto('/en/fragrance/tom-ford--oud-wood');
+  await expect(page.getByRole('heading', { name: 'Similar fragrances' })).toBeVisible();
+  await expect(page.getByText('Shared notes: Oud')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Evil/ })).toBeVisible();
+  expect(await page.evaluate(pwned)).toBeUndefined();
+});
+
+test('the Turkish finder shows the new filters in Turkish', async ({ page }) => {
+  await page.goto('/tr/finder');
+  await expect(page.getByText('Kaçınılacak notalar (isteğe bağlı)')).toBeVisible();
+  await expect(page.getByLabel('Yoğunluk')).toBeVisible();
+});

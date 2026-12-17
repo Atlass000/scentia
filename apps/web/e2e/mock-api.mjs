@@ -245,13 +245,21 @@ createServer((request, response) => {
     if (ids.length === 0 || ids.length > 4 || ids.some((id) => !known.has(id))) {
       return json(response, 400, { title: 'One or more validation errors occurred.', errors: { notes: ['Pick 1 to 4 notes.'] } });
     }
+    const avoid = (url.searchParams.get('avoid') ?? '').split(',').filter(Boolean);
+    if (avoid.length > 10 || avoid.some((id) => !known.has(id) || ids.includes(id))) {
+      return json(response, 400, { title: 'One or more validation errors occurred.', errors: { avoid: ['Invalid.'] } });
+    }
+    if (!['', 'light', 'moderate', 'strong'].includes(url.searchParams.get('intensity') ?? '')
+      || !['', 'spring', 'summer', 'autumn', 'winter'].includes(url.searchParams.get('season') ?? '')) {
+      return json(response, 400, { title: 'One or more validation errors occurred.', errors: { intensity: ['Invalid.'] } });
+    }
     if (ids.includes('lavender')) return json(response, 429, { title: 'Too many requests' });
     if (ids.includes('basil')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: false });
     if (ids.includes('sage')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: true });
     const results = ids.includes('oud')
-      ? [{ score: 1, matchedNoteIds: ['oud'], fragrance: fragrances['tom-ford--oud-wood'] }]
+      ? [{ score: 1, matchedNoteIds: ['oud'], fragrance: fragrances['tom-ford--oud-wood'], intensity: 'strong', seasonsEstimated: ['autumn', 'winter'] }]
       : ids.includes('coffee')
-        ? [{ score: 0.5, matchedNoteIds: ['coffee'], fragrance: fragrances['evil--xss'] }]
+        ? [{ score: 0.5, matchedNoteIds: ['coffee'], fragrance: fragrances['evil--xss'], intensity: null, seasonsEstimated: [] }]
         : [];
     if (user && results.length > 0) {
       user.history.unshift({
@@ -262,6 +270,13 @@ createServer((request, response) => {
     return json(response, 200, { results, enriched: false, quota: { anonymous: !user, remainingToday: user ? 1 : 2, remainingThisMonth: user ? 10 : null } });
   }
   if (url.pathname === '/api/v1/fragrances/ids') return json(response, 200, { ids: Object.keys(fragrances) });
+  const similar = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/similar$/.exec(url.pathname);
+  if (similar) {
+    if (!fragrances[similar[1]]) return json(response, 404, { title: 'Not Found', status: 404 });
+    return json(response, 200, {
+      results: similar[1] === 'tom-ford--oud-wood' ? [{ score: 0.6, sharedNoteIds: ['oud'], fragrance: fragrances['evil--xss'] }] : [],
+    });
+  }
   const match = /^\/api\/v1\/fragrances\/([a-z0-9-]+)$/.exec(url.pathname);
   if (match && fragrances[match[1]]) return json(response, 200, fragrances[match[1]]);
   return json(response, 404, { title: 'Not Found', status: 404 });

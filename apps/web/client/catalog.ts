@@ -16,7 +16,17 @@ export type FragranceDto = {
   accords: { name: string; strength: number | null }[];
   sources: { source: string; url: string | null; attribution: string; license: string }[];
 };
-export type SearchResultDto = { score: number; matchedNoteIds: string[]; fragrance: FragranceDto };
+export type Intensity = 'light' | 'moderate' | 'strong';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+/** `intensity` and `seasonsEstimated` are derived by a fixed rule; show them as estimates, never as facts. */
+export type SearchResultDto = {
+  score: number;
+  matchedNoteIds: string[];
+  fragrance: FragranceDto;
+  intensity: Intensity | null;
+  seasonsEstimated: Season[];
+};
+export type SimilarDto = { score: number; sharedNoteIds: string[]; fragrance: FragranceDto };
 export type Quota = { anonymous: boolean; remainingToday: number; remainingThisMonth: number | null };
 export type SearchResponse = { results: SearchResultDto[]; enriched: boolean; quota: Quota };
 export type NotesResponse = {
@@ -25,6 +35,9 @@ export type NotesResponse = {
 };
 
 export const maxNotes = 4;
+export const maxAvoidNotes = 10;
+export const intensities: Intensity[] = ['light', 'moderate', 'strong'];
+export const seasons: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 export const fragranceIdPattern = /^[a-z0-9-]{1,200}$/;
 
 /** A source link is only ever shown as a link when it is plain https (the API already checks the host). */
