@@ -32,3 +32,11 @@ A milestone does not close with a row open unless the owner accepts an exception
 - OWASP Top 10 mapped to the chapters above at M5.
 - Independent review (second pair of eyes, ideally an external pentest) in M7 before pilot.
 - Responsible disclosure: `SECURITY.md` with a contact address, added in M2.
+
+## AI features (prompt injection, excessive permissions)
+
+Scentia has no AI/LLM feature today. Before one is added, a design and security review is required, and it must follow:
+- Model output is untrusted input: never executed, never trusted as a decision about identity, roles or payments, always validated and escaped like user input.
+- Retrieved or user text is data, not instructions; keep it separated from system prompts.
+- Least privilege: the model gets no credentials and no write tools; any action it proposes needs server-side authorisation of the signed-in user and, for destructive ones, a human confirmation.
+- No personal data of other users in prompts; log prompts without secrets; rate limit and cap cost.

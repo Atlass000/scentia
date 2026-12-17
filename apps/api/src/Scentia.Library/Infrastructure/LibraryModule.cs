@@ -28,6 +28,7 @@ public static class LibraryModule
         services.AddScoped<LibraryService>();
         services.AddScoped<IModuleHealth, LibraryHealth>();
         services.AddScoped<IRetentionTask, LibraryRetention>();
+        services.AddScoped<IFavoriteSource, LibraryFavoriteSource>();
         services.AddScoped<LibraryUserData>();
         services.AddScoped<IUserDataExporter>(sp => sp.GetRequiredService<LibraryUserData>());
         services.AddScoped<IUserDataEraser>(sp => sp.GetRequiredService<LibraryUserData>());

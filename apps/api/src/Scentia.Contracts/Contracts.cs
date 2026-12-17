@@ -98,3 +98,9 @@ public interface IRetentionTask
     /// <summary>Deletes or erases what has expired at <paramref name="now"/>. Returns how many rows were touched.</summary>
     Task<int> RunAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
+
+/// <summary>Implemented by Library: the fragrance ids a user saved (newest first, at most <c>max</c>). Used for "For you" recommendations.</summary>
+public interface IFavoriteSource
+{
+    Task<IReadOnlyList<string>> GetFavoriteIdsAsync(Guid userId, int max, CancellationToken cancellationToken);
+}

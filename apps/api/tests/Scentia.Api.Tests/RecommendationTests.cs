@@ -12,6 +12,9 @@ public sealed class RankerV2Tests
 {
     private static readonly NoteVocabulary Vocab = NoteVocabulary.Default;
 
+    internal static Fragrance Make(string name, string[]? top = null, string[]? heart = null, string[]? @base = null) =>
+        F(name, top, heart, @base);
+
     private static Fragrance F(string name, string[]? top = null, string[]? heart = null, string[]? @base = null,
         string? concentration = null, Category? category = null, params (string Name, double? Strength)[] accords)
     {
@@ -242,5 +245,93 @@ public sealed class RecommendationApiTests(CatalogFixture api) : IClassFixture<C
         var clean = results.EnumerateArray().First(r => r.GetProperty("fragrance").GetProperty("id").GetString() == $"est-{suffix}--clean");
         Assert.Equal("strong", clean.GetProperty("intensity").GetString());
         Assert.Contains("spring", clean.GetProperty("seasonsEstimated").EnumerateArray().Select(x => x.GetString()));
+    }
+}
+
+public sealed class ForYouTests(LibraryFixture api) : IClassFixture<LibraryFixture>
+{
+    private static async Task<JsonElement> Json(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>()).Clone();
+
+    [Fact]
+    public async Task Recommendations_need_a_signed_in_user()
+    {
+        var response = await api.Factory.CreateClient().SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, "/api/v1/me/recommendations") { Headers = { { "Origin", "https://app.test" } } });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Without_favorites_the_list_is_empty_and_bad_input_is_refused()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        var empty = await Json(await user.Client.GetAsync("/api/v1/me/recommendations"));
+        Assert.Equal(0, empty.GetProperty("results").GetArrayLength());
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.GetAsync("/api/v1/me/recommendations?limit=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.GetAsync("/api/v1/me/recommendations?limit=21")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.GetAsync("/api/v1/me/recommendations?lang=xx")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Recommendations_follow_the_users_own_favorites_and_say_why()
+    {
+        var mine = await TestUsers.SignedInAsync(api);
+        var other = await TestUsers.SignedInAsync(api);
+        var saved = await TestUsers.SeedFragranceAsync(api, "Saved Floral", "Fy House", ["Tuberose", "Gardenia"]);
+        var close = await TestUsers.SeedFragranceAsync(api, "Close Floral", "Fy House", ["Tuberose", "Gardenia", "Lily"]);
+        var unrelated = await TestUsers.SeedFragranceAsync(api, "Unrelated Coffee", "Fy House", ["Coffee", "Caramel"]);
+        var theirs = await TestUsers.SeedFragranceAsync(api, "Other Taste", "Fy House", ["Coffee", "Caramel", "Praline"]);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await mine.Client.PutAsync($"/api/v1/me/favorites/{saved}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await other.Client.PutAsync($"/api/v1/me/favorites/{theirs}", null)).StatusCode);
+
+        var results = (await Json(await mine.Client.GetAsync("/api/v1/me/recommendations"))).GetProperty("results");
+        var ids = results.EnumerateArray().Select(r => r.GetProperty("fragrance").GetProperty("id").GetString()).ToList();
+
+        Assert.Contains(close, ids);
+        Assert.DoesNotContain(saved, ids); // already a favorite
+        Assert.DoesNotContain(unrelated, ids);
+        Assert.DoesNotContain(theirs, ids); // another user's taste never leaks in
+        var first = results[0];
+        Assert.Equal(saved, first.GetProperty("becauseOf")[0].GetProperty("id").GetString());
+        Assert.Contains("tuberose", first.GetProperty("sharedNoteIds").EnumerateArray().Select(x => x.GetString()));
+
+        // The other user gets their own, different answer.
+        var theirResults = (await Json(await other.Client.GetAsync("/api/v1/me/recommendations"))).GetProperty("results");
+        var theirIds = theirResults.EnumerateArray().Select(r => r.GetProperty("fragrance").GetProperty("id").GetString()).ToList();
+        Assert.Contains(unrelated, theirIds);
+        Assert.DoesNotContain(close, theirIds);
+    }
+}
+
+public sealed class RecommenderUnitTests
+{
+    [Fact]
+    public void The_profile_keeps_the_strongest_notes_and_recommendations_exclude_favorites_and_weak_matches()
+    {
+        var f1 = RankerV2Tests.Make("One", heart: ["rose", "jasmine"], @base: ["musk"]);
+        var f2 = RankerV2Tests.Make("Two", heart: ["rose", "iris"], @base: ["musk"]);
+        var profile = Recommender.Profile([f1, f2]);
+
+        Assert.Equal(2, profile["rose"]);
+        Assert.Equal(2, profile["musk"]);
+        Assert.Equal(1, profile["jasmine"]);
+
+        var strong = RankerV2Tests.Make("Strong", heart: ["rose", "jasmine"], @base: ["musk"]);
+        var weak = RankerV2Tests.Make("Weak", heart: ["coffee", "caramel", "praline", "honey", "almond"], @base: ["musk"]);
+        var result = Recommender.Recommend([f1, f2], [f1, f2, strong, weak], profile, 10);
+
+        Assert.Equal(["Strong"], result.Select(r => r.Fragrance.Name));
+        Assert.Equal(2, result[0].BecauseOf.Count);
+    }
+
+    [Fact]
+    public void A_profile_never_has_more_than_twelve_notes()
+    {
+        var big = RankerV2Tests.Make("Big", heart: ["rose", "jasmine", "iris", "peony", "violet", "lily", "orange-blossom", "ylang-ylang", "tuberose", "gardenia"],
+            @base: ["musk", "amber", "vanilla", "oud"]);
+
+        Assert.Equal(Recommender.ProfileNotes, Recommender.Profile([big]).Count);
     }
 }

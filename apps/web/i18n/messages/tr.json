@@ -338,5 +338,14 @@
   "finder.seasonsShown": "Mevsimler (notalardan tahmin): {seasons}",
   "fragrance.similar": "Benzer parfümler",
   "fragrance.similarShared": "Ortak notalar: {notes}",
-  "fragrance.similarIntro": "Ortak nota ve akorlara göre seçildi."
+  "fragrance.similarIntro": "Ortak nota ve akorlara göre seçildi.",
+  "foryou.title": "Sana özel öneriler",
+  "foryou.intro": "Kaydettiğin parfümlere göre hazırlanır. Sayfayı her açtığında yeniden hesaplanır, saklanmaz.",
+  "foryou.link": "Sana önerilen parfümleri gör",
+  "foryou.loading": "Sana uygun parfümler aranıyor.",
+  "foryou.empty": "Birkaç favori kaydet, sevebileceğin parfümleri önerelim.",
+  "foryou.toFinder": "Parfüm bulucuyu aç",
+  "foryou.because": "Kaydettiğin için: {names}",
+  "foryou.shared": "Ortak notalar: {notes}",
+  "foryou.error": "Önerilerin şu anda yüklenemedi. Lütfen biraz sonra tekrar dene."
 }

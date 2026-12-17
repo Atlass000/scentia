@@ -25,6 +25,10 @@ public sealed record FragranceDto(
 /// <summary><c>Intensity</c> and <c>SeasonsEstimated</c> are derived by a fixed rule (see Estimates) and must be shown as estimates; null/empty when unknown.</summary>
 public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance, string? Intensity, IReadOnlyList<string> SeasonsEstimated);
 
+public sealed record RecommendationDto(double Score, IReadOnlyList<string> SharedNoteIds, IReadOnlyList<BecauseDto> BecauseOf, FragranceDto Fragrance);
+
+public sealed record BecauseDto(string Id, string Name);
+
 public sealed record SimilarDto(double Score, IReadOnlyList<string> SharedNoteIds, FragranceDto Fragrance);
 
 public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? RemainingThisMonth);
@@ -39,6 +43,8 @@ public static partial class CatalogEndpoints
     public const int MaxNotesPerSearch = 4;
     public const int MaxAvoidNotes = 10;
     public const int MaxSimilar = 12;
+    /// <summary>Same name as Library's per-user rate limit policy (modules do not reference each other).</summary>
+    public const string MePolicy = "me";
     public const int SitemapLimit = 5000;
 
     [GeneratedRegex("^[a-z0-9-]{1,200}$")]
@@ -162,6 +168,20 @@ public static partial class CatalogEndpoints
             Cache(http, 300);
             return Results.Ok(new { results = similar.Select(s => new SimilarDto(s.Score, s.SharedNoteIds, ToDto(s.Fragrance, vocabulary, language))).ToList() });
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        // "For you": needs a signed-in user (deny-by-default policy), reads only that user's favorites, stores nothing.
+        group.MapGet("/me/recommendations", async (ClaimsPrincipal principal, int? limit, string? lang, Recommender recommender, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Results.Unauthorized();
+            if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
+            if (limit is < 1 or > Recommender.MaxLimit) return Invalid("limit", "Use 1 to 20.");
+            var items = await recommender.ForUserAsync(userId, limit ?? 10, ct);
+            return Results.Ok(new
+            {
+                results = items.Select(r => new RecommendationDto(
+                    r.Score, r.SharedNoteIds, r.BecauseOf.Select(b => new BecauseDto(b.Id, b.Name)).ToList(), ToDto(r.Fragrance, vocabulary, language))).ToList(),
+            });
+        }).RequireRateLimiting(MePolicy);
 
         return app;
     }

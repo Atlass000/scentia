@@ -87,6 +87,15 @@ public sealed class LoginService(
     public async Task LogoutAsync(Guid userId, ClientInfo client, CancellationToken ct)
     {
         await signIn.SignOutAsync();
+
+        // A copied session cookie must not survive the sign-out: changing the security stamp makes the server reject
+        // every cookie issued before now (ASVS V7.4). Other devices of the same account are signed out as well.
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is not null)
+        {
+            await users.UpdateSecurityStampAsync(user);
+        }
+
         await audit.WriteAsync(AuditTypes.Logout, userId, client, null, ct);
     }
 }
