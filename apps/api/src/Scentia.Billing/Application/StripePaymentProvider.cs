@@ -1,13 +1,25 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Scentia.Billing.Application;
 
-/// <summary>Turns a verified Stripe event into a subscription update. Anything unexpected is acknowledged and ignored.</summary>
-public sealed class StripeWebhookHandler(IBillingStore store, IStripeGateway stripe, PlanCatalog plans, TimeProvider clock, ILogger<StripeWebhookHandler> log)
+/// <summary>Stripe: checks the <c>Stripe-Signature</c> header and turns Stripe's event JSON into a neutral <see cref="PaymentEvent"/>.</summary>
+public sealed class StripePaymentProvider(IOptions<BillingOptions> options, PlanCatalog plans) : IPaymentProvider
 {
-    public async Task<ApplyOutcome> HandleAsync(string payload, CancellationToken ct)
+    public string Name => "stripe";
+
+    public string SignatureHeader => "Stripe-Signature";
+
+    public bool WebhookConfigured => !string.IsNullOrEmpty(options.Value.WebhookSecret);
+
+    public WebhookRead ReadWebhook(string payload, string? signature, DateTimeOffset now)
     {
+        var o = options.Value;
+        if (!WebhookSignature.Verify(payload, signature, o.WebhookSecret ?? string.Empty, now, TimeSpan.FromSeconds(o.WebhookToleranceSeconds)))
+        {
+            return new WebhookRead(false, null);
+        }
+
         JsonDocument doc;
         try
         {
@@ -15,7 +27,7 @@ public sealed class StripeWebhookHandler(IBillingStore store, IStripeGateway str
         }
         catch (JsonException)
         {
-            return ApplyOutcome.Ignored;
+            return new WebhookRead(true, null);
         }
 
         using (doc)
@@ -27,10 +39,9 @@ public sealed class StripeWebhookHandler(IBillingStore store, IStripeGateway str
                 || !root.TryGetProperty("created", out var createdEl) || !createdEl.TryGetInt64(out var createdSeconds)
                 || !root.TryGetProperty("data", out var data) || !data.TryGetProperty("object", out var obj) || obj.ValueKind != JsonValueKind.Object)
             {
-                return ApplyOutcome.Ignored;
+                return new WebhookRead(true, null);
             }
 
-            var created = DateTimeOffset.FromUnixTimeSeconds(createdSeconds);
             var update = type switch
             {
                 "checkout.session.completed" => FromCheckout(obj),
@@ -38,24 +49,7 @@ public sealed class StripeWebhookHandler(IBillingStore store, IStripeGateway str
                 "customer.subscription.deleted" => FromSubscription(obj, deleted: true),
                 _ => null,
             };
-
-            var outcome = await store.ApplyEventAsync(id, type, created, update, clock.GetUtcNow(), ct);
-            if (outcome == ApplyOutcome.ExtraSubscription && update?.SubscriptionId is { } extra)
-            {
-                // The customer already pays through another subscription: end the extra one so they are not billed twice.
-                try
-                {
-                    await stripe.CancelSubscriptionAsync(extra, ct);
-                    log.LogError("A second subscription {Subscription} appeared for a paying customer and was cancelled. Check whether its first payment needs a refund.", extra);
-                }
-                catch (StripeException e)
-                {
-                    log.LogCritical(e, "A second subscription {Subscription} appeared for a paying customer and could NOT be cancelled. Cancel it in the Stripe dashboard.", extra);
-                }
-            }
-
-            if (outcome == ApplyOutcome.UnknownUser) log.LogWarning("Stripe event {Type} for an unknown customer was ignored.", type);
-            return outcome;
+            return new WebhookRead(true, new PaymentEvent(id, type, DateTimeOffset.FromUnixTimeSeconds(createdSeconds), update));
         }
     }
 

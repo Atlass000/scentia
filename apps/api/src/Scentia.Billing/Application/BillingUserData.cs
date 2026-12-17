@@ -4,7 +4,7 @@ using Scentia.Contracts;
 namespace Scentia.Billing.Application;
 
 /// <summary>Billing's part of "download my data" and "delete my account". Deleting also stops the Stripe subscription.</summary>
-public sealed class BillingUserData(IBillingStore store, IStripeGateway stripe, Microsoft.Extensions.Options.IOptions<BillingOptions> options, ILogger<BillingUserData> log)
+public sealed class BillingUserData(IBillingStore store, IPaymentGateway stripe, Microsoft.Extensions.Options.IOptions<BillingOptions> options, ILogger<BillingUserData> log)
     : IUserDataExporter, IUserDataEraser
 {
     public string Name => "billing";
@@ -30,7 +30,7 @@ public sealed class BillingUserData(IBillingStore store, IStripeGateway stripe, 
             {
                 await stripe.CancelSubscriptionAsync(id, ct);
             }
-            catch (StripeException e)
+            catch (PaymentException e)
             {
                 // The account is deleted anyway; the owner sees this in the log and can cancel it in the Stripe dashboard.
                 log.LogError(e, "Stripe subscription {SubscriptionId} could not be cancelled while deleting an account.", id);

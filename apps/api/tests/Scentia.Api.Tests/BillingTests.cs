@@ -464,6 +464,13 @@ public sealed class BillingSafetyTests
     }
 
     [Fact]
+    public void The_api_refuses_to_start_with_an_unknown_payment_provider()
+    {
+        using var unknown = Factory(new() { ["Billing:Provider"] = "paypal" });
+        Assert.Throws<InvalidOperationException>(() => unknown.CreateClient());
+    }
+
+    [Fact]
     public async Task Without_a_webhook_secret_the_webhook_is_closed_and_without_a_key_checkout_is_unavailable()
     {
         await using var fixture = new NoBillingFixture();
