@@ -128,6 +128,13 @@ createServer((request, response) => {
       });
       return;
     }
+    if (url.pathname === '/api/v1/me/recommendations') {
+      return json(response, 200, {
+        results: user.favorites.size === 0 ? [] : [{
+          score: 0.7, sharedNoteIds: ['coffee'], becauseOf: [{ id: 'tom-ford--oud-wood', name: 'Oud Wood' }], fragrance: fragrances['evil--xss'],
+        }],
+      });
+    }
     if (url.pathname === '/api/v1/me/usage') {
       return json(response, 200, { plan: 'free', dailyLimit: 3, usedToday: 1, monthlyLimit: 15, usedThisMonth: 4, favoritesLimit: 5, favoritesCount: user.favorites.size });
     }

@@ -32,6 +32,7 @@ public static class CatalogModule
         services.AddScoped<Scentia.Contracts.ICatalogAdmin>(sp => sp.GetRequiredService<CatalogAdminService>());
         services.AddScoped<Scentia.Contracts.IModuleHealth>(sp => sp.GetRequiredService<CatalogAdminService>());
         services.AddScoped<SearchService>();
+        services.AddScoped<Recommender>();
         services.AddScoped<Scentia.Contracts.IFragranceLookup, CatalogFragranceLookup>();
         return services;
     }

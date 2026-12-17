@@ -40,7 +40,8 @@ The finder hides intensity and season. There is no way to say "not this note", n
 ## Slice B: "For you" from favorites (Contracts + Library + Catalog + web)
 - Catalog may not reference Library, so `Scentia.Contracts` gets `IFavoriteSource.GetFavoriteIdsAsync(userId)`, implemented by Library.
 - **Taste profile** (built per request, never stored): note frequency over the user's favorites, tier-weighted; the top 12 notes.
-  Candidates are ranked by weighted overlap with that profile; favorites themselves are excluded.
+  Candidates are ranked by weighted overlap with that profile; favorites themselves are excluded, and a result needs at least two shared
+  notes (one shared note is too thin a reason) and a score of 0.1.
 - `GET /api/v1/me/recommendations?limit=10` (max 20): signed in, `me` rate limit. With no favorites it returns an empty list and the page
   explains that saving a few favorites unlocks it. Every plan can use it: it reads our own database only and costs no search.
 - Web: `/{en,tr}/for-you`, linked from the account menu. Each card says "because you saved X and Y" (the favorites that contributed most).

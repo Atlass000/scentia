@@ -338,5 +338,14 @@
   "finder.seasonsShown": "Seasons (estimated from notes): {seasons}",
   "fragrance.similar": "Similar fragrances",
   "fragrance.similarShared": "Shared notes: {notes}",
-  "fragrance.similarIntro": "Chosen by shared notes and accords."
+  "fragrance.similarIntro": "Chosen by shared notes and accords.",
+  "foryou.title": "Recommended for you",
+  "foryou.intro": "Based on the fragrances you saved. We work this out each time you open the page and do not store it.",
+  "foryou.link": "See fragrances recommended for you",
+  "foryou.loading": "Finding fragrances for you.",
+  "foryou.empty": "Save a few favorites and we will suggest fragrances you may like.",
+  "foryou.toFinder": "Open the finder",
+  "foryou.because": "Because you saved: {names}",
+  "foryou.shared": "Shared notes: {notes}",
+  "foryou.error": "We could not load your recommendations right now. Please try again in a moment."
 }

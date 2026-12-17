@@ -43,6 +43,9 @@ export default function AccountPage() {
         <Button variant="secondary" onClick={logout} className="mt-4">
           {t('account.signOut')}
         </Button>
+        <p className="mt-4">
+          <Link href="/for-you" className="underline underline-offset-4">{t('foryou.link')}</Link>
+        </p>
       </Container>
       <PlanCard />
       <ReferralCard />
