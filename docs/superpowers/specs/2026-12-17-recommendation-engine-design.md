@@ -27,8 +27,8 @@ The finder hides intensity and season. There is no way to say "not this note", n
 - **Season** (`season=spring|summer|autumn|winter`): estimated from the families of its notes by a fixed table kept in
   `docs/GLOSSARY.md` (citrus, fresh: spring/summer; floral: spring; woody, chypre, fougere: autumn; oriental, gourmand: autumn/winter).
   Always labelled "estimated from notes", never presented as a fact. Unknown stays unknown and is not filtered out.
-- API: `POST /api/v1/search` body gains `avoidNoteIds`, `intensity`, `season` (all optional, validated against fixed lists);
-  results gain `matchedNoteIds` (exists), `sharedAccords`, `intensity`, `seasonsEstimated`.
+- API (as built): the existing `GET /api/v1/fragrances/search` gains optional `avoid` (comma list, max 10), `intensity` and `season` query
+  parameters, validated against fixed lists; results gain `intensity` and `seasonsEstimated` (shared accords were left out of the answer).
 - Web: finder gets "notes to avoid" chips and two selects; result cards show why it matched. en + tr strings.
 
 ## Slice A2: similar fragrances

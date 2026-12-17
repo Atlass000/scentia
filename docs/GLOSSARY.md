@@ -20,14 +20,22 @@ Words used in the code and docs, plus how the note vocabulary works.
 
 ## The note vocabulary (`notes.json`)
 
-- **One file, two copies:** `backend/functions/src/catalog/notes.json` is the source;
-  `app/src/constants/notes.json` must be identical (a unit test fails otherwise). Copy it after
-  every change.
+- **One file:** `apps/api/src/Scentia.Catalog/Application/notes.json` is the source. The API serves it through `GET /api/v1/notes`,
+  so the web app has no copy to keep in sync.
 - Each note: `id` (stable, never renamed), `family`, `en`, `tr`, `aliases` (lowercase spellings
   sources use: "agarwood", "orris root").
-- `noteIdFor()` matches English names, Turkish names, ids and aliases; it also understands
+- `NoteVocabulary.IdFor()` matches English names, Turkish names, ids and aliases; it also understands
   "X notes", "X accord", plurals and "Agarwood (Oud)". Unknown names are **not** guessed: they
-  go to `unmappedNotes` on the catalog record.
-- **Growing it:** the admin catalog page shows how many source notes are unmapped. Add the most
-  frequent ones (new note or alias), keep ids lowercase-hyphenated, add TR and EN names, then
-  run `npm test -w backend`.
+  go to `UnmappedNotes` on the catalog record.
+- **Growing it:** add the most frequent unmapped names (new note or alias), keep ids lowercase-hyphenated,
+  add TR and EN names, then run `dotnet test`.
+
+## Estimated values (recommendation engine)
+Shown to visitors as estimates, never stored, never presented as facts. Missing data gives "unknown", not a guess.
+
+| Value | Rule |
+|---|---|
+| Intensity | From the concentration a source gave: cologne = light; eau de toilette = moderate; eau de parfum, parfum, extrait = strong. Anything else = unknown. |
+| Season | Families that make up at least 30 % of the notes (the only family when there are three notes or fewer): citrus and fresh = spring, summer; floral = spring; woody, chypre, fougere = autumn; oriental and gourmand = autumn, winter. No notes = unknown. |
+| Accord family | An accord name is mapped to a note family by keyword (for example "white floral" = floral, "warm spicy" = oriental). Unknown accords are ignored. |
+| Tier weight | An exact note counts 3 points times: top 0.8, heart 1.0, base 1.0, untiered 0.9. Another note of the same family counts 1 point. Accords add up to 10 %. |

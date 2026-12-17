@@ -3,7 +3,16 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { callApi, problemText } from '@/client/api';
-import { maxNotes, type NotesResponse, type SearchResponse } from '@/client/catalog';
+import {
+  intensities,
+  maxAvoidNotes,
+  maxNotes,
+  seasons,
+  type Intensity,
+  type NotesResponse,
+  type SearchResponse,
+  type Season,
+} from '@/client/catalog';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/i18n/client';
@@ -18,6 +27,9 @@ type State =
 export function Finder({ families, notes }: NotesResponse) {
   const { t, locale } = useI18n();
   const [chosen, setChosen] = useState<string[]>([]);
+  const [avoid, setAvoid] = useState<string[]>([]);
+  const [intensity, setIntensity] = useState<Intensity | ''>('');
+  const [season, setSeason] = useState<Season | ''>('');
   const [preference, setPreference] = useState<Preference>('both');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const latest = useRef(0);
@@ -27,6 +39,13 @@ export function Finder({ families, notes }: NotesResponse) {
     setChosen((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : current.length < maxNotes ? [...current, id] : current,
     );
+    setAvoid((current) => current.filter((x) => x !== id)); // a note cannot be wanted and avoided
+  }
+
+  function toggleAvoid(id: string) {
+    setAvoid((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : current.length < maxAvoidNotes ? [...current, id] : current,
+    );
   }
 
   async function search(event: React.FormEvent) {
@@ -35,6 +54,9 @@ export function Finder({ families, notes }: NotesResponse) {
     const ticket = ++latest.current;
     setState({ kind: 'loading' });
     const query = new URLSearchParams({ notes: chosen.join(','), preference, lang: locale });
+    if (avoid.length > 0) query.set('avoid', avoid.join(','));
+    if (intensity) query.set('intensity', intensity);
+    if (season) query.set('season', season);
     const result = await callApi('GET', `/api/v1/fragrances/search?${query.toString()}`);
     if (ticket !== latest.current) return; // a newer search replaced this one
     if (!result.ok) {
@@ -115,6 +137,60 @@ export function Finder({ families, notes }: NotesResponse) {
         ))}
       </section>
 
+      <details className="rounded-control border border-line p-4">
+        <summary className="min-h-11 cursor-pointer text-lg font-semibold">{t('finder.avoidHeading')}</summary>
+        <p className="mt-2 text-sm text-muted">{t('finder.avoidHint', { max: maxAvoidNotes })}</p>
+        <p className="mt-1 text-sm text-muted" role="status">{t('finder.avoidCount', { count: avoid.length, max: maxAvoidNotes })}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {notes.map((n) => {
+            const on = avoid.includes(n.id);
+            return (
+              <button
+                key={n.id}
+                type="button"
+                aria-pressed={on}
+                disabled={chosen.includes(n.id) || (avoid.length >= maxAvoidNotes && !on)}
+                onClick={() => toggleAvoid(n.id)}
+                className={`min-h-11 rounded-control border px-3 text-sm disabled:opacity-50 ${
+                  on ? 'border-danger bg-danger text-brand-fg' : 'border-line-strong bg-surface-raised text-ink hover:bg-surface'
+                }`}
+              >
+                {n.name}
+              </button>
+            );
+          })}
+        </div>
+      </details>
+
+      <fieldset>
+        <legend className="text-lg font-semibold">{t('finder.filters')}</legend>
+        <div className="mt-2 flex flex-wrap gap-6">
+          <label className="flex flex-col gap-1 text-sm">
+            {t('finder.intensity')}
+            <select
+              value={intensity}
+              onChange={(e) => setIntensity(e.target.value as Intensity | '')}
+              className="min-h-11 rounded-control border border-line-strong bg-surface-raised px-3"
+            >
+              <option value="">{t('finder.any')}</option>
+              {intensities.map((v) => <option key={v} value={v}>{t(`intensity.${v}`)}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t('finder.season')}
+            <select
+              value={season}
+              onChange={(e) => setSeason(e.target.value as Season | '')}
+              className="min-h-11 rounded-control border border-line-strong bg-surface-raised px-3"
+            >
+              <option value="">{t('finder.any')}</option>
+              {seasons.map((v) => <option key={v} value={v}>{t(`season.${v}`)}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="mt-2 max-w-prose text-sm text-muted">{t('finder.filterNote')}</p>
+      </fieldset>
+
       <fieldset>
         <legend className="text-lg font-semibold">{t('finder.preference')}</legend>
         <div className="mt-2 flex flex-wrap gap-4">
@@ -167,6 +243,12 @@ export function Finder({ families, notes }: NotesResponse) {
                     {r.matchedNoteIds.length > 0 &&
                       ` · ${t('finder.matched', { notes: r.matchedNoteIds.map((id) => nameOf.get(id) ?? id).join(', ') })}`}
                   </p>
+                  {r.intensity && <p className="text-sm text-muted">{t('finder.intensityShown', { value: t(`intensity.${r.intensity}`) })}</p>}
+                  {r.seasonsEstimated.length > 0 && (
+                    <p className="text-sm text-muted">
+                      {t('finder.seasonsShown', { seasons: r.seasonsEstimated.map((v) => t(`season.${v}`)).join(', ') })}
+                    </p>
+                  )}
                 </li>
               ))}
             </ol>

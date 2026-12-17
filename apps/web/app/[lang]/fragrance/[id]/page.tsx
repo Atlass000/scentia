@@ -6,7 +6,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
-import { getFragrance } from '@/server/catalog';
+import { getFragrance, getSimilar } from '@/server/catalog';
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -48,6 +48,10 @@ export default async function FragrancePage({ params }: Props) {
   const fragrance = await getFragrance(id, lang);
   if (!fragrance) notFound();
   const { t } = await getT();
+  const similar = await getSimilar(id, lang);
+  const noteName = new Map(
+    [...fragrance.notes.top, ...fragrance.notes.heart, ...fragrance.notes.base, ...fragrance.notes.other].filter((n) => n.id).map((n) => [n.id as string, n.name]),
+  );
 
   const facts: [string, string][] = [];
   if (fragrance.year) facts.push([t('fragrance.year'), String(fragrance.year)]);
@@ -126,6 +130,26 @@ export default async function FragrancePage({ params }: Props) {
             })}
           </ul>
         </section>
+
+        {similar.length > 0 && (
+          <section aria-labelledby="similar" className="mt-8">
+            <h2 id="similar" className="text-xl font-semibold">{t('fragrance.similar')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('fragrance.similarIntro')}</p>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              {similar.map((s) => (
+                <li key={s.fragrance.id} className="rounded-control border border-line bg-surface-raised p-4">
+                  <a href={`/${lang}/fragrance/${s.fragrance.id}`} className="font-medium underline underline-offset-4">{s.fragrance.name}</a>
+                  <p className="text-sm text-muted">{s.fragrance.house}</p>
+                  {s.sharedNoteIds.length > 0 && (
+                    <p className="mt-1 text-sm">
+                      {t('fragrance.similarShared', { notes: s.sharedNoteIds.map((n) => noteName.get(n) ?? n).join(', ') })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <ButtonLink href={`/${lang}/finder`} variant="secondary" className="mt-10">{t('fragrance.back')}</ButtonLink>
       </article>

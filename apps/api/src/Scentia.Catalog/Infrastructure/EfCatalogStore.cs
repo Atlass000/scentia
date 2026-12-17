@@ -16,7 +16,7 @@ public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
             .Take(limit)
             .ToArrayAsync(ct);
         return await db.Fragrances.AsNoTracking()
-            .Include(f => f.Notes)
+            .Include(f => f.Notes).Include(f => f.Accords)
             .Where(f => ids.Contains(f.Id) && f.Status == FragranceStatus.Published)
             .AsSplitQuery()
             .ToListAsync(ct);

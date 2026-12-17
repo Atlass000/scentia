@@ -67,6 +67,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "GET /api/v1/fragrances/search",
         "GET /api/v1/fragrances/ids",
         "GET /api/v1/fragrances/{id}",
+        "GET /api/v1/fragrances/{id}/similar",
         // Called by Stripe; authenticity comes from the signed payload (see BillingApiTests).
         "POST /api/v1/billing/webhook",
         // One-click unsubscribe from a mail (RFC 8058); authenticity comes from the signed token.

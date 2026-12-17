@@ -1,4 +1,4 @@
-import type { FragranceDto, NotesResponse } from '@/client/catalog';
+import type { FragranceDto, NotesResponse, SimilarDto } from '@/client/catalog';
 import type { Locale } from '@/i18n/config';
 
 // Server-side calls to the API (rendering on the server, so it reads API_URL at run time).
@@ -29,6 +29,18 @@ export async function getFragranceIds(): Promise<string[]> {
     if (!response.ok) return [];
     const data = (await response.json()) as { ids?: unknown };
     return Array.isArray(data.ids) ? data.ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Fragrances like this one. A failing API must not break the page, so errors give an empty list. */
+export async function getSimilar(id: string, lang: Locale): Promise<SimilarDto[]> {
+  try {
+    const response = await apiGet(`/api/v1/fragrances/${encodeURIComponent(id)}/similar?limit=6&lang=${lang}`, 300);
+    if (!response.ok) return [];
+    const data = (await response.json()) as { results?: unknown };
+    return Array.isArray(data.results) ? (data.results as SimilarDto[]) : [];
   } catch {
     return [];
   }
