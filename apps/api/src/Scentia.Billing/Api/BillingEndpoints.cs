@@ -3,7 +3,6 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Options;
 using Scentia.Billing.Application;
 
 namespace Scentia.Billing.Api;
@@ -63,22 +62,18 @@ public static class BillingEndpoints
                 : Results.Problem(statusCode: 409, title: "There is no billing account to manage yet.");
         });
 
-        // Called by Stripe, not by a browser: no cookie, so authenticity comes from the signed payload alone.
-        app.MapPost("/api/v1/billing/webhook", async (HttpContext http, StripeWebhookHandler handler, IOptions<BillingOptions> options, TimeProvider clock, CancellationToken ct) =>
+        // Called by the payment provider, not by a browser: no cookie, so authenticity comes from the signed payload alone.
+        app.MapPost("/api/v1/billing/webhook", async (HttpContext http, IPaymentProvider provider, WebhookProcessor processor, TimeProvider clock, CancellationToken ct) =>
         {
-            var o = options.Value;
-            if (string.IsNullOrEmpty(o.WebhookSecret)) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (!provider.WebhookConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
             var payload = await ReadBodyAsync(http.Request, ct);
             if (payload is null) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 
-            if (!WebhookSignature.Verify(payload, http.Request.Headers["Stripe-Signature"].ToString(), o.WebhookSecret, clock.GetUtcNow(),
-                    TimeSpan.FromSeconds(o.WebhookToleranceSeconds)))
-            {
-                return Results.StatusCode(StatusCodes.Status400BadRequest);
-            }
+            var read = provider.ReadWebhook(payload, http.Request.Headers[provider.SignatureHeader].ToString(), clock.GetUtcNow());
+            if (!read.SignatureValid) return Results.StatusCode(StatusCodes.Status400BadRequest);
 
-            await handler.HandleAsync(payload, ct);
+            if (read.Event is { } e) await processor.HandleAsync(e, ct);
             return Results.Ok();
         }).AllowAnonymous().RequireRateLimiting(WebhookPolicy);
 

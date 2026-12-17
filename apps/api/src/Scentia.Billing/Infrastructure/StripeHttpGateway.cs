@@ -7,7 +7,7 @@ using Scentia.Billing.Application;
 namespace Scentia.Billing.Infrastructure;
 
 /// <summary>Stripe's REST API over HttpClient (no SDK, so no extra dependency). Never logs request or response bodies.</summary>
-public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingOptions> options) : IStripeGateway
+public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingOptions> options) : IPaymentGateway
 {
     [GeneratedRegex("^sub_[A-Za-z0-9_]{1,64}$")]
     private static partial Regex SubscriptionId();
@@ -33,17 +33,17 @@ public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingO
 
     public Task<string> CreatePortalUrlAsync(string customerId, string returnUrl, CancellationToken ct)
     {
-        if (!CustomerId().IsMatch(customerId)) throw new StripeException("Invalid customer id.");
+        if (!CustomerId().IsMatch(customerId)) throw new PaymentException("Invalid customer id.");
         return PostForUrlAsync("/v1/billing_portal/sessions", [new("customer", customerId), new("return_url", returnUrl)], ct);
     }
 
     public async Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct)
     {
-        if (!SubscriptionId().IsMatch(subscriptionId)) throw new StripeException("Invalid subscription id.");
+        if (!SubscriptionId().IsMatch(subscriptionId)) throw new PaymentException("Invalid subscription id.");
         using var request = NewRequest(HttpMethod.Delete, $"/v1/subscriptions/{subscriptionId}");
         using var response = await SendAsync(request, ct);
         // 404 means it is already gone, which is what we want.
-        if (!response.IsSuccessStatusCode && (int)response.StatusCode != 404) throw new StripeException($"Stripe answered {(int)response.StatusCode}.");
+        if (!response.IsSuccessStatusCode && (int)response.StatusCode != 404) throw new PaymentException($"Stripe answered {(int)response.StatusCode}.");
     }
 
     private async Task<string> PostForUrlAsync(string path, List<KeyValuePair<string, string>> form, CancellationToken ct)
@@ -51,17 +51,17 @@ public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingO
         using var request = NewRequest(HttpMethod.Post, path);
         request.Content = new FormUrlEncodedContent(form);
         using var response = await SendAsync(request, ct);
-        if (!response.IsSuccessStatusCode) throw new StripeException($"Stripe answered {(int)response.StatusCode}.");
+        if (!response.IsSuccessStatusCode) throw new PaymentException($"Stripe answered {(int)response.StatusCode}.");
         try
         {
             using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             var url = doc.RootElement.GetProperty("url").GetString();
-            if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsStripeHttpsUrl(uri)) throw new StripeException("Stripe sent no usable URL.");
+            if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsStripeHttpsUrl(uri)) throw new PaymentException("Stripe sent no usable URL.");
             return url;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new StripeException("Stripe sent an unexpected answer.", e);
+            throw new PaymentException("Stripe sent an unexpected answer.", e);
         }
     }
 
@@ -87,7 +87,7 @@ public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingO
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            throw new StripeException("Stripe could not be reached.", e);
+            throw new PaymentException("Stripe could not be reached.", e);
         }
     }
 }

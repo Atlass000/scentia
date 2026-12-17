@@ -15,7 +15,7 @@ public enum ApplyOutcome
     UnknownUser,
     Ignored,
 
-    /// <summary>A second live subscription appeared for a user who already pays: the extra one must be cancelled at Stripe.</summary>
+    /// <summary>A second live subscription appeared for a user who already pays: the extra one must be cancelled at the provider.</summary>
     ExtraSubscription,
 }
 
@@ -43,8 +43,8 @@ public interface IBillingStore
     Task ReleaseCheckoutAsync(Guid userId, CancellationToken ct);
 }
 
-/// <summary>The only place we talk to Stripe. Tests replace it with a fake that never touches the network.</summary>
-public interface IStripeGateway
+/// <summary>The only place we talk to the payment provider. Tests replace it with a fake that never touches the network.</summary>
+public interface IPaymentGateway
 {
     Task<string> CreateCheckoutUrlAsync(Guid userId, string priceId, string? customerId, string successUrl, string cancelUrl, CancellationToken ct);
 
@@ -53,4 +53,27 @@ public interface IStripeGateway
     Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct);
 }
 
-public sealed class StripeException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>A verified, provider-neutral billing event. The provider's own parsing stays in its <see cref="IPaymentProvider"/>.</summary>
+public sealed record PaymentEvent(string Id, string Type, DateTimeOffset Created, SubscriptionUpdate? Update);
+
+/// <summary>What reading a webhook gave: a bad signature, or a verified event (null when it is not one we use).</summary>
+public sealed record WebhookRead(bool SignatureValid, PaymentEvent? Event);
+
+/// <summary>
+/// One payment provider (Stripe today). Everything provider-specific lives behind this: how a webhook is signed and
+/// parsed, and which header carries the signature. The rest of Billing only sees neutral events and updates.
+/// </summary>
+public interface IPaymentProvider
+{
+    string Name { get; }
+
+    /// <summary>Name of the request header that carries the webhook signature.</summary>
+    string SignatureHeader { get; }
+
+    /// <summary>False when the webhook secret is not set: the endpoint answers 503.</summary>
+    bool WebhookConfigured { get; }
+
+    WebhookRead ReadWebhook(string payload, string? signature, DateTimeOffset now);
+}
+
+public sealed class PaymentException(string message, Exception? inner = null) : Exception(message, inner);

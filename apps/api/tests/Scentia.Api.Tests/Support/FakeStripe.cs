@@ -4,7 +4,7 @@ using Scentia.Billing.Application;
 namespace Scentia.Api.Tests.Support;
 
 /// <summary>Stands in for Stripe: records what we asked it to do and never touches the network.</summary>
-public sealed class FakeStripe : IStripeGateway
+public sealed class FakeStripe : IPaymentGateway
 {
     public List<(Guid UserId, string PriceId, string? CustomerId, string SuccessUrl, string CancelUrl)> Checkouts { get; } = [];
     public List<string> Portals { get; } = [];
@@ -13,7 +13,7 @@ public sealed class FakeStripe : IStripeGateway
 
     public Task<string> CreateCheckoutUrlAsync(Guid userId, string priceId, string? customerId, string successUrl, string cancelUrl, CancellationToken ct)
     {
-        if (Fail) throw new StripeException("down");
+        if (Fail) throw new PaymentException("down");
         Checkouts.Add((userId, priceId, customerId, successUrl, cancelUrl));
         return Task.FromResult("https://checkout.stripe.test/session");
     }
@@ -49,6 +49,6 @@ public sealed class BillingFixture : ApiFixture
 
     protected override void ConfigureTestServices(IServiceCollection services)
     {
-        services.AddSingleton<IStripeGateway>(Stripe);
+        services.AddSingleton<IPaymentGateway>(Stripe);
     }
 }

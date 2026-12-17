@@ -12,7 +12,7 @@ public enum CheckoutOutcome { Started, Invalid, NotSold, AlreadySubscribed, InPr
 public sealed record CheckoutResult(CheckoutOutcome Outcome, string? Url = null);
 
 public sealed class BillingService(
-    IBillingStore store, IStripeGateway stripe, PlanCatalog plans, IOptions<BillingOptions> options,
+    IBillingStore store, IPaymentGateway stripe, PlanCatalog plans, IOptions<BillingOptions> options,
     IConfiguration configuration, TimeProvider clock, ILogger<BillingService> log)
 {
     public async Task<SubscriptionView> GetAsync(Guid userId, CancellationToken ct)
@@ -49,7 +49,7 @@ public sealed class BillingService(
             var url = await stripe.CreateCheckoutUrlAsync(userId, price, s?.StripeCustomerId, WebUrl("/account?checkout=success"), WebUrl("/account?checkout=cancelled"), ct);
             return new CheckoutResult(CheckoutOutcome.Started, url);
         }
-        catch (StripeException e)
+        catch (PaymentException e)
         {
             log.LogError(e, "Stripe checkout could not be created.");
             await store.ReleaseCheckoutAsync(userId, CancellationToken.None);
@@ -66,7 +66,7 @@ public sealed class BillingService(
         {
             return await stripe.CreatePortalUrlAsync(customer, WebUrl("/account"), ct);
         }
-        catch (StripeException e)
+        catch (PaymentException e)
         {
             log.LogError(e, "Stripe portal could not be created.");
             return null;
