@@ -41,3 +41,6 @@ contrast of all token pairs passes; skip link and keyboard focus work; `npm audi
 ## Result
 
 Gate passed for M3. The Medium item carried over from M2 (CSP) is closed.
+
+## Update 2026-12-17: style-src hardened
+`style-src` is now `'self' 'nonce-…'` (production); `'unsafe-inline'` remains in development mode only. The code has no inline style attributes. `e2e/csp-violations.spec.ts` opens ten pages with a violation listener (and a check that the policy has no `unsafe-inline`); axe tests still pass. Closes RT-W-info.

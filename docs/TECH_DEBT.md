@@ -15,3 +15,17 @@ Owner decision 2026-12-09: web first, native apps later.
 | 7 | ADR-009: payments decision open (Stripe web checkout is fine for web-only) | blocks any app-store release | owner decision |
 | 8 | `app.json` / `eas.json` hold placeholders (EAS project id, Apple ids) | native release only | when native starts |
 | 9 | App Check not enabled | abuse of callables | M2 |
+
+## Revisit later (added 2026-12-17, owner: "do not forget")
+
+Dependency upgrades closed on purpose; each needs a fresh look when its condition is met.
+
+| Item | Why it waits | Revisit when |
+|---|---|---|
+| TypeScript 7 (was PR #26) | `tsc` and `next build` work (remove `baseUrl` from tsconfig), but typescript-eslint does not support TS 7.0, so lint breaks | typescript-eslint supports TS 7 |
+| `@types/node` 26 (was PR #47) | Runtime is Node 22; types must match the Docker Node major | the Docker Node image moves |
+| Node 25 image (was PR #24) | Not an LTS release | move to the current LTS (Node 24) after testing build, e2e and image scan |
+| .NET 11 images (was PRs #22, #23) | Not an LTS release; the app targets .NET 10 LTS | .NET 11 LTS or the next LTS, after tests and image scan |
+| gitleaks-action 3 (was PR #7) | Needs a licence key for organisations; CI currently uses the free version | check the licence terms or switch to the gitleaks CLI |
+| Refund of a cancelled extra subscription (M5-f) | Refund is a money action and depends on the payment provider (see ADR in the abstraction design) | payment provider chosen |
+| Provider-neutral billing column names | Rename `Stripe*` columns and add a `provider` column with the second provider | second provider added |
