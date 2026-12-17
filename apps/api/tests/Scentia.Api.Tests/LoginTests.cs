@@ -131,6 +131,30 @@ public sealed partial class LoginTests(ApiFixture api) : IClassFixture<ApiFixtur
     }
 
     [Fact]
+    public async Task A_copied_session_cookie_stops_working_after_logout()
+    {
+        var email = await ConfirmedUserAsync();
+        var client = NewClient();
+        var login = await LoginAsync(client, email, Password);
+        var cookie = string.Join("; ", login.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+
+        using var thief = api.Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+        using var before = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        before.Headers.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.OK, (await thief.SendAsync(before)).StatusCode);
+
+        await client.PostAsync("/api/v1/auth/logout", null);
+
+        using var after = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        after.Headers.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await thief.SendAsync(after)).StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_without_a_session_is_401()
     {
         var response = await NewClient().PostAsync("/api/v1/auth/logout", null);

@@ -56,7 +56,7 @@ public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingO
         {
             using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             var url = doc.RootElement.GetProperty("url").GetString();
-            if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) throw new StripeException("Stripe sent no usable URL.");
+            if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsStripeHttpsUrl(uri)) throw new StripeException("Stripe sent no usable URL.");
             return url;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -64,6 +64,12 @@ public sealed partial class StripeHttpGateway(HttpClient http, IOptions<BillingO
             throw new StripeException("Stripe sent an unexpected answer.", e);
         }
     }
+
+    /// <summary>The browser is sent to this address, so it must be https on a Stripe host (no open redirect, ASVS V5.1.5).</summary>
+    public static bool IsStripeHttpsUrl(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && (uri.Host == "stripe.com" || uri.Host.EndsWith(".stripe.com", StringComparison.OrdinalIgnoreCase));
 
     private HttpRequestMessage NewRequest(HttpMethod method, string path)
     {
