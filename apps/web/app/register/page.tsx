@@ -15,6 +15,7 @@ export default function RegisterPage() {
       title={t('register.title')}
       intro={t('register.intro')}
       path="/api/v1/auth/register"
+      humanCheck
       submitLabel={t('register.submit')}
       fields={[
         { name: 'displayName', label: t('register.name'), autoComplete: 'name' },

@@ -189,6 +189,7 @@ public sealed class ProductionSettingsTests
         ("ConnectionStrings:Default", "Host=db;Database=s;Username=u;Password=p;SSL Mode=Require"),
         ("Mail:Host", "smtp.example.com"), ("Mail:UseTls", "true"),
         ("DataProtection:CertificatePath", "/run/secrets/dp.pfx"),
+        ("Security:HumanCheck:SecretKey", "turnstile-secret-example"),
     ];
 
     [Fact]
@@ -213,6 +214,8 @@ public sealed class ProductionSettingsTests
     [InlineData("Mail:UseTls", "false")]
     [InlineData("Database:MigrateOnStartup", "true")]
     [InlineData("DataProtection:CertificatePath", "")]
+    [InlineData("Security:HumanCheck:SecretKey", "")]
+    [InlineData("Security:HumanCheck:Enabled", "false")]
     public void Each_unsafe_setting_is_reported(string key, string value)
     {
         var settings = Good.Where(g => g.Item1 != key).Append((key, value)).ToArray();

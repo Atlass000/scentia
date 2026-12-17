@@ -6,13 +6,17 @@ import { isLocale } from '@/i18n/config';
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
+  // The sign-up page embeds Cloudflare Turnstile (bot check); nothing else may talk to or frame that host.
+  const last = request.nextUrl.pathname.split('/').filter(Boolean).pop();
+  const turnstile = last === 'register';
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${turnstile ? ' https://challenges.cloudflare.com' : ''}`,
+    ...(turnstile ? ["frame-src https://challenges.cloudflare.com"] : []),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

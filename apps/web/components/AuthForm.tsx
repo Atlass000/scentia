@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
 import { callApi, problemText, type ApiResult } from '@/client/api';
 import { useT } from '@/i18n/client';
 import { Alert } from './ui/Alert';
 import { Button } from './ui/Button';
+import { HumanCheck } from './HumanCheck';
+import { useSiteKey } from './HumanCheckContext';
 import { Container } from './ui/Container';
 import { TextField } from './ui/TextField';
 
@@ -33,6 +35,8 @@ type Props = {
   // Pages that hold several forms use h2 so there is a single h1.
   headingLevel?: 1 | 2;
   showBackLink?: boolean;
+  // Adds the bot check (Cloudflare Turnstile) and sends its token as humanToken.
+  humanCheck?: boolean;
 };
 
 export function AuthForm({
@@ -47,11 +51,16 @@ export function AuthForm({
   footer,
   headingLevel = 1,
   showBackLink = true,
+  humanCheck = false,
 }: Props) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const [humanToken, setHumanToken] = useState<string | null>(null);
+  const siteKey = useSiteKey();
+  const needsToken = humanCheck && siteKey !== null;
+  const onToken = useCallback((token: string | null) => setHumanToken(token), []);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +73,7 @@ export function AuthForm({
     for (const f of fields) {
       if (f.type === 'checkbox') values[f.name] = (form.elements.namedItem(f.name) as HTMLInputElement).checked;
     }
-    const result = await callApi(method, path, { ...values, ...extra });
+    const result = await callApi(method, path, { ...values, ...extra, ...(needsToken ? { humanToken } : {}) });
     setBusy(false);
     if (result.ok) setDone(onSuccess(result));
     else setError(problemText(result, t));
@@ -99,8 +108,9 @@ export function AuthForm({
               />
               ),
             )}
+            {humanCheck && <HumanCheck onToken={onToken} />}
             {error && <Alert kind="error">{error}</Alert>}
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || (needsToken && !humanToken)}>
               {busy ? t('form.wait') : submitLabel}
             </Button>
           </form>

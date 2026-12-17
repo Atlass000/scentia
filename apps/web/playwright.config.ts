@@ -18,6 +18,8 @@ export default defineConfig({
     },
     {
       command: 'npx next start -p 3100',
+      // A site key switches the sign-up bot check on; the tests stand in for Cloudflare's script.
+      env: { TURNSTILE_SITE_KEY: 'e2e-site-key' },
       url: 'http://localhost:3100/health',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,

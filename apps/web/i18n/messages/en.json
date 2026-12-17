@@ -69,6 +69,7 @@
   "privacy.p2": "We use this data to run your account, keep it safe and send the e-mails you ask for. We do not sell it and do not use advertising trackers.",
   "privacy.p3": "You can delete your account at any time from your account page. Deleting removes your profile and erases the IP address and browser details from your security log.",
   "privacy.p4": "Questions or requests about your data can be sent through the contact route listed on the repository's security page.",
+  "privacy.p5": "To stop automated sign-ups, the sign-up page uses Cloudflare Turnstile, which checks your browser and sends us only a pass or fail result. When you choose a password we check it against a list of breached passwords; only the first five characters of a one-way hash leave our server, never the password.",
   "terms.title": "Terms of use",
   "terms.p1": "Scentia helps you discover fragrances. Information comes from the sources named on each page and may be incomplete.",
   "terms.p2": "Scentia is for adults only: you must be 18 or older. Please keep your password private and do not misuse the service. We may limit or close accounts that harm the service or other people.",

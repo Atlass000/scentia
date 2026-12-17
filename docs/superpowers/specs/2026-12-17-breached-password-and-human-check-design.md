@@ -1,6 +1,6 @@
 # Design: breached-password check and human check (M5-d, M5-e)
 
-Status: proposed, waiting for owner approval. Owner chose option B (Cloudflare Turnstile) on 2026-12-17. Both items are free (no paid service).
+Status: approved and implemented. Owner chose option B (Cloudflare Turnstile) on 2026-12-17. Both items are free (no paid service).
 
 ## 1. Breached-password check (ASVS V6.2.4)
 

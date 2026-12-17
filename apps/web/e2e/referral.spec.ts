@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signedInContext } from './helpers';
+import { fakeTurnstile, signedInContext } from './helpers';
 
 test('the account page shows the invite code and the user can redeem a friend code', async ({ browser, baseURL }) => {
   const context = await signedInContext(browser, baseURL!, 'ref-user');
@@ -22,6 +22,7 @@ test('the account page shows the invite code and the user can redeem a friend co
 test('a code in an invite link is kept and prefilled after sign-in, and junk is ignored', async ({ browser, baseURL }) => {
   const context = await signedInContext(browser, baseURL!, 'ref-link');
   const page = await context.newPage();
+  await fakeTurnstile(page);
   await page.goto('/register?ref=%3Cscript%3E');
   expect(await page.evaluate(() => window.localStorage.getItem('scentia-ref'))).toBeNull();
   await page.goto('/register?ref=good2345');

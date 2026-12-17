@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fakeTurnstile } from './helpers';
 
 // M3 Red Team: attacks against the web app. Each must fail.
 
@@ -59,8 +60,13 @@ test('RT-W6 the page loads nothing from other origins', async ({ page }) => {
   page.on('request', (r) => {
     if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:')) foreign.push(r.url());
   });
-  for (const path of ['/', '/login', '/register', '/en/finder', '/en/fragrance/tom-ford--oud-wood', '/privacy']) {
+  await fakeTurnstile(page);
+  for (const path of ['/', '/login', '/en/finder', '/en/fragrance/tom-ford--oud-wood', '/privacy']) {
     await page.goto(path);
   }
   expect(foreign).toEqual([]);
+  // The sign-up page may load the bot check from Cloudflare, and nothing else.
+  await page.goto('/register');
+  await page.waitForLoadState('networkidle');
+  expect(foreign.every((url) => url.startsWith('https://challenges.cloudflare.com/turnstile/'))).toBe(true);
 });
