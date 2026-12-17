@@ -1,0 +1,36 @@
+# Runbook: running Scentia on one server
+
+Target (owner decision 2026-12-11): an Oracle Cloud Always Free VM, Docker, Caddy for HTTPS. Everything is in `infra/prod/`.
+Nothing here costs money except the domain name. Real values live only in `infra/prod/.env` and `infra/prod/secrets/` on the server.
+
+## First setup
+1. Create the VM (Ubuntu, Arm), open only ports 80 and 443 (and SSH from your own address) in the cloud firewall and the OS firewall.
+2. Point the domain's A record (and `www`) at the VM. Install Docker and git, clone the repo.
+3. `infra/prod/init.sh` creates the database TLS certificate, the key-encryption certificate `secrets/dp.pfx` and `.env` with random passwords.
+4. Edit `infra/prod/.env`: DOMAIN, mail settings (see ENVIRONMENT.md), Stripe **test** keys when payments are tested.
+5. **Back up `secrets/dp.pfx` and `.env` off the server** (password manager). Without the certificate, authenticator secrets and signed links cannot be read.
+6. `infra/prod/deploy.sh`
+
+## Deploy a new version
+`git pull && infra/prod/deploy.sh`. It builds images tagged with the commit, takes a backup, migrates the database as the owner,
+(re)applies the limited `scentia_app` role, starts the stack and waits for `/health`. If the API does not become healthy in 150 s it
+goes back to the previous images. Migrations must therefore stay backward compatible (add first, remove in a later release).
+
+## Backups
+- `infra/prod/backup.sh daily` from cron (`0 3 * * *`); keeps the newest 14 dumps in `infra/prod/backups/`.
+- Copy the dumps off the server (for example `rclone` to a free cloud drive, or `scp` to your own computer). A backup on the same disk is not a backup.
+- **Restore rehearsal** (do it once before launch and after big changes): `infra/prod/restore-test.sh backups/<file>.dump` restores into a throw-away database and prints row counts.
+- Real restore: stop `api`, restore into `scentia` with `pg_restore --clean`, start `api`.
+
+## Monitoring (free)
+- Uptime: point a free external monitor (UptimeRobot, Better Stack free) at `https://<domain>/` with e-mail alerts. The API's `/health` is only reachable inside the server (`docker compose ... exec api wget -qO- http://127.0.0.1:8080/health`).
+- Logs: `docker compose --env-file infra/prod/.env -f infra/prod/docker-compose.yml logs -f api`. Logs hold no passwords or tokens.
+- Disk: `df -h` monthly; Docker images pile up, `docker image prune -f` after deploys.
+
+## Incidents
+- Site down: `docker compose ... ps`, then logs. Caddy renews certificates itself; if HTTPS fails check that ports 80/443 are open and DNS is right.
+- Suspected leak: rotate `.env` secrets and `dp.pfx`, force everyone to sign in again (change `Security` stamp by rotating the key ring), and tell the affected users within 72 hours (GDPR) / KVKK deadlines.
+- Oracle reclaims an idle free VM: restore the latest off-server backup on a new VM with the steps above.
+
+## What is not done yet
+Admin e-mails stay empty until every admin has two-step sign-in. Live Stripe stays off. Marketing mail is not sent.

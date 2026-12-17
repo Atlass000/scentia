@@ -72,5 +72,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp infra/.env.example infra/.env
       - run: docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+      - name: Production compose file and scripts
+        run: |
+          printf 'DOMAIN=scentia.example\nPOSTGRES_PASSWORD=x\nAPP_DB_PASSWORD=y\nMAIL_HOST=smtp.example.com\nMAIL_FROM=a@b.c\nDP_CERT_PASSWORD=z\n' > /tmp/prod.env
+          docker compose --env-file /tmp/prod.env -f infra/prod/docker-compose.yml --profile migrate config --quiet
+          for f in infra/prod/*.sh; do bash -n "$f"; done
       - run: docker build -t scentia-api apps/api
       - run: docker build -t scentia-web apps/web

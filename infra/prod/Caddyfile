@@ -1,0 +1,14 @@
+# Public entry point. Caddy gets and renews the HTTPS certificate by itself (Let's Encrypt) and is the only
+# container that publishes ports. It overwrites any X-Forwarded-For a client sends, so the API can believe it.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+	log {
+		output stdout
+		format console
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

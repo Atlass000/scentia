@@ -86,3 +86,15 @@ public interface ISearchGate
     /// <summary>The search failed on our side: give the count back.</summary>
     Task RefundAsync(SearchAdmission admission, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// A scheduled cleanup a module owns (data kept only as long as <c>docs/DATA_PRIVACY.md</c> says). Must be safe to run
+/// twice and at the same time on two instances; the API runs every registered task once a day.
+/// </summary>
+public interface IRetentionTask
+{
+    string Name { get; }
+
+    /// <summary>Deletes or erases what has expired at <paramref name="now"/>. Returns how many rows were touched.</summary>
+    Task<int> RunAsync(DateTimeOffset now, CancellationToken cancellationToken);
+}
