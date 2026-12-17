@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
     paths: ['apps/**', 'infra/**', '.github/workflows/platform.yml']
+  # No path filter on pull requests: the ruleset requires these checks, so a docs-only PR must still report them.
   pull_request:
-    paths: ['apps/**', 'infra/**', '.github/workflows/platform.yml']
 
 permissions:
   contents: read
