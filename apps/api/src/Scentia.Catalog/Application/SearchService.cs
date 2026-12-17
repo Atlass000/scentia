@@ -40,11 +40,15 @@ public sealed class SearchService(
     public static string CacheKey(string source, IEnumerable<string> notes) =>
         $"{source}:notes:{string.Join('|', notes.Select(n => n.ToLowerInvariant()).Order(StringComparer.Ordinal))}";
 
-    public async Task<SearchResult> SearchAsync(IReadOnlyList<string> noteIds, Preference preference, CancellationToken ct)
+    public Task<SearchResult> SearchAsync(IReadOnlyList<string> noteIds, Preference preference, CancellationToken ct) =>
+        SearchAsync(new SearchCriteria(noteIds, preference), ct);
+
+    public async Task<SearchResult> SearchAsync(SearchCriteria criteria, CancellationToken ct)
     {
+        var noteIds = criteria.NoteIds.ToList();
         var o = options.Value;
         var local = await store.FindByNotesAsync(noteIds, 500, ct);
-        var ranked = Ranker.Rank(local, noteIds, preference, Vocabulary);
+        var ranked = Ranker.Rank(local, criteria, Vocabulary);
         if (ranked.Count >= o.MinLocalResults)
         {
             return new SearchResult(ranked.Take(o.MaxResults).ToList(), false);
@@ -132,7 +136,7 @@ public sealed class SearchService(
 
         var byId = local.ToDictionary(f => f.Id);
         foreach (var (id, f) in existing) byId[id] = f;
-        ranked = Ranker.Rank(byId.Values, noteIds, preference, Vocabulary);
+        ranked = Ranker.Rank(byId.Values, criteria, Vocabulary);
         return new SearchResult(ranked.Take(o.MaxResults).ToList(), calls > 0);
     }
 }

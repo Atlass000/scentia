@@ -22,7 +22,10 @@ public sealed record FragranceDto(
     string? Family, string? Description, IReadOnlyList<string> Perfumers, PyramidDto Notes,
     IReadOnlyList<AccordDto> Accords, IReadOnlyList<SourceDto> Sources);
 
-public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance);
+/// <summary><c>Intensity</c> and <c>SeasonsEstimated</c> are derived by a fixed rule (see Estimates) and must be shown as estimates; null/empty when unknown.</summary>
+public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance, string? Intensity, IReadOnlyList<string> SeasonsEstimated);
+
+public sealed record SimilarDto(double Score, IReadOnlyList<string> SharedNoteIds, FragranceDto Fragrance);
 
 public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? RemainingThisMonth);
 
@@ -34,6 +37,8 @@ public static partial class CatalogEndpoints
     public const string PublicPolicy = "public";
     public const string SearchPolicy = "search";
     public const int MaxNotesPerSearch = 4;
+    public const int MaxAvoidNotes = 10;
+    public const int MaxSimilar = 12;
     public const int SitemapLimit = 5000;
 
     [GeneratedRegex("^[a-z0-9-]{1,200}$")]
@@ -58,7 +63,7 @@ public static partial class CatalogEndpoints
             });
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
-        group.MapGet("/fragrances/search", async (HttpContext http, ClaimsPrincipal principal, string? notes, string? preference, string? lang, SearchService search, ISearchGate gate, CancellationToken ct) =>
+        group.MapGet("/fragrances/search", async (HttpContext http, ClaimsPrincipal principal, string? notes, string? avoid, string? intensity, string? season, string? preference, string? lang, SearchService search, ISearchGate gate, CancellationToken ct) =>
         {
             if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
             if (!TryPreference(preference, out var pref)) return Invalid("preference", "Use both, niche or designer.");
@@ -66,6 +71,29 @@ public static partial class CatalogEndpoints
             var ids = notes.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
             if (ids.Count is 0 or > MaxNotesPerSearch) return Invalid("notes", "Pick 1 to 4 notes.");
             if (ids.Any(id => !vocabulary.Contains(id))) return Invalid("notes", "Unknown note.");
+            var avoidIds = new List<string>();
+            if (!string.IsNullOrWhiteSpace(avoid))
+            {
+                if (avoid.Length > 400) return Invalid("avoid", "Choose at most 10 notes to avoid.");
+                avoidIds = avoid.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+                if (avoidIds.Count > MaxAvoidNotes) return Invalid("avoid", "Choose at most 10 notes to avoid.");
+                if (avoidIds.Any(id => !vocabulary.Contains(id))) return Invalid("avoid", "Unknown note.");
+                if (avoidIds.Intersect(ids).Any()) return Invalid("avoid", "A note cannot be both wanted and avoided.");
+            }
+
+            Intensity? wantedIntensity = null;
+            if (!string.IsNullOrEmpty(intensity))
+            {
+                if (!Enum.TryParse<Intensity>(intensity, ignoreCase: true, out var parsedIntensity) || !Enum.IsDefined(parsedIntensity) || intensity.Length > 10) return Invalid("intensity", "Use light, moderate or strong.");
+                wantedIntensity = parsedIntensity;
+            }
+
+            Season? wantedSeason = null;
+            if (!string.IsNullOrEmpty(season))
+            {
+                if (!Enum.TryParse<Season>(season, ignoreCase: true, out var parsedSeason) || !Enum.IsDefined(parsedSeason) || season.Length > 10) return Invalid("season", "Use spring, summer, autumn or winter.");
+                wantedSeason = parsedSeason;
+            }
 
             // Plan limits: only searches that passed validation are counted, and a search that fails on our side is refunded.
             Guid? userId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
@@ -86,7 +114,7 @@ public static partial class CatalogEndpoints
             SearchResult result;
             try
             {
-                result = await search.SearchAsync(ids, pref, ct);
+                result = await search.SearchAsync(new SearchCriteria(ids, pref, avoidIds, wantedIntensity, wantedSeason), ct);
                 await gate.CompleteAsync(admission, ids, pref.ToString().ToLowerInvariant(), result.Results.Select(r => r.Fragrance.Id).ToList(), ct);
             }
             catch
@@ -98,7 +126,7 @@ public static partial class CatalogEndpoints
             // Personal answer (it carries the caller's remaining searches): never stored by shared caches.
             http.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new SearchResponse(
-                result.Results.Select(r => new SearchResultDto(r.Score, r.MatchedNoteIds, ToDto(r.Fragrance, vocabulary, language))).ToList(),
+                result.Results.Select(r => new SearchResultDto(r.Score, r.MatchedNoteIds, ToDto(r.Fragrance, vocabulary, language), Estimates.IntensityOf(r.Fragrance)?.ToString().ToLowerInvariant(), SeasonNames(r.Fragrance, vocabulary))).ToList(),
                 result.Enriched,
                 new QuotaDto(admission.Anonymous, admission.RemainingToday, admission.RemainingThisMonth)));
         }).AllowAnonymous().RequireRateLimiting(SearchPolicy);
@@ -121,8 +149,25 @@ public static partial class CatalogEndpoints
             return Results.Ok(ToDto(f, vocabulary, language));
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
+        // Fragrances like this one. Reads our own database only (no outside source), so it does not use a search; rate limited like other reads.
+        group.MapGet("/fragrances/{id}/similar", async (HttpContext http, string id, int? limit, string? lang, ICatalogStore store, CancellationToken ct) =>
+        {
+            if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
+            if (limit is < 1 or > MaxSimilar) return Invalid("limit", "Use 1 to 12.");
+            if (!IdPattern().IsMatch(id)) return Results.NotFound();
+            var target = await store.GetPublishedAsync(id, ct);
+            if (target is null) return Results.NotFound();
+            var candidates = await store.FindByNotesAsync(target.NoteIds.ToList(), 500, ct);
+            var similar = SimilarFragrances.Find(target, candidates, limit ?? 6);
+            Cache(http, 300);
+            return Results.Ok(new { results = similar.Select(s => new SimilarDto(s.Score, s.SharedNoteIds, ToDto(s.Fragrance, vocabulary, language))).ToList() });
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
         return app;
     }
+
+    private static IReadOnlyList<string> SeasonNames(Fragrance f, NoteVocabulary vocabulary) =>
+        Estimates.SeasonsOf(f, vocabulary).OrderBy(s => s).Select(s => s.ToString().ToLowerInvariant()).ToList();
 
     private static void Cache(HttpContext http, int seconds) =>
         http.Response.Headers.CacheControl = $"public, max-age={seconds}";
