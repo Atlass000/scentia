@@ -32,7 +32,7 @@ public sealed class SmtpMailSender(IOptions<MailOptions> options) : IMailSender
             await client.AuthenticateAsync(settings.User, settings.Password ?? string.Empty, cancellationToken);
         }
 
-        await client.SendAsync(message, cancellationToken);
+        await client.SendAsync(new MailKit.Net.Smtp.SmtpSendRequest(message), cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }
 }
