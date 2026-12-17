@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { signedInContext } from './helpers';
+import { fakeTurnstile, signedInContext } from './helpers';
 
 const pages = [
   '/',
@@ -27,6 +27,7 @@ for (const locale of ['en', 'tr']) {
 
     for (const path of pages) {
       test(`no WCAG A/AA violations on ${path}`, async ({ page }) => {
+        await fakeTurnstile(page);
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

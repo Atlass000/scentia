@@ -64,6 +64,10 @@ public class ApiFixture : IAsyncLifetime
                 ["Retention:Enabled"] = "false",
                 // Most tests sign in with a password only; TwoFactorTests turn the requirement on for their own host.
                 ["Security:TwoFactor:Required"] = "false",
+                // No test may reach the real breach service; BreachedPasswordTests use a fake checker.
+                ["Security:BreachCheck:Enabled"] = "false",
+                // Same for the sign-up human check; HumanCheckTests turn it on with a fake verifier.
+                ["Security:HumanCheck:Enabled"] = "false",
                 ["RateLimit:AuthPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["RateLimit:PublicPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["RateLimit:SearchPerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),

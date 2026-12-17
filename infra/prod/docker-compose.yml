@@ -24,6 +24,8 @@ services:
     environment:
       SITE_URL: https://${DOMAIN}
       API_URL: http://api:8080
+      # Public site key of the Cloudflare Turnstile widget (read at run time).
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?set TURNSTILE_SITE_KEY}
     networks: [edge, internal]
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
@@ -52,6 +54,7 @@ services:
       DataProtection__CertificatePassword: ${DP_CERT_PASSWORD:?set DP_CERT_PASSWORD}
       # Requests reach the API from the web container, which got them from Caddy: believe X-Forwarded-For from this network only.
       Proxy__KnownNetworks__0: 172.16.0.0/12
+      Security__HumanCheck__SecretKey: ${TURNSTILE_SECRET_KEY:?set TURNSTILE_SECRET_KEY}
       Billing__SecretKey: ${BILLING_SECRET_KEY:-}
       Billing__WebhookSecret: ${BILLING_WEBHOOK_SECRET:-}
       Billing__Prices__Essential: ${BILLING_PRICE_ESSENTIAL:-}

@@ -69,6 +69,7 @@
   "privacy.p2": "Bu veriyi hesabını işletmek, güvende tutmak ve istediğin e-postaları göndermek için kullanırız. Satmayız ve reklam izleyicileri kullanmayız.",
   "privacy.p3": "Hesabını istediğin zaman hesap sayfandan silebilirsin. Silme, profilini kaldırır ve güvenlik kaydındaki IP adresi ile tarayıcı bilgisini siler.",
   "privacy.p4": "Verilerinle ilgili soru ve talepler, deponun güvenlik sayfasında belirtilen iletişim yoluyla iletilebilir.",
+  "privacy.p5": "Otomatik kayıtları engellemek için kayıt sayfasında Cloudflare Turnstile kullanılır; tarayıcın kontrol edilir ve bize sadece geçti/kaldı sonucu gelir. Şifre seçtiğinde, bilinen veri ihlali listelerine karşı denetleriz; sunucumuzdan sadece tek yönlü bir özetin ilk beş karakteri çıkar, şifren asla çıkmaz.",
   "terms.title": "Kullanım koşulları",
   "terms.p1": "Scentia parfüm keşfetmene yardım eder. Bilgiler her sayfada belirtilen kaynaklardan gelir ve eksik olabilir.",
   "terms.p2": "Scentia yalnızca yetişkinler içindir: 18 yaşında veya daha büyük olmalısın. Lütfen şifreni gizli tut ve hizmeti kötüye kullanma. Hizmete veya başkalarına zarar veren hesapları sınırlayabilir veya kapatabiliriz.",

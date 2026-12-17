@@ -8,7 +8,8 @@ using Scentia.Identity.Application;
 namespace Scentia.Identity.Api;
 
 public sealed record RegisterRequest(
-    string? Email, string? DisplayName, string? DateOfBirth, bool? AgeConfirmed, bool? TermsAccepted, bool? MarketingOptIn);
+    string? Email, string? DisplayName, string? DateOfBirth, bool? AgeConfirmed, bool? TermsAccepted, bool? MarketingOptIn,
+    string? HumanToken = null);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string? Token, string? Password);
 
@@ -39,8 +40,13 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/v1/auth").RequireRateLimiting(RateLimitPolicy);
 
-        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
+        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, IHumanCheck humanCheck, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
         {
+            if (!await humanCheck.VerifyAsync(request.HumanToken, ct))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["humanToken"] = ["Could not confirm that you are a person. Please try again."] });
+            }
+
             var problems = Validate(request);
             if (problems.Count == 0 && DisposableEmail.IsBlocked(request.Email!.Trim(), configuration.GetSection("Security:BlockedEmailDomains").GetChildren().Select(c => c.Value ?? string.Empty).ToArray()))
             {

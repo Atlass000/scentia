@@ -51,8 +51,36 @@ public static class IdentityModule
             .AddEntityFrameworkStores<IdentityDb>()
             .AddSignInManager()
             .AddPasswordValidator<CommonPasswordValidator>()
+            .AddPasswordValidator<BreachedPasswordValidator>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<ShortLivedTokenProvider>(ShortLivedTokenOptions.ProviderName);
+
+        // Breached-password lookup: only a hash prefix leaves the server. The switch is read when first used, so host
+        // configuration added later (tests, offline development) still applies.
+        services.AddHttpClient<HibpBreachedPasswordChecker>(c =>
+            {
+                c.BaseAddress = new Uri(HibpBreachedPasswordChecker.Host);
+                c.Timeout = TimeSpan.FromSeconds(2);
+                c.MaxResponseContentBufferSize = 256 * 1024;
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("scentia-password-check");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddScoped<IBreachedPasswordChecker>(provider =>
+            provider.GetRequiredService<IConfiguration>().GetValue("Security:BreachCheck:Enabled", true)
+                ? provider.GetRequiredService<HibpBreachedPasswordChecker>()
+                : new NoBreachedPasswordChecker());
+
+        // Human check (Cloudflare Turnstile) for sign-up. Read when first used, like the switch above.
+        services.AddHttpClient<TurnstileHumanCheck>(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(3);
+                c.MaxResponseContentBufferSize = 64 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddScoped<IHumanCheck>(provider =>
+            provider.GetRequiredService<IConfiguration>().GetValue("Security:HumanCheck:Enabled", true)
+                ? provider.GetRequiredService<TurnstileHumanCheck>()
+                : new NoHumanCheck());
 
         services.TryAddScoped<ISecurityStampValidator, SecurityStampValidator<AppUser>>();
         // A password change or "sign out everywhere" must take effect on the very next request.

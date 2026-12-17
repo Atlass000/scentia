@@ -51,6 +51,8 @@ We do **not** collect phone numbers, precise location, or payment card data (Str
 |---|---|---|
 | Google Firebase (Auth, Firestore, Functions) | all of the above | region `us-central1` → transfer outside Turkey/EU; must be disclosed |
 | Stripe | email, payment data | only for paying users |
+| Have I Been Pwned (Pwned Passwords range API) | first 5 characters of the SHA-1 hash of a new password (k-anonymity; no account data, no full hash) | when a password is set or changed |
+| Cloudflare Turnstile | browser signals and a challenge token on the sign-up page; our server sends only the token to Cloudflare (no IP, no e-mail) | bot protection at sign-up; disclose in privacy page and cookie notice |
 | Scento, Perfume Picks | chosen note names of a search (no name, email or id) when our catalog is thin | fragrance data, see `INTEGRATIONS.md` |
 | Expo push service | push token | |
 

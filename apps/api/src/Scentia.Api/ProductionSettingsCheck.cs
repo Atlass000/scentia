@@ -54,6 +54,15 @@ public static class ProductionSettingsCheck
             problems.Add("Database:MigrateOnStartup is for development; apply migrations as a deployment step.");
         }
 
+        if (!configuration.GetValue("Security:HumanCheck:Enabled", true))
+        {
+            problems.Add("Security:HumanCheck:Enabled must not be false.");
+        }
+        else if (string.IsNullOrWhiteSpace(configuration["Security:HumanCheck:SecretKey"]))
+        {
+            problems.Add("Security:HumanCheck:SecretKey (Cloudflare Turnstile secret) must be set.");
+        }
+
         return problems;
     }
 
