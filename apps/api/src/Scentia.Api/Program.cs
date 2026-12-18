@@ -15,6 +15,7 @@ using Scentia.Library.Api;
 using Scentia.Library.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddScentiaObservability();
 
 // The API only takes small JSON bodies (ASVS V13/V4); anything bigger is refused before it is read.
 builder.WebHost.ConfigureKestrel(kestrel =>
@@ -84,6 +85,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<RequestLogMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<RequestLimitsMiddleware>();
 app.UseMiddleware<OriginCheckMiddleware>();

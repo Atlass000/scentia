@@ -5,11 +5,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      web-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: nuget
     directory: /apps/api
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      api-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /apps/api
     schedule:

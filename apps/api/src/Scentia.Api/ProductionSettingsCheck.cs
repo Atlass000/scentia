@@ -63,6 +63,19 @@ public static class ProductionSettingsCheck
             problems.Add("Security:HumanCheck:SecretKey (Cloudflare Turnstile secret) must be set.");
         }
 
+        // Telemetry is optional and never required; a value that is set must at least be well formed.
+        var otlp = configuration["OpenTelemetry:Endpoint"];
+        if (!string.IsNullOrWhiteSpace(otlp) && !Uri.TryCreate(otlp.Trim(), UriKind.Absolute, out _))
+        {
+            problems.Add("OpenTelemetry:Endpoint must be an absolute URL (or left empty to switch telemetry off).");
+        }
+
+        var dsn = configuration["Sentry:Dsn"];
+        if (!string.IsNullOrWhiteSpace(dsn) && !Uri.TryCreate(dsn.Trim(), UriKind.Absolute, out _))
+        {
+            problems.Add("Sentry:Dsn must be a Sentry DSN URL (or left empty to switch Sentry off).");
+        }
+
         return problems;
     }
 

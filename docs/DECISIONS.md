@@ -181,3 +181,65 @@ framework already provides password hashing, lockout, token providers and stores
 **Decision.** `Scentia.Identity` is one project with `Domain`, `Application`, `Infrastructure` and `Api` namespaces; layering is
 enforced by architecture tests (M2 step 6) instead of project boundaries. Modules with real domain logic (Catalog, Billing) get
 separate projects per layer. Data protection keys live in PostgreSQL (shared by instances); encrypting them at rest is an M6 item.
+
+---
+
+## F1 decisions (2027 roadmap)
+
+ADR-021 to ADR-029 come from the F1 design (`docs/superpowers/specs/2026-12-18-f1-decisions-and-base-design.md`). All nine are
+**accepted (owner, 2026-12-18)**. ADR-028 and ADR-029 change today's behaviour; each lands only with
+its own phase design, tests and threat-model update.
+
+## ADR-021 · New fragrance concept in v1 — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** The product could also suggest a new, not yet existing fragrance concept. `AGENTS.md` rule 3 forbids fabricated content shown as real.
+**Decision.** No. v1 recommends real perfumes from the catalog only. Concepts are reconsidered in 2028.
+**Consequences.** Keeps the catalog honest and the recommendation engine simple; no clearly-labelled generated content to build or moderate in 2027.
+
+## ADR-022 · First country — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** Launch language, payment, tax, legal text and seller feeds depend on the first market.
+**Decision.** Turkey first (tr and en UI already exist).
+**Consequences.** KVKK is the primary privacy regime (GDPR duties stay as they are in `DATA_PRIVACY.md`); Turkish seller feeds and legal texts come first; other countries wait.
+
+## ADR-023 · Referral versus direct sales — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** Scentia can earn through subscriptions and referral links, or sell perfumes itself.
+**Decision.** Referral and subscription only. Direct sales are evaluated in 2028.
+**Consequences.** No stock, shipping, returns or payment-of-goods duties in 2027; income depends on seller programmes and plan sales.
+
+## ADR-024 · Languages — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** The web app has its own i18n layer with tr and en.
+**Decision.** tr and en now (already decided and built); Arabic is the next language.
+**Consequences.** Arabic needs right-to-left layout and `npm run check:i18n` coverage before release; no other language is planned for 2027.
+
+## ADR-025 · Catalog data sources — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** Rule 4 of `AGENTS.md`: sources and licences are listed in `docs/INTEGRATIONS.md` before use; Perfume Picks stays disconnected until permission is confirmed.
+**Decision.** Scento (only with written licence confirmation), our own editorial content, and permitted seller feeds.
+**Consequences.** If the Scento confirmation is not obtained, the Scento adapter must be switched off and the catalog relies on editorial content and feeds. Each new feed is added to `INTEGRATIONS.md` first.
+
+## ADR-026 · Community in v1 — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** User-written content (reviews, notes) is a moderation, privacy and abuse risk, and rule 3 forbids generated reviews.
+**Decision.** Yes, in phase F5, with moderation (report, hide, audit trail through the admin area).
+**Consequences.** New per-user data needs `IUserDataEraser` and `IUserDataExporter`, a `DATA_PRIVACY.md` update and its own Red/Blue gate report.
+
+## ADR-027 · Name, team, budget and delivery — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** The roadmap needs a product name, a delivery target and a cost frame. ADR-017 already forbids paid services without approval.
+**Decision.** Name Scentia; public launch target December 2027; the budget stays the owner's call, free tiers first.
+**Consequences.** No paid service or live payment starts without explicit owner approval (rule 6); dates move rather than the budget.
+
+## ADR-028 · Business model — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** Today anonymous visitors have a daily search cap (`Library:AnonymousDailySearches`, default 3) and free accounts have daily and monthly limits.
+**Decision.** The catalog is public. A quota applies only to the personal finder and, later, AI search.
+**Consequences.** **This changes today's behaviour: the anonymous search cap would be removed from catalog search.** Accepted as direction by the owner on 2026-12-18; it is applied only when its phase (F3 for ADR-028, F5 for ADR-029) ships it with its own design, tests and threat-model update. If confirmed, the per-address limits and global source budget (T22, T30) stay as abuse protection, and F3 builds the new quota rules with tests.
+
+## ADR-029 · Two-step sign-in policy — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** Today two-step sign-in is mandatory for every account (`Security:TwoFactor:Required` defaults to true and Production refuses to start with it off, M5).
+**Decision.** Required for admins; optional for users who have a passkey.
+**Consequences.** **This changes today's behaviour: mandatory 2FA for everyone would end.** Accepted as direction by the owner on 2026-12-18; it is applied only when its phase (F3 for ADR-028, F5 for ADR-029) ships it with its own design, tests and threat-model update. Passkeys do not exist in the code yet; until they do and the owner confirms, nothing changes. Admin enforcement must be verified by a test before the user rule is relaxed, and `THREAT_MODEL.md` (T54-T58) must be updated in the same PR.

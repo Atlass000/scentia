@@ -1,0 +1,7 @@
+name: Feature request
+description: Propose an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: {label: Problem and idea}
+    validations: {required: true}

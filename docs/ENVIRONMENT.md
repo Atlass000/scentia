@@ -21,9 +21,13 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Sources__Scento__*` | no | no | Catalog source switches. Perfume Picks stays off until permission arrives. |
 | `RateLimit__*PerMinute` | no | no | Tuning only. |
 | `Database__MigrateOnly` | deploy step | no | With `Database__MigrateOnStartup=true`: apply migrations and exit (used by `infra/prod/deploy.sh` as the database owner). |
+| `OpenTelemetry__Endpoint` | no | no | Base URL of an OTLP/HTTP collector (for example `http://otel-collector:4318`). Empty (default) = no traces or metrics are exported. On: ASP.NET Core, HttpClient and Npgsql/EF Core traces and metrics; `/health` is not traced. Credentials for a hosted collector go in the standard `OTEL_EXPORTER_OTLP_HEADERS` variable (secret). |
+| `Sentry__Dsn` | no | yes | Sentry error tracking. Empty (default) = off. Events are scrubbed: no request bodies, `Cookie`/`Authorization` headers, query strings or e-mail addresses; no personal data by default, no performance sampling. |
 | `Retention__Enabled` | no | no | Daily cleanup job, default on. |
 | `Database__MigrateOnStartup` | no | no | Development and tests only. Refused in Production: migrate as a deployment step. |
 | `SITE_URL` (web) | yes | no | Public address of the Next.js app. |
+
+Logs: outside Development the API writes one JSON object per line to the console (request lines carry method, path, status and time only, never query string, headers or body). Telemetry and Sentry settings are optional and never checked as required by `ProductionSettingsCheck`; a value that is set must be a well-formed URL.
 
 ## Rules
 1. A secret that was ever committed counts as leaked: rotate it. The git history was scanned on 2026-12-10 (see `docs/security-gates/M5-hardening.md`) and CI runs gitleaks on every change.
