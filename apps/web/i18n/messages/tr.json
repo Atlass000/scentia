@@ -373,5 +373,16 @@
   "admin.review.q.noSource": "Kaynağı olmayan",
   "admin.review.q.duplicates": "Yinelenen adaylar",
   "admin.review.q.unmapped": "Bilinmeyen notası olan",
-  "admin.review.q.stale": "Süresi dolmuş önbellek"
+  "admin.review.q.stale": "Süresi dolmuş önbellek",
+  "catalog.title": "Parfüm kataloğu",
+  "catalog.description": "Elimizdeki parfümlere göz at ve ara. Bu, bulucu aramalarından sayılmaz.",
+  "catalog.search": "Ad veya marka",
+  "catalog.none": "Sonuç bulunamadı.",
+  "catalog.count": "{total} parfüm",
+  "catalog.unreviewed": "Henüz incelenmedi",
+  "catalog.paging": "Sayfalar",
+  "brands.title": "Markalar",
+  "brands.metaTitle": "{name} parfümleri",
+  "brands.metaDescription": "{name} markasından {count} parfüm.",
+  "nav.catalog": "Katalog"
 }

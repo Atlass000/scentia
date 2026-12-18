@@ -1,3 +1,4 @@
+import type { BrandItem, CatalogPage } from '@/client/browse';
 import type { FragranceDto, NotesResponse, SimilarDto } from '@/client/catalog';
 import type { Locale } from '@/i18n/config';
 
@@ -44,4 +45,39 @@ export async function getSimilar(id: string, lang: Locale): Promise<SimilarDto[]
   } catch {
     return [];
   }
+}
+
+/** Catalog search over our own database. Failures give an empty page so the page still renders. */
+export async function searchCatalog(params: { q?: string; brand?: string; family?: string; page?: number }): Promise<CatalogPage> {
+  const query = new URLSearchParams();
+  if (params.q) query.set('q', params.q);
+  if (params.brand) query.set('brand', params.brand);
+  if (params.family) query.set('family', params.family);
+  query.set('page', String(params.page ?? 1));
+  try {
+    const response = await apiGet(`/api/v1/catalog/search?${query.toString()}`, 300);
+    if (!response.ok) return { items: [], page: 1, pageSize: 24, total: 0 };
+    return (await response.json()) as CatalogPage;
+  } catch {
+    return { items: [], page: 1, pageSize: 24, total: 0 };
+  }
+}
+
+export async function getBrands(): Promise<BrandItem[]> {
+  try {
+    const response = await apiGet('/api/v1/catalog/brands', 300);
+    if (!response.ok) return [];
+    const data = (await response.json()) as { brands?: unknown };
+    return Array.isArray(data.brands) ? (data.brands as BrandItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Returns null when the brand does not exist or has no visible fragrance. */
+export async function getBrand(slug: string, page: number): Promise<{ brand: BrandItem; fragrances: CatalogPage } | null> {
+  const response = await apiGet(`/api/v1/catalog/brands/${encodeURIComponent(slug)}?page=${page}`, 300);
+  if (response.status === 404 || response.status === 400) return null;
+  if (!response.ok) throw new Error(`Brand request failed (${response.status})`);
+  return (await response.json()) as { brand: BrandItem; fragrances: CatalogPage };
 }
