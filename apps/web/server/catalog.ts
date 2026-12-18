@@ -23,18 +23,6 @@ export async function getFragrance(id: string, lang: Locale): Promise<FragranceD
   return (await response.json()) as FragranceDto;
 }
 
-/** Ids for the sitemap. A failing API must not break the sitemap, so errors give an empty list. */
-export async function getFragranceIds(): Promise<string[]> {
-  try {
-    const response = await apiGet('/api/v1/fragrances/ids', 3600);
-    if (!response.ok) return [];
-    const data = (await response.json()) as { ids?: unknown };
-    return Array.isArray(data.ids) ? data.ids.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 /** Fragrances like this one. A failing API must not break the page, so errors give an empty list. */
 export async function getSimilar(id: string, lang: Locale): Promise<SimilarDto[]> {
   try {
@@ -80,4 +68,16 @@ export async function getBrand(slug: string, page: number): Promise<{ brand: Bra
   if (response.status === 404 || response.status === 400) return null;
   if (!response.ok) throw new Error(`Brand request failed (${response.status})`);
   return (await response.json()) as { brand: BrandItem; fragrances: CatalogPage };
+}
+
+/** Reviewed fragrances and brands for the sitemap. A failing API must not break the sitemap, so errors give empty lists. */
+export async function getSitemapData(): Promise<{ fragrances: { id: string; updatedAt: string }[]; brands: string[] }> {
+  try {
+    const response = await apiGet('/api/v1/catalog/sitemap', 3600);
+    if (!response.ok) return { fragrances: [], brands: [] };
+    const data = (await response.json()) as { fragrances?: { id: string; updatedAt: string }[]; brands?: string[] };
+    return { fragrances: Array.isArray(data.fragrances) ? data.fragrances : [], brands: Array.isArray(data.brands) ? data.brands : [] };
+  } catch {
+    return { fragrances: [], brands: [] };
+  }
 }

@@ -71,4 +71,11 @@ public interface ICatalogBrowse
     Task<IReadOnlyList<BrandItem>> BrandsAsync(CancellationToken ct);
 
     Task<BrandItem?> BrandAsync(string slug, CancellationToken ct);
+
+    /// <summary>Reviewed (published) records only, for search engines. Drafts are searchable but not listed here.</summary>
+    Task<SitemapData> SitemapAsync(int limit, CancellationToken ct);
 }
+
+public sealed record SitemapEntry(string Id, DateTimeOffset UpdatedAt);
+
+public sealed record SitemapData(IReadOnlyList<SitemapEntry> Fragrances, IReadOnlyList<string> Brands);

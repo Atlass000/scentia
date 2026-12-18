@@ -283,6 +283,7 @@ createServer((request, response) => {
     const items = Object.values(fragrances).filter((f) => (!q || f.name.toLowerCase().includes(q) || f.house.toLowerCase().includes(q)) && (!brand || f.id.startsWith(`${brand}--`))).map(catalogItem);
     return json(response, 200, { items, page: Number(url.searchParams.get('page') ?? 1), pageSize: 24, total: items.length });
   }
+  if (url.pathname === '/api/v1/catalog/sitemap') return json(response, 200, { fragrances: Object.keys(fragrances).filter((id) => id !== 'evil--xss').map((id) => ({ id, updatedAt: '2026-12-18T10:00:00Z' })), brands: ['tom-ford'] });
   if (url.pathname === '/api/v1/catalog/brands') {
     const slugs = [...new Set(Object.values(fragrances).map((f) => f.id.split('--')[0]))];
     return json(response, 200, { brands: slugs.map((slug) => ({ slug, name: Object.values(fragrances).find((f) => f.id.startsWith(`${slug}--`)).house, fragrances: 1 })) });

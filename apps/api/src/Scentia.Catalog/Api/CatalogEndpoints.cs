@@ -165,6 +165,12 @@ public static partial class CatalogEndpoints
             return Results.Ok(result);
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
+        group.MapGet("/catalog/sitemap", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
+        {
+            Cache(http, 3600);
+            return Results.Ok(await browse.SitemapAsync(SitemapLimit, ct));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
         group.MapGet("/catalog/brands", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
         {
             Cache(http, 300);

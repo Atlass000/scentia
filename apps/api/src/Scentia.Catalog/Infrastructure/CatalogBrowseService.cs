@@ -57,4 +57,12 @@ public sealed class CatalogBrowseService(CatalogDb db) : ICatalogBrowse
         var count = await Visible().CountAsync(f => f.BrandId == slug, ct);
         return count == 0 ? null : new BrandItem(brand.Id, brand.Name, count);
     }
+
+    public async Task<SitemapData> SitemapAsync(int limit, CancellationToken ct)
+    {
+        var published = db.FragrancesV2.AsNoTracking().Where(f => f.Status == RecordStatus.Published);
+        var fragrances = await published.OrderBy(f => f.Id).Take(limit).Select(f => new SitemapEntry(f.Id, f.UpdatedAt)).ToListAsync(ct);
+        var brands = await published.Select(f => f.BrandId).Distinct().OrderBy(b => b).Take(limit).ToListAsync(ct);
+        return new SitemapData(fragrances, brands);
+    }
 }

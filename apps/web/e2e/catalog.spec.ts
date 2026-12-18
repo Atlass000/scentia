@@ -133,6 +133,9 @@ test('search engines get hreflang alternates, a sitemap and robots rules', async
   const sitemap = await (await request.get('/sitemap.xml')).text();
   expect(sitemap).toContain('/en/fragrance/tom-ford--oud-wood');
   expect(sitemap).toContain('/tr/finder');
+  expect(sitemap).toContain('/en/brands/tom-ford');
+  expect(sitemap).toContain('/en/catalog');
+  expect(sitemap).not.toContain('evil--xss');
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Disallow: /api/');
   expect(robots).toContain('Sitemap:');

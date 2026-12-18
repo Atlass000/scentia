@@ -71,6 +71,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         // F3: public catalog browsing over our own database (no outside source, no quota).
         "GET /api/v1/catalog/search",
         "GET /api/v1/catalog/brands",
+        "GET /api/v1/catalog/sitemap",
         "GET /api/v1/catalog/brands/{slug}",
         // Called by Stripe; authenticity comes from the signed payload (see BillingApiTests).
         "POST /api/v1/billing/webhook",

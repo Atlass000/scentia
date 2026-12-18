@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { locales } from '@/i18n/config';
-import { getFragranceIds } from '@/server/catalog';
+import { getSitemapData } from '@/server/catalog';
 
 // Rendered per request (the API answer itself is cached for an hour): a build without the API must not freeze an empty sitemap.
 export const dynamic = 'force-dynamic';
@@ -14,10 +14,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [{ url: site }];
   for (const l of codes) {
     entries.push({ url: `${site}/${l}/finder`, alternates: withLanguages('/finder') });
+    entries.push({ url: `${site}/${l}/catalog`, alternates: withLanguages('/catalog') });
+    entries.push({ url: `${site}/${l}/brands`, alternates: withLanguages('/brands') });
   }
-  for (const id of await getFragranceIds()) {
+  // Only reviewed records are listed: drafts can be searched but search engines are not pointed at them.
+  const { fragrances, brands } = await getSitemapData();
+  for (const slug of brands) {
     for (const l of codes) {
-      entries.push({ url: `${site}/${l}/fragrance/${id}`, alternates: withLanguages(`/fragrance/${id}`) });
+      entries.push({ url: `${site}/${l}/brands/${slug}`, alternates: withLanguages(`/brands/${slug}`) });
+    }
+  }
+  for (const f of fragrances) {
+    for (const l of codes) {
+      entries.push({ url: `${site}/${l}/fragrance/${f.id}`, lastModified: f.updatedAt, alternates: withLanguages(`/fragrance/${f.id}`) });
     }
   }
   return entries;

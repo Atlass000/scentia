@@ -95,4 +95,16 @@ public sealed class CatalogBrowseTests(CatalogFixture api) : IClassFixture<Catal
         var list = (await Json(await client.GetAsync("/api/v1/catalog/brands"))).GetProperty("brands").EnumerateArray();
         Assert.Contains(list, b => b.GetProperty("slug").GetString() == $"maison-{tag}");
     }
+
+    [Fact]
+    public async Task Sitemap_lists_only_reviewed_records()
+    {
+        var tag = await SeedAsync();
+        var data = await Json(await api.Factory.CreateClient().GetAsync("/api/v1/catalog/sitemap"));
+        var ids = data.GetProperty("fragrances").EnumerateArray().Select(f => f.GetProperty("id").GetString()).ToList();
+
+        Assert.Contains($"maison-{tag}--gul", ids);
+        Assert.DoesNotContain($"maison-{tag}--draft", ids);
+        Assert.DoesNotContain($"maison-{tag}--gizli", ids);
+    }
 }
