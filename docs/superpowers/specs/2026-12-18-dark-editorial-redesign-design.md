@@ -18,12 +18,25 @@ The reference images, bottles, brand names (for example Byredo) and the text are
 6. Motion: a short loading intro on first visit only, a slow ring rotation, gentle fade on scroll. All of it off under `prefers-reduced-motion` and none of it blocks content (LCP stays text or the hero image with a fixed size).
 7. Quality gates that must still pass: axe (WCAG 2.2 AA), `check:contrast`, Lighthouse budgets (performance at least 0.9, accessibility 1, SEO 1, LCP at most 2.5 s), the nonce CSP (no inline styles added; images are same-origin), all existing e2e tests (text and roles unchanged, so tests keep working).
 
+## Dominant-note visual (owner request, 2026-12-18)
+Every fragrance page, and the ring hero on cards, shows a picture of the fragrance's dominant note, in motion: a flower opens and closes; anything else (vanilla pod, wood, citrus, amber, ...) moves slowly.
+
+- Dominant note: computed on the server from the notes we already store, with a fixed published rule: tier weights (top 1, heart 2, base 3 as in `SimilarFragrances.NoteWeights`), then the heaviest note; ties go to the heart tier, then alphabetical. Fragrances with no mapped notes show no picture (never a guess).
+- Media per note: the vocabulary has 60 notes in 8 families. A picture needs a licensed clip or photo per note, so it is a fixed table `note id -> media id + motion kind (bloom | drift | pulse)` in the repo, with author and licence of each asset in `docs/INTEGRATIONS.md`. Notes without media fall back to their family picture, so nothing is blank.
+- Motion kinds: `bloom` = short looping video (WebM/MP4, muted, `playsInline`, under 400 KB each, poster image first) for flowers where a free clip exists; `drift` and `pulse` = the still photo with slow CSS motion (scale, pan, rotate, soft opacity), no video.
+- Reduced motion: video not played, still poster shown. Data saver and slow connections: still image only. Video loads lazily, never before the main text (LCP stays text or a sized poster).
+- Honest labelling: the picture illustrates the note ("Most present note: Rose"), it is not a photo of the fragrance or its bottle. The caption says so, with the weighting rule linked from the glossary.
+- Free clips of blooming flowers exist only for a few flowers (rose, lily, peony, lotus, orchid are common); for the rest we use the `drift` photo. Expect roughly 15 to 25 note pictures at first, the rest through family fallback; the list grows over time.
+
+Extra question for the owner: is a family fallback and a slow-drift photo acceptable for notes without a blooming clip? (Proposal: yes.)
+
 ## Steps (each a PR, each with checks green)
 1. Tokens, fonts, ui kit, header and footer.
 2. Home hero, ring component, loading intro.
 3. Finder, catalog, brand and fragrance pages.
-4. Account, pricing, For you, auth pages, legal pages, admin recolour.
-5. Gate report `docs/security-gates/` (CSP, performance, accessibility) and owner review of screenshots in both languages.
+4. Dominant-note picture and motion on fragrance pages (API field `dominantNote`, media table, tests).
+5. Account, pricing, For you, auth pages, legal pages, admin recolour.
+6. Gate report `docs/security-gates/` (CSP, performance, accessibility) and owner review of screenshots in both languages.
 
 ## Questions for the owner
 1. Dark only, or keep a light mode too? (Proposal: dark only.)
