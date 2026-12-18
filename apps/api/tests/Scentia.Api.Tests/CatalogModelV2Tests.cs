@@ -68,4 +68,42 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
 
         Assert.False(await db.Variants.AnyAsync(v => v.FragranceId == id));
     }
+
+    private static Fragrance V1(string house, string name, bool withSource)
+    {
+        var id = $"{house}--{name}";
+        return new Fragrance
+        {
+            Id = id, Name = name, House = house, HouseSlug = house, Year = 2020, Concentration = "Eau de Parfum",
+            CreatedAt = Now, UpdatedAt = Now, Status = FragranceStatus.Published,
+            Sources = withSource ? [new SourceRef { FragranceId = id, Source = "scento", SourceId = "1", Attribution = "Data: Scento", License = "on demand", FetchedAt = Now }] : [],
+        };
+    }
+
+    [Fact]
+    public async Task Migration_copies_v1_records_once_with_provenance_and_reports_unsourced_ones()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var quality = scope.ServiceProvider.GetRequiredService<Scentia.Contracts.ICatalogQuality>();
+        var house = $"mig{Guid.NewGuid():n}"[..12];
+        db.Fragrances.AddRange(V1(house, "sourced", true), V1(house, "orphan", false));
+        await db.SaveChangesAsync();
+
+        var first = await quality.MigrateToV2Async(CancellationToken.None);
+        var second = await quality.MigrateToV2Async(CancellationToken.None);
+
+        Assert.True(first.FragrancesAdded >= 2);
+        Assert.Equal(0, second.FragrancesAdded);
+        Assert.Equal(0, second.ProvenanceAdded);
+        var variant = await db.Variants.SingleAsync(v => v.FragranceId == $"{house}--sourced");
+        Assert.Equal("Eau de Parfum", variant.Concentration);
+        Assert.Contains(await db.Provenances.Where(p => p.EntityId == $"{house}--sourced").Select(p => p.Field).ToListAsync(), f => f == "year");
+        Assert.Empty(await db.Provenances.Where(p => p.EntityId == $"{house}--orphan").ToListAsync());
+
+        var report = await quality.ReportAsync(CancellationToken.None);
+        Assert.Contains($"{house}--orphan", report.WithoutSource);
+        Assert.DoesNotContain($"{house}--sourced", report.WithoutSource);
+        Assert.Equal(0, report.MissingInV2);
+    }
 }

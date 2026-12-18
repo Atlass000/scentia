@@ -100,3 +100,23 @@ public interface IModuleHealth
 {
     Task<ModuleHealth> CheckAsync(CancellationToken ct);
 }
+
+public sealed record V2MigrationResult(int Scanned, int FragrancesAdded, int VariantsAdded, int BrandsAdded, int ProvenanceAdded, int WithoutSource);
+
+public sealed record QualityReport(
+    int V1Records,
+    int V2Records,
+    int MissingInV2,
+    IReadOnlyList<string> WithoutSource,
+    IReadOnlyList<IReadOnlyList<string>> DuplicateCandidates,
+    int RecordsWithUnmappedNotes,
+    int StaleCacheEntries);
+
+/// <summary>Implemented by Catalog: the v1 to v2 copy (F2) and the data-quality report the F2 gate needs.</summary>
+public interface ICatalogQuality
+{
+    /// <summary>Copies every v1 record into the v2 tables. Safe to run again: rows that exist are left alone.</summary>
+    Task<V2MigrationResult> MigrateToV2Async(CancellationToken ct);
+
+    Task<QualityReport> ReportAsync(CancellationToken ct);
+}

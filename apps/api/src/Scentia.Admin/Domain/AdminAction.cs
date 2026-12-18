@@ -19,6 +19,7 @@ public static class AdminActions
     public const string CatalogHide = "catalog.hide";
     public const string CatalogUnhide = "catalog.unhide";
     public const string CatalogEdit = "catalog.edit";
+    public const string CatalogMigrateV2 = "catalog.migrate_v2";
     public const string UserView = "user.view";
     public const string UserLock = "user.lock";
     public const string UserUnlock = "user.unlock";

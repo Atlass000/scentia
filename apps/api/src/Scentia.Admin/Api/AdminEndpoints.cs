@@ -51,6 +51,11 @@ public static class AdminEndpoints
                 : Results.Ok(new { changed = result.Changes.Select(c => c.Field) });
         });
 
+        group.MapGet("/catalog/quality", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.CatalogQualityAsync(ct)));
+
+        group.MapPost("/catalog/migrate-v2", async (ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            TryAdmin(user, out var adminId) ? Results.Ok(await admin.MigrateCatalogToV2Async(adminId, ct)) : Results.Unauthorized());
+
         group.MapGet("/users", async (string? query, int? page, AdminService admin, CancellationToken ct) =>
             Results.Ok(await admin.SearchUsersAsync(query, page ?? 1, ct)));
 
