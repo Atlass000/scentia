@@ -26,6 +26,8 @@ public static class LibraryModule
         services.AddScoped<IUserPlan, UserPlanProvider>();
         services.AddScoped<TasteService>();
         services.AddScoped<ISearchGate, SearchGate>();
+        // Data Protection itself is registered once by the host (Identity module: shared, encrypted key ring).
+        services.AddSingleton<IVisitorAllowanceToken, DataProtectionVisitorAllowanceToken>();
         services.AddScoped<LibraryService>();
         services.AddScoped<IModuleHealth, LibraryHealth>();
         services.AddScoped<IRetentionTask, LibraryRetention>();
