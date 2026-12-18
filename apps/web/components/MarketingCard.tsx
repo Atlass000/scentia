@@ -31,7 +31,7 @@ export function MarketingCard() {
   return (
     <Container narrow>
       <section aria-labelledby="marketing-h" className="mt-2">
-        <h2 id="marketing-h" className="text-xl font-semibold">{t('account.marketing.title')}</h2>
+        <h2 id="marketing-h" className="display-section">{t('account.marketing.title')}</h2>
         {error && <div className="mt-2"><Alert kind="error">{error}</Alert></div>}
         <label className="mt-2 flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1 size-5 shrink-0" checked={optIn} onChange={(e) => change(e.target.checked)} />

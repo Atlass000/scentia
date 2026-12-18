@@ -47,13 +47,13 @@ export default function PricingPage() {
 
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('pricing.title')}</h1>
+      <h1 className="display-page">{t('pricing.title')}</h1>
       <p className="mt-2 text-muted">{t('pricing.intro')}</p>
       {error && <div className="mt-4"><Alert kind="error">{error}</Alert></div>}
       <ul className="mt-6 grid gap-4 sm:grid-cols-3">
         {plans.map((p) => (
-          <li key={p.code} className="flex flex-col rounded-control border border-line bg-surface-raised p-4" data-plan={p.code}>
-            <h2 className="text-xl font-semibold">{t(`plan.${p.code}` as 'plan.free')}</h2>
+          <li key={p.code} className="flex flex-col border-t border-line py-4" data-plan={p.code}>
+            <h2 className="display-section">{t(`plan.${p.code}` as 'plan.free')}</h2>
             <p className="mt-2 flex-1 text-sm">{t(p.limits)}</p>
             {current === p.code ? (
               <p className="mt-4 text-sm font-medium">{t('pricing.current')}</p>
@@ -76,7 +76,7 @@ export default function PricingPage() {
           </li>
         ))}
       </ul>
-      <section aria-labelledby="renewal-h" className="mt-6 rounded-control border border-line bg-surface-raised p-4">
+      <section aria-labelledby="renewal-h" className="mt-6 border-t border-line py-4">
         <h2 id="renewal-h" className="text-base font-semibold">{t('pricing.renewal.title')}</h2>
         <ul className="mt-2 list-disc ps-5 text-sm">
           <li>{t('pricing.renewal.auto')}</li>

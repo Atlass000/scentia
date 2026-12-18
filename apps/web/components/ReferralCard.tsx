@@ -63,7 +63,7 @@ export function ReferralCard() {
   return (
     <Container narrow>
       <section aria-labelledby="ref-h" className="mt-8">
-        <h2 id="ref-h" className="text-xl font-semibold">{t('referral.title')}</h2>
+        <h2 id="ref-h" className="display-section">{t('referral.title')}</h2>
         <p className="mt-2 text-sm">{t('referral.intro', { days: ref.rewardDays })}</p>
         <p className="mt-3 text-sm">
           {t('referral.yourCode')} <strong data-testid="ref-code" className="font-mono text-base tracking-widest">{ref.code}</strong>

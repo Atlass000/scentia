@@ -4,10 +4,10 @@ import type { ButtonHTMLAttributes, ComponentProps } from 'react';
 type Variant = 'primary' | 'secondary';
 
 const base =
-  'inline-flex min-h-11 items-center justify-center rounded-control px-4 py-2 font-medium transition-colors disabled:opacity-50';
+  'label-caps inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2 transition-colors duration-200 disabled:opacity-50';
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-brand-fg hover:opacity-90',
-  secondary: 'border border-line-strong bg-surface-raised text-ink hover:bg-surface',
+  primary: 'bg-brand text-brand-fg hover:bg-accent',
+  secondary: 'border border-line-strong bg-transparent text-ink hover:border-ink hover:text-accent',
 };
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {

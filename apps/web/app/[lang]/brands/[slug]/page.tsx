@@ -36,7 +36,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
   if (!data) notFound();
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{data.brand.name}</h1>
+      <h1 className="display-page">{data.brand.name}</h1>
       <CatalogList data={data.fragrances} lang={lang} pageHref={(p) => `/${lang}/brands/${slug}?page=${p}`} />
     </Container>
   );

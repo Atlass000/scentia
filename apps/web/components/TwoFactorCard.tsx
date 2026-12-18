@@ -39,7 +39,7 @@ export function TwoFactorCard() {
   return (
     <Container narrow>
       <section aria-labelledby="tf-h" className="mt-2">
-        <h2 id="tf-h" className="text-xl font-semibold">{t('account.twoFactor.title')}</h2>
+        <h2 id="tf-h" className="display-section">{t('account.twoFactor.title')}</h2>
         <p className="mt-1 text-sm">{t('account.twoFactor.on', { count: status.recoveryCodesLeft })}</p>
         {codes && (
           <div className="mt-3 flex flex-col gap-2">

@@ -7,13 +7,13 @@ export function TextField({ label, hint, className = '', ...input }: Props) {
   const hintId = `${id}-hint`;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+      <label htmlFor={id} className="label-caps text-muted">
         {label}
       </label>
       <input
         id={id}
         aria-describedby={hint ? hintId : undefined}
-        className={`min-h-11 rounded-control border border-line-strong bg-surface-raised px-3 py-2 text-base text-ink ${className}`}
+        className={`min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base text-ink focus:border-ink ${className}`}
         {...input}
       />
       {hint && (

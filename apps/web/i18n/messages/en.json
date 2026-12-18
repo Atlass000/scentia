@@ -460,6 +460,7 @@
   "scene.bottleFinder": "Finder",
   "scene.bottleCatalog": "Catalog",
   "fragrance.sceneNotes": "Notes: {notes}",
+  "fragrance.sceneFlower": "Flower note: {note}",
   "fragrance.sceneActions": "Save, compare, read the source",
   "fragrance.toSimilar": "See similar fragrances",
   "fragrance.toSources": "Where the information comes from"

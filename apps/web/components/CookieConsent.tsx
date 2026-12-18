@@ -36,7 +36,7 @@ export function CookieConsent() {
   return (
     <section
       aria-labelledby="cookie-h"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line-strong bg-surface-raised p-4 shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line-strong bg-surface-raised p-4"
     >
       <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm">

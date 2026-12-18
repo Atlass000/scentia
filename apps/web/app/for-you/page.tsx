@@ -22,7 +22,7 @@ export default function ForYouPage() {
 
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('foryou.title')}</h1>
+      <h1 className="display-page">{t('foryou.title')}</h1>
       <p className="mt-2 max-w-prose text-muted">{t('foryou.intro')}</p>
       <TastePanel onSaved={() => setRefresh((n) => n + 1)} />
       <ForYou refresh={refresh} />

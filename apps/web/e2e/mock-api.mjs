@@ -22,6 +22,16 @@ const fragrances = {
     accords: [{ name: 'woody', strength: 100 }, { name: 'smoky', strength: 70 }],
     sources: [{ source: 'scento', url: 'https://www.scento.com/perfumes/tom-ford-oud-wood', attribution: 'Data: Scento (scento.com)', license: 'x' }],
   },
+  ...Object.fromEntries([
+    ['demo--rose', 'Rose Study', 'Floral', ['Bergamot'], ['Rose', 'Jasmine'], ['Musk']],
+    ['demo--jasmine', 'Jasmine Study', 'Floral', ['Pear'], ['Jasmine'], ['Amber']],
+    ['demo--lily', 'Lily Study', 'Fresh', ['Lemon'], ['Lily', 'Iris'], ['Cedar']],
+    ['demo--lavender', 'Lavender Study', 'Aromatic', ['Lavender'], ['Sage'], ['Tonka']],
+  ].map(([id, name, family, top, heart, base]) => [id, {
+    id, name, house: 'Demo House', year: 2020, concentration: 'Eau de Parfum', gender: 'unisex', category: 'niche', family,
+    description: 'Fixture.', perfumers: [], notes: pyramid(top, heart, base, []), accords: [{ name: 'floral', strength: 90 }],
+    sources: [{ source: 'scento', url: 'https://www.scento.com/perfumes/demo', attribution: 'Data: Scento (scento.com)', license: 'x' }],
+  }])),
   'evil--xss': {
     id: 'evil--xss', name: '<img src=x onerror="window.__pwned=1">Evil', house: '<script>window.__pwned=1</script>', year: null,
     concentration: null, gender: null, category: null, family: null,

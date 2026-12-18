@@ -460,6 +460,7 @@
   "scene.bottleFinder": "Bulucu",
   "scene.bottleCatalog": "Katalog",
   "fragrance.sceneNotes": "Notalar: {notes}",
+  "fragrance.sceneFlower": "Çiçek notası: {note}",
   "fragrance.sceneActions": "Kaydet, karşılaştır, kaynağı oku",
   "fragrance.toSimilar": "Benzer parfümleri gör",
   "fragrance.toSources": "Bilginin geldiği yerler"

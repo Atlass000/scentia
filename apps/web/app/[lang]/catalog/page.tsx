@@ -46,7 +46,7 @@ export default async function CatalogPage({ params, searchParams }: Props) {
 
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('catalog.title')}</h1>
+      <h1 className="display-page">{t('catalog.title')}</h1>
       <p className="mt-2 text-muted">{t('catalog.description')}</p>
       <form role="search" action={`/${lang}/catalog`} method="get" className="mt-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">

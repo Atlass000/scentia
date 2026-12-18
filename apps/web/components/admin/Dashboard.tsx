@@ -30,10 +30,10 @@ export function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">{t('admin.nav.dashboard')}</h1>
+      <h1 className="display-page">{t('admin.nav.dashboard')}</h1>
 
       <section aria-labelledby="health-h">
-        <h2 id="health-h" className="text-xl font-semibold">{t('admin.health')}</h2>
+        <h2 id="health-h" className="display-section">{t('admin.health')}</h2>
         <p className="mt-2"><Alert kind={d.healthy ? 'success' : 'error'}>{d.healthy ? t('admin.health.ok') : t('admin.health.bad')}</Alert></p>
         <table className="mt-3 w-full text-left text-sm">
           <caption className="sr-only">{t('admin.health')}</caption>
@@ -52,7 +52,7 @@ export function Dashboard() {
       </section>
 
       <section aria-labelledby="num-h">
-        <h2 id="num-h" className="text-xl font-semibold">{t('admin.numbers')}</h2>
+        <h2 id="num-h" className="display-section">{t('admin.numbers')}</h2>
         <ul className="mt-2 space-y-1 text-sm">
           <li>{t('admin.users.line', { total: d.users.total, confirmed: d.users.confirmed, locked: d.users.locked })}</li>
           <li>{t('admin.fragrances.line', { published: d.fragrances.published, hidden: d.fragrances.hidden })}</li>
@@ -61,7 +61,7 @@ export function Dashboard() {
       </section>
 
       <section aria-labelledby="sub-h">
-        <h2 id="sub-h" className="text-xl font-semibold">{t('admin.subscriptions')}</h2>
+        <h2 id="sub-h" className="display-section">{t('admin.subscriptions')}</h2>
         {d.subscriptions.length === 0 ? (
           <p className="mt-2 text-sm">{t('admin.none')}</p>
         ) : (

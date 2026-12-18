@@ -38,7 +38,7 @@ export default function TwoFactorPage() {
   return (
     <Container narrow>
       <div className="flex flex-col gap-6">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('twoFactor.verify.title')}</h1>
+        <h1 className="display-page">{t('twoFactor.verify.title')}</h1>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <p className="text-muted">{useRecovery ? t('twoFactor.verify.recoveryIntro') : t('twoFactor.verify.intro')}</p>
           <TextField
