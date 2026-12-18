@@ -10,8 +10,8 @@ export function FlowerPhoto({ slug, className = '' }: { slug: string; className?
           key={n}
           src={`/flowers/${slug}-${n}.jpg`}
           alt=""
-          width={312}
-          height={312}
+          width={800}
+          height={800}
           unoptimized
           loading="lazy"
           fetchPriority="low"

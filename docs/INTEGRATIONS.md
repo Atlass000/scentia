@@ -62,6 +62,6 @@ Anthropic (Claude API) is **no longer used** (removed in phase 2; search is our 
 | Asset | Source | Licence | Where |
 |---|---|---|---|
 | Bodoni Moda 400 (upright and italic, Latin and Latin Extended) | copied from the npm package `@fontsource/bodoni-moda` into `apps/web/app/fonts/` (self-hosted, no run-time call to a font service) | SIL Open Font License 1.1 (`apps/web/app/fonts/OFL.txt`) | headings and wordmark, `apps/web/app/layout.tsx` (`next/font/local`, small Latin faces preloaded) |
-| Flower photographs, 24 flowers x 4 stages (bud to bloom), `apps/web/public/flowers/` | supplied by the owner (Atlas) as `Scentia-Cicekler.zip` on 2026-12-18; author, tool and licence to be confirmed by the owner | owner-confirmed rights needed before launch | fragrance page scene, `components/scene/FlowerPhoto.tsx` |
+| Flower pictures, 27 flowers x 4 stages (bud to bloom), `apps/web/public/flowers/` (800 px) | supplied by the owner (Atlas) as `Scentia-27-1000px.zip` on 2026-12-19. Per its README they are AI-generated illustrations made for this project, not photographs or a CC0 archive; no third-party photos; no exclusive-rights or copyright guarantee; not for botanical identification. Most were upscaled from about 313 px sources | owner to confirm the tool's terms allow commercial use before launch | fragrance page scene (`components/scene/FlowerPhoto.tsx`); the page labels them as an illustration |
 
 Photographs and motion clips (redesign step 2 onwards) are listed here with author, source link and licence before they are used.

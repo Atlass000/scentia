@@ -26,22 +26,20 @@ const photos: { slug: string; pattern: RegExp }[] = [
   { slug: 'hibiskus', pattern: /hibiscus|hibiskus/i },
   { slug: 'kamelya', pattern: /camellia|kamelya/i },
   { slug: 'kiraz-cicegi', pattern: /cherry blossom|sakura|kiraz çiçeği/i },
+  { slug: 'sardunya', pattern: /geranium|sardunya/i },
+  { slug: 'ylang-ylang', pattern: /ylang|ilang/i },
+  { slug: 'tuberoz', pattern: /tuberose|tüberoz|tuberoz/i },
   { slug: 'frangipani', pattern: /frangipani|plumeria|tiare/i },
-];
-
-// Drawings for flower notes that have no photo set yet.
-const drawings: { kind: FlowerKind; pattern: RegExp }[] = [
-  { kind: 'five', pattern: /geranium|ylang|sardunya/i },
-  { kind: 'six', pattern: /tuberose|tüberoz|tuberoz/i },
 ];
 
 export type DominantFlower = { name: string; photo: string | null; kind: FlowerKind };
 
+// Flower notes with no photo set fall back to the drawn flowers in Dahlia.tsx (none right now).
+
 function lookup(name: string): { photo: string | null; kind: FlowerKind } | null {
   const photo = photos.find((p) => p.pattern.test(name));
   if (photo) return { photo: photo.slug, kind: 'dahlia' };
-  const drawing = drawings.find((d) => d.pattern.test(name));
-  return drawing ? { photo: null, kind: drawing.kind } : null;
+  return null;
 }
 
 // The dominant flower note of a fragrance: highest weight among its flower notes (top 1, heart 2, base 3), ties by name.
