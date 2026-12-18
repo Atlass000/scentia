@@ -1,0 +1,17 @@
+# Sections for GitHub's generated release notes (labels come from the labeler and Dependabot).
+changelog:
+  exclude:
+    authors: [dependabot]
+  categories:
+    - title: Security
+      labels: [security]
+    - title: API
+      labels: [api]
+    - title: Web
+      labels: [web]
+    - title: Infrastructure and CI
+      labels: [infra, ci]
+    - title: Documentation
+      labels: [docs]
+    - title: Other changes
+      labels: ['*']

@@ -6,6 +6,7 @@ Versioning: [Semantic Versioning](https://semver.org/) (see "Versioning" in `doc
 ## [Unreleased]
 
 ### Added
+- GitHub automation: zizmor and actionlint for workflows, CodeQL for Actions with `security-extended`, Trivy config scan, PR labeler, release-note categories, Dependabot for compose files with cooldown and labels, `CONTRIBUTING.md`, `docs/GITHUB_AUTOMATION.md`; every action pinned to a commit SHA and checkout without stored credentials.
 - ADR-021 to ADR-029 (2027 roadmap proposals, waiting for owner confirmation) in `docs/DECISIONS.md`.
 - `docs/security-gates/F1-base.md`, STRIDE review F1 in `docs/THREAT_MODEL.md`, staging and restore-drill sections in `docs/RUNBOOK.md`.
 

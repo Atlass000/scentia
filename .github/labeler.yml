@@ -1,0 +1,27 @@
+# Labels added to pull requests by path (.github/workflows/labeler.yml).
+api:
+  - changed-files:
+      - any-glob-to-any-file: apps/api/**
+web:
+  - changed-files:
+      - any-glob-to-any-file: apps/web/**
+infra:
+  - changed-files:
+      - any-glob-to-any-file: infra/**
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '*.md']
+ci:
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/security-gates/**
+          - docs/THREAT_MODEL.md
+          - docs/SECURITY_*.md
+          - SECURITY.md
+          - apps/api/src/Scentia.Identity/**
+privacy:
+  - changed-files:
+      - any-glob-to-any-file: docs/DATA_PRIVACY.md

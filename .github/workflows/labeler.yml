@@ -1,0 +1,24 @@
+name: Labeler
+
+# Adds area labels (api, web, infra, docs, ci, security, privacy) to pull requests by path.
+# Runs on pull_request (not pull_request_target) and never checks out PR code.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Label by path
+    # Dependabot and fork PRs get a read-only token; they are labelled by Dependabot's own config.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true
