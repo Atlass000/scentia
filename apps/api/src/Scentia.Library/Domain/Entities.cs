@@ -34,3 +34,20 @@ public sealed class AnonymousUsage
     public DateOnly Day { get; set; }
     public int Count { get; set; }
 }
+
+/// <summary>
+/// What a user told us they like (F4). Only ids from our own vocabulary, never free text. Paid plans only.
+/// Personal data: exported with the account data and erased with the account or on request.
+/// </summary>
+public sealed class TasteProfile
+{
+    public Guid UserId { get; set; }
+    public List<string> LikedNotes { get; set; } = [];
+    public List<string> AvoidedNotes { get; set; } = [];
+    public List<string> LikedFamilies { get; set; } = [];
+    public string? Strength { get; set; }
+    public List<string> Seasons { get; set; } = [];
+    /// <summary>The five option ids of the last quiz, so it can be shown again prefilled. Empty when no quiz was taken.</summary>
+    public List<string> QuizAnswers { get; set; } = [];
+    public DateTimeOffset UpdatedAt { get; set; }
+}

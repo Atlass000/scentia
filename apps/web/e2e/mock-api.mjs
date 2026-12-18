@@ -130,10 +130,32 @@ createServer((request, response) => {
     }
     if (url.pathname === '/api/v1/me/recommendations') {
       return json(response, 200, {
-        results: user.favorites.size === 0 ? [] : [{
-          score: 0.7, sharedNoteIds: ['coffee'], becauseOf: [{ id: 'tom-ford--oud-wood', name: 'Oud Wood' }], fragrance: fragrances['evil--xss'],
+        results: user.favorites.size === 0 && !user.taste ? [] : [{
+          score: 0.7, sharedNoteIds: ['coffee'], becauseOf: [{ id: 'tom-ford--oud-wood', name: 'Oud Wood' }],
+          reasons: [
+            ...(user.taste ? [{ code: 'liked_note', ids: user.taste.likedNotes.slice(0, 1), estimated: false }, { code: 'matches_strength', ids: ['strong'], estimated: true }] : []),
+            { code: 'shared_notes', ids: ['coffee'], estimated: false },
+            { code: 'similar_to_favorite', ids: ['tom-ford--oud-wood'], estimated: false },
+          ],
+          fragrance: fragrances['evil--xss'],
         }],
       });
+    }
+    if (url.pathname === '/api/v1/me/taste/quiz' && request.method === 'POST') {
+      return readJson((body) => {
+        const a = body.answers;
+        if (!Array.isArray(a) || a.length !== 5) return json(response, 400, { title: 'Five answers are needed.', status: 400 });
+        const woody = String(a[2]).includes('woody');
+        json(response, 200, { likedNotes: woody ? ['cedarwood'] : ['rose'], avoidedNotes: a[3] === 'none' ? [] : ['vanilla'], likedFamilies: woody ? ['woody'] : ['floral'], strength: a[4], seasons: a[1] === 'any' ? [] : [a[1]] });
+      });
+    }
+    if (url.pathname === '/api/v1/me/taste') {
+      if (request.method === 'GET') return json(response, 200, { profile: user.taste ? { ...user.taste, quizAnswers: [], updatedAt: '2026-12-18T00:00:00Z' } : null, canSave: !!user.plan });
+      if (request.method === 'DELETE') { sessions.get(user.id).taste = undefined; response.writeHead(204).end(); return; }
+      if (request.method === 'PUT') {
+        if (!user.plan) return json(response, 403, { title: 'A paid plan is needed to save a taste profile.', status: 403, code: 'plan_required' });
+        return readJson((body) => { sessions.get(user.id).taste = { likedNotes: body.likedNotes ?? [], avoidedNotes: body.avoidedNotes ?? [], likedFamilies: body.likedFamilies ?? [], strength: body.strength ?? null, seasons: body.seasons ?? [] }; json(response, 200, { ...sessions.get(user.id).taste, quizAnswers: [], updatedAt: '2026-12-18T00:00:00Z' }); });
+      }
     }
     if (url.pathname === '/api/v1/me/usage') {
       return json(response, 200, { plan: 'free', dailyLimit: 3, usedToday: 1, monthlyLimit: 15, usedThisMonth: 4, favoritesLimit: 5, favoritesCount: user.favorites.size });

@@ -25,7 +25,10 @@ public sealed record FragranceDto(
 /// <summary><c>Intensity</c> and <c>SeasonsEstimated</c> are derived by a fixed rule (see Estimates) and must be shown as estimates; null/empty when unknown.</summary>
 public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance, string? Intensity, IReadOnlyList<string> SeasonsEstimated);
 
-public sealed record RecommendationDto(double Score, IReadOnlyList<string> SharedNoteIds, IReadOnlyList<BecauseDto> BecauseOf, FragranceDto Fragrance);
+public sealed record ReasonDto(string Code, IReadOnlyList<string> Ids, bool Estimated);
+
+public sealed record RecommendationDto(
+    double Score, IReadOnlyList<string> SharedNoteIds, IReadOnlyList<BecauseDto> BecauseOf, IReadOnlyList<ReasonDto> Reasons, FragranceDto Fragrance);
 
 public sealed record BecauseDto(string Id, string Name);
 
@@ -221,7 +224,8 @@ public static partial class CatalogEndpoints
             return Results.Ok(new
             {
                 results = items.Select(r => new RecommendationDto(
-                    r.Score, r.SharedNoteIds, r.BecauseOf.Select(b => new BecauseDto(b.Id, b.Name)).ToList(), ToDto(r.Fragrance, vocabulary, language))).ToList(),
+                    r.Score, r.SharedNoteIds, r.BecauseOf.Select(b => new BecauseDto(b.Id, b.Name)).ToList(),
+                    r.Reasons.Select(x => new ReasonDto(x.Code, x.Ids, x.Estimated)).ToList(), ToDto(r.Fragrance, vocabulary, language))).ToList(),
             });
         }).RequireRateLimiting(MePolicy);
 

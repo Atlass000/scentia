@@ -23,4 +23,8 @@
     <ProjectReference Include="../../src/Scentia.Admin/Scentia.Admin.csproj" />
     <ProjectReference Include="../../src/Scentia.Contracts/Scentia.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Golden\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

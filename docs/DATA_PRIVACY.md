@@ -14,6 +14,7 @@ Not legal advice.
 | Favorites | `users/{uid}/favorites` | Core feature | user | user removes it, account deletion |
 | Search history (chosen notes, results) | `users/{uid}/searches` | History feature | user | account deletion |
 | Taste profile for "For you" | not stored | Recommendations | computed from the user's favorites on each request and discarded; covered by the favorites export and erase |
+| Stored taste profile (F4, paid plans) | PostgreSQL `library.taste_profiles` | Personalised recommendations | liked and avoided note ids, liked scent families, strength, seasons and the five last quiz option ids (ids from our own vocabulary only, no free text); in the data export; deleted by the user (`DELETE /api/v1/me/taste`) or with the account |
 | Plan, expiry, usage counters | `users/{uid}` | Billing, fair use | server | account deletion |
 | Stripe customer/subscription id | `users/{uid}` | Billing | server | account deletion (Stripe keeps its own records) |
 | Referral code / who referred whom | `referrals/{uid}`, `users/{uid}` | Rewards | server | account deletion |

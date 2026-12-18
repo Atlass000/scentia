@@ -104,3 +104,22 @@ public interface IFavoriteSource
 {
     Task<IReadOnlyList<string>> GetFavoriteIdsAsync(Guid userId, int max, CancellationToken cancellationToken);
 }
+
+/// <summary>Implemented by Catalog: the fixed list of note and scent-family ids, so other modules can validate ids without referencing Catalog.</summary>
+public interface INoteVocabulary
+{
+    bool IsNote(string id);
+
+    bool IsFamily(string id);
+}
+
+/// <summary>What a user said they like and avoid (their stored taste profile). Ids come from the fixed note and family vocabulary.</summary>
+public sealed record TastePreferences(
+    IReadOnlyList<string> LikedNotes, IReadOnlyList<string> AvoidedNotes, IReadOnlyList<string> LikedFamilies,
+    string? Strength, IReadOnlyList<string> Seasons);
+
+/// <summary>Implemented by Library: the stored taste profile of a user, or null when there is none. Readable after a plan downgrade.</summary>
+public interface ITasteSource
+{
+    Task<TastePreferences?> GetAsync(Guid userId, CancellationToken cancellationToken);
+}

@@ -13,8 +13,10 @@ public sealed class LibraryUserData(ILibraryStore store) : IUserDataExporter, IU
         var favorites = await store.ListFavoritesAsync(userId, int.MaxValue, ct);
         var history = await store.ListHistoryAsync(userId, ct);
         var usage = await store.ListUsageAsync(userId, ct);
+        var taste = await store.GetTasteAsync(userId, ct);
         return new
         {
+            tasteProfile = taste is null ? null : new { taste.LikedNotes, taste.AvoidedNotes, taste.LikedFamilies, taste.Strength, taste.Seasons, taste.QuizAnswers, taste.UpdatedAt },
             favorites = favorites.Select(f => new { f.FragranceId, f.SavedAt }),
             searchHistory = history.Select(h => new { h.CreatedAt, h.NoteIds, h.Preference, h.ResultIds }),
             dailySearchCounts = usage.Select(u => new { day = u.Day.ToString("yyyy-MM-dd"), u.Count }),
