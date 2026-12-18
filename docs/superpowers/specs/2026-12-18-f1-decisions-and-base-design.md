@@ -1,6 +1,6 @@
 # F1 · Decisions and engineering base (design)
 
-Status: **proposal, waiting for owner approval** (the nine decisions only; the engineering items below are safe to build now).
+Status: **approved by owner 2026-12-18** (the nine decisions only; the engineering items below are safe to build now).
 Source: "Scentia Yol Haritası 2027", phase F1 (4-31 Jan 2027). Owner request 2026-12-18: go through F1-F9 in order.
 
 ## What already exists (M1-M6)
