@@ -13,6 +13,13 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
     public DbSet<Accord> Accords => Set<Accord>();
     public DbSet<SourceRef> FragranceSources => Set<SourceRef>();
     public DbSet<SourceCacheEntry> SourceCache => Set<SourceCacheEntry>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Series> SeriesLines => Set<Series>();
+    public DbSet<FragranceV2> FragrancesV2 => Set<FragranceV2>();
+    public DbSet<Variant> Variants => Set<Variant>();
+    public DbSet<Offer> Offers => Set<Offer>();
+    public DbSet<Provenance> Provenances => Set<Provenance>();
+    public DbSet<FragranceAlias> Aliases => Set<FragranceAlias>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -76,6 +83,94 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             c.HasKey(x => x.Key);
             c.Property(x => x.Key).HasMaxLength(400);
             c.HasIndex(x => x.ExpiresAt);
+        });
+
+        builder.Entity<Brand>(b =>
+        {
+            b.ToTable("brands");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasMaxLength(120);
+            b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Country).HasMaxLength(60);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        });
+
+        builder.Entity<Series>(sr =>
+        {
+            sr.ToTable("series");
+            sr.HasKey(x => x.Id);
+            sr.Property(x => x.Id).HasMaxLength(200);
+            sr.Property(x => x.BrandId).HasMaxLength(120).IsRequired();
+            sr.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            sr.HasOne<Brand>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<FragranceV2>(f =>
+        {
+            f.ToTable("fragrances_v2");
+            f.HasKey(x => x.Id);
+            f.Property(x => x.Id).HasMaxLength(200);
+            f.Property(x => x.BrandId).HasMaxLength(120).IsRequired();
+            f.Property(x => x.SeriesId).HasMaxLength(200);
+            f.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            f.Property(x => x.Family).HasMaxLength(60);
+            f.Property(x => x.Description).HasMaxLength(2000);
+            f.Property(x => x.Gender).HasConversion<string>().HasMaxLength(16);
+            f.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
+            f.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            f.HasIndex(x => x.BrandId);
+            f.HasIndex(x => x.Status);
+            f.HasOne<Brand>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);
+            f.HasOne<Series>().WithMany().HasForeignKey(x => x.SeriesId).OnDelete(DeleteBehavior.SetNull);
+            f.HasMany(x => x.Variants).WithOne().HasForeignKey(v => v.FragranceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Variant>(v =>
+        {
+            v.ToTable("variants");
+            v.HasKey(x => x.Id);
+            v.Property(x => x.Id).HasMaxLength(260);
+            v.Property(x => x.FragranceId).HasMaxLength(200).IsRequired();
+            v.Property(x => x.Concentration).HasMaxLength(60);
+            v.Property(x => x.Edition).HasMaxLength(100);
+            v.Property(x => x.Gtin).HasMaxLength(14);
+            v.HasIndex(x => x.Gtin);
+        });
+
+        builder.Entity<Offer>(o =>
+        {
+            o.ToTable("offers");
+            o.HasKey(x => x.Id);
+            o.Property(x => x.Id).HasMaxLength(100);
+            o.Property(x => x.VariantId).HasMaxLength(260).IsRequired();
+            o.Property(x => x.Seller).HasMaxLength(100).IsRequired();
+            o.Property(x => x.Url).HasMaxLength(500).IsRequired();
+            o.Property(x => x.Price).HasPrecision(12, 2);
+            o.Property(x => x.Currency).HasMaxLength(3);
+            o.HasOne<Variant>().WithMany().HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Provenance>(p =>
+        {
+            p.ToTable("provenance");
+            p.HasKey(x => x.Id);
+            p.Property(x => x.Entity).HasMaxLength(32).IsRequired();
+            p.Property(x => x.EntityId).HasMaxLength(260).IsRequired();
+            p.Property(x => x.Field).HasMaxLength(60).IsRequired();
+            p.Property(x => x.Source).HasMaxLength(32).IsRequired();
+            p.Property(x => x.SourceId).HasMaxLength(100);
+            p.Property(x => x.Url).HasMaxLength(500);
+            p.Property(x => x.License).HasMaxLength(200).IsRequired();
+            p.HasIndex(x => new { x.Entity, x.EntityId, x.Field });
+        });
+
+        builder.Entity<FragranceAlias>(a =>
+        {
+            a.ToTable("fragrance_aliases");
+            a.HasKey(x => x.FromId);
+            a.Property(x => x.FromId).HasMaxLength(200);
+            a.Property(x => x.IntoId).HasMaxLength(200).IsRequired();
+            a.HasIndex(x => x.IntoId);
         });
     }
 }

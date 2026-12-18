@@ -100,3 +100,40 @@ public interface IModuleHealth
 {
     Task<ModuleHealth> CheckAsync(CancellationToken ct);
 }
+
+public sealed record V2MigrationResult(int Scanned, int FragrancesAdded, int VariantsAdded, int BrandsAdded, int ProvenanceAdded, int WithoutSource);
+
+public sealed record QualityReport(
+    int V1Records,
+    int V2Records,
+    int MissingInV2,
+    IReadOnlyList<string> WithoutSource,
+    IReadOnlyList<IReadOnlyList<string>> DuplicateCandidates,
+    int RecordsWithUnmappedNotes,
+    int StaleCacheEntries);
+
+/// <summary>Implemented by Catalog: the v1 to v2 copy (F2) and the data-quality report the F2 gate needs.</summary>
+public interface ICatalogQuality
+{
+    /// <summary>Copies every v1 record into the v2 tables. Safe to run again: rows that exist are left alone.</summary>
+    Task<V2MigrationResult> MigrateToV2Async(CancellationToken ct);
+
+    Task<QualityReport> ReportAsync(CancellationToken ct);
+}
+
+public sealed record ReviewRow(string Id, string Name, string Brand, string Status, DateTimeOffset UpdatedAt);
+
+public enum ReviewOutcome { Ok, NotFound, InvalidTransition, SameRecord }
+
+/// <summary>Implemented by Catalog: the draft, in review, published workflow and merging of duplicates (F2).</summary>
+public interface ICatalogReview
+{
+    /// <summary>Records in one status (draft, in_review, published, hidden), oldest change first.</summary>
+    Task<PageOf<ReviewRow>> ListAsync(string status, int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Moves a record to a new status. Allowed: draft to in_review, in_review to published or back to draft, published or draft to hidden, hidden to draft.</summary>
+    Task<ReviewOutcome> SetStatusAsync(string id, string target, CancellationToken ct);
+
+    /// <summary>Folds a duplicate into another record: variants and provenance move, the duplicate is hidden and its id points to the target.</summary>
+    Task<ReviewOutcome> MergeAsync(string duplicateId, string targetId, CancellationToken ct);
+}

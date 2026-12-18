@@ -36,6 +36,9 @@ integrity checked in the application).
 | `fragrance_sources` | `fragrance_id`, `source`, `source_id`, `url`, `attribution`, `license`, `fetched_at` |
 | `unmapped_notes` | `fragrance_id`, `name` (not shown to users) |
 | `source_cache` | `key` pk, `catalog_ids` uuid/text[], `expires_at` |
+
+> F2 slice 1 (migration `CatalogModelV2`, expand step, nothing reads these yet): `brands`, `series`, `fragrances_v2`, `variants`, `offers` (empty until F7)
+> and `provenance` (one row per sourced field). Design: `docs/superpowers/specs/2026-12-18-f2-data-model-v2-design.md`.
 | `submissions` | `id`, `user_id`, `name`, `house`, `year`, `notes` jsonb, `url`, `comment`, `status`, `reviewed_by`, `reviewed_at`, `review_note`, `catalog_id` |
 
 Search: `fragrance_notes` join grouped by fragrance with overlap score (exact tier match 3, same family 1, as in ADR-011).

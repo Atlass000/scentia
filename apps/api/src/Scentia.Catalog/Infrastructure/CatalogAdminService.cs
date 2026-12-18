@@ -93,6 +93,23 @@ public sealed class CatalogAdminService(CatalogDb db, TimeProvider clock) : ICat
         if (changes.Count > 0)
         {
             f.UpdatedAt = clock.GetUtcNow();
+
+            // Keep the v2 copy in step so the edit is not hidden when Catalog:ModelV2 is on.
+            var v2 = await db.FragrancesV2.SingleOrDefaultAsync(x => x.Id == f.Id, ct);
+            if (v2 is not null)
+            {
+                v2.Name = f.Name;
+                v2.Year = f.Year;
+                v2.Family = f.Family;
+                v2.Gender = f.Gender;
+                v2.Category = f.Category;
+                v2.Description = f.Description;
+                v2.UpdatedAt = f.UpdatedAt;
+                if (await db.Brands.SingleOrDefaultAsync(b => b.Id == v2.BrandId, ct) is { } brand) brand.Name = f.House;
+                var variant = await db.Variants.Where(v => v.FragranceId == f.Id).OrderBy(v => v.Id).FirstOrDefaultAsync(ct);
+                if (variant is not null) variant.Concentration = f.Concentration;
+            }
+
             await db.SaveChangesAsync(ct);
         }
 

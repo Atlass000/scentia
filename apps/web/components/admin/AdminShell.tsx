@@ -30,6 +30,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <nav aria-label={t('admin.nav')} className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-b border-line pb-3 text-sm">
         <Link href="/admin" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.dashboard')}</Link>
         <Link href="/admin/catalog" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.catalog')}</Link>
+        <Link href="/admin/review" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.review')}</Link>
         <Link href="/admin/users" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.users')}</Link>
         <Link href="/admin/audit" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.audit')}</Link>
       </nav>

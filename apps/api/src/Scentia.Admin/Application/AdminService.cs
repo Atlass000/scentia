@@ -24,7 +24,7 @@ public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, st
 
 /// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
 public sealed class AdminService(
-    ICatalogAdmin catalog, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
+    ICatalogAdmin catalog, ICatalogQuality quality, ICatalogReview review, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
     IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
 {
     public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
@@ -61,6 +61,31 @@ public sealed class AdminService(
 
         return result;
     }
+
+    public async Task<V2MigrationResult> MigrateCatalogToV2Async(Guid adminId, CancellationToken ct)
+    {
+        var result = await quality.MigrateToV2Async(ct);
+        await Record(adminId, AdminActions.CatalogMigrateV2, "catalog", "v2", JsonSerializer.Serialize(result), ct);
+        return result;
+    }
+
+    public Task<PageOf<ReviewRow>> ListReviewAsync(string status, int page, CancellationToken ct) => review.ListAsync(status, page, 25, ct);
+
+    public async Task<ReviewOutcome> SetReviewStatusAsync(Guid adminId, string id, string target, CancellationToken ct)
+    {
+        var outcome = await review.SetStatusAsync(id, target, ct);
+        if (outcome == ReviewOutcome.Ok) await Record(adminId, AdminActions.CatalogReviewStatus, "fragrance", id, JsonSerializer.Serialize(new { target }), ct);
+        return outcome;
+    }
+
+    public async Task<ReviewOutcome> MergeFragrancesAsync(Guid adminId, string duplicateId, string targetId, CancellationToken ct)
+    {
+        var outcome = await review.MergeAsync(duplicateId, targetId, ct);
+        if (outcome == ReviewOutcome.Ok) await Record(adminId, AdminActions.CatalogMerge, "fragrance", duplicateId, JsonSerializer.Serialize(new { into = targetId }), ct);
+        return outcome;
+    }
+
+    public Task<QualityReport> CatalogQualityAsync(CancellationToken ct) => quality.ReportAsync(ct);
 
     public Task<PageOf<AdminUserRow>> SearchUsersAsync(string? query, int page, CancellationToken ct) => users.SearchAsync(query, page, 25, ct);
 
