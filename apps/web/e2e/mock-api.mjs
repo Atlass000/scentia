@@ -26,6 +26,8 @@ const fragrances = {
     ['demo--rose', 'Rose Study', 'Floral', ['Bergamot'], ['Rose', 'Jasmine'], ['Musk']],
     ['demo--jasmine', 'Jasmine Study', 'Floral', ['Pear'], ['Jasmine'], ['Amber']],
     ['demo--lily', 'Lily Study', 'Fresh', ['Lemon'], ['Lily', 'Iris'], ['Cedar']],
+    ['demo--daisy', 'Daisy Study', 'Floral', ['Chamomile'], ['Daisy'], ['Musk']],
+    ['demo--lilac', 'Lilac Study', 'Floral', ['Pear'], ['Lilac'], ['Amber']],
     ['demo--lavender', 'Lavender Study', 'Aromatic', ['Lavender'], ['Sage'], ['Tonka']],
   ].map(([id, name, family, top, heart, base]) => [id, {
     id, name, house: 'Demo House', year: 2020, concentration: 'Eau de Parfum', gender: 'unisex', category: 'niche', family,

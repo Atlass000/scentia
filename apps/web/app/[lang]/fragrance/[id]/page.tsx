@@ -4,6 +4,7 @@ import { fragranceIdPattern, safeHref, type NoteDto } from '@/client/catalog';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { Bottle } from '@/components/scene/Bottle';
 import { BottleRing } from '@/components/scene/BottleRing';
+import { FlowerPhoto } from '@/components/scene/FlowerPhoto';
 import { Drift } from '@/components/scene/Drift';
 import { Dahlia } from '@/components/scene/Dahlia';
 import { dominantFlower } from '@/components/scene/flowerNote';
@@ -101,7 +102,8 @@ export default async function FragrancePage({ params }: Props) {
       <article>
         <section className={`${sceneClass(fragrance.family)} relative isolate overflow-hidden`}>
           {!flower && <Drift className="absolute left-1/2 top-[34%] -z-10 w-[190vw] max-w-none -translate-x-1/2 -translate-y-1/2 blur-2xl md:top-1/2 md:w-[min(120vw,1700px)]" />}
-          {flower && <Dahlia kind={flower.kind} className="absolute left-1/2 top-[34%] -z-10 w-[190vw] max-w-none -translate-x-1/2 -translate-y-1/2 md:top-1/2 md:w-[min(120vw,1700px)]" />}
+          {flower?.photo && <FlowerPhoto slug={flower.photo} className="absolute left-1/2 top-[34%] -z-10 aspect-square w-[min(100vw,80svh)] -translate-x-1/2 -translate-y-1/2 md:top-1/2" />}
+          {flower && !flower.photo && <Dahlia kind={flower.kind} className="absolute left-1/2 top-[34%] -z-10 w-[190vw] max-w-none -translate-x-1/2 -translate-y-1/2 md:top-1/2 md:w-[min(120vw,1700px)]" />}
           <div className="mx-auto grid max-w-[1600px] gap-8 px-5 py-10 md:min-h-[min(92svh,860px)] md:grid-cols-[1fr_auto_1fr] md:items-center md:px-[5%] md:py-8">
             <div className="relative order-2 mx-auto flex max-w-sm flex-col gap-4 md:order-1 md:mx-0">
               <p className="label-caps text-muted">{t('fragrance.by', { house: fragrance.house })}</p>
