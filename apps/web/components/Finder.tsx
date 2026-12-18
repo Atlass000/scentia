@@ -277,7 +277,7 @@ export function Finder({ families, notes }: NotesResponse) {
             </h2>
             <ol className="mt-3 space-y-3">
               {state.data.results.map((r) => (
-                <li key={r.fragrance.id} className="rounded-control border border-line bg-surface-raised p-4">
+                <li key={r.fragrance.id} className="border-t border-line py-4">
                   <Link href={`/${locale}/fragrance/${r.fragrance.id}`} className="text-lg font-medium underline underline-offset-4">
                     {r.fragrance.name}
                   </Link>

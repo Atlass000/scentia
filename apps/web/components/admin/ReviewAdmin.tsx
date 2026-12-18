@@ -65,7 +65,7 @@ export function ReviewAdmin() {
 
   return (
     <div>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('admin.nav.review')}</h1>
+      <h1 className="display-page">{t('admin.nav.review')}</h1>
       {msg && <div className="mt-3" role="status"><Alert kind={msg.kind}>{msg.text}</Alert></div>}
       <div className="mt-4 flex flex-col gap-1">
         <label htmlFor="review-status" className="text-sm font-medium">{t('admin.catalog.status')}</label>
@@ -96,13 +96,13 @@ export function ReviewAdmin() {
           <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => void load(p)} />
         </>
       )}
-      <h2 className="mt-8 text-xl font-semibold">{t('admin.review.mergeTitle')}</h2>
+      <h2 className="mt-8 display-section">{t('admin.review.mergeTitle')}</h2>
       <form onSubmit={(e) => void merge(e)} className="mt-2 flex flex-wrap items-end gap-3">
         <TextField label={t('admin.review.duplicateId')} value={mergeFrom} onChange={(e) => setMergeFrom(e.target.value)} maxLength={200} required />
         <TextField label={t('admin.review.targetId')} value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} maxLength={200} required />
         <Button type="submit">{t('admin.review.merge')}</Button>
       </form>
-      <h2 className="mt-8 text-xl font-semibold">{t('admin.review.qualityTitle')}</h2>
+      <h2 className="mt-8 display-section">{t('admin.review.qualityTitle')}</h2>
       <Button type="button" variant="secondary" onClick={() => void showQuality()}>{t('admin.review.qualityButton')}</Button>
       {quality && (
         <dl className="mt-3 grid max-w-md grid-cols-2 gap-y-1 text-sm">

@@ -61,6 +61,7 @@ Anthropic (Claude API) is **no longer used** (removed in phase 2; search is our 
 ## Fonts and images (redesign)
 | Asset | Source | Licence | Where |
 |---|---|---|---|
-| Cormorant Garamond (variable, upright and italic) | copied from the npm package `@fontsource-variable/cormorant-garamond` into `apps/web/app/fonts/` (self-hosted, no run-time call to a font service) | SIL Open Font License 1.1 | headings and wordmark, `apps/web/app/layout.tsx` (`next/font/local`, Latin face preloaded) |
+| Bodoni Moda 400 (upright and italic, Latin and Latin Extended) | copied from the npm package `@fontsource/bodoni-moda` into `apps/web/app/fonts/` (self-hosted, no run-time call to a font service) | SIL Open Font License 1.1 (`apps/web/app/fonts/OFL.txt`) | headings and wordmark, `apps/web/app/layout.tsx` (`next/font/local`, small Latin faces preloaded) |
+| Flower photographs, 24 flowers x 4 stages (bud to bloom), `apps/web/public/flowers/` | supplied by the owner (Atlas) as `Scentia-Cicekler.zip` on 2026-12-18; author, tool and licence to be confirmed by the owner | owner-confirmed rights needed before launch | fragrance page scene, `components/scene/FlowerPhoto.tsx` |
 
 Photographs and motion clips (redesign step 2 onwards) are listed here with author, source link and licence before they are used.

@@ -23,7 +23,7 @@ function Unsubscribe() {
   return (
     <Container narrow>
       <div className="flex flex-col gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('unsubscribe.title')}</h1>
+        <h1 className="display-page">{t('unsubscribe.title')}</h1>
         {state === 'done' ? (
           <Alert kind="success">{t('unsubscribe.done')}</Alert>
         ) : (

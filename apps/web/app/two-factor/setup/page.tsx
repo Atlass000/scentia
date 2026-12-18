@@ -51,7 +51,7 @@ export default function TwoFactorSetupPage() {
     return (
       <Container narrow>
         <div className="flex flex-col gap-4">
-          <h1 className="text-3xl font-semibold tracking-tight">{t('twoFactor.recovery.title')}</h1>
+          <h1 className="display-page">{t('twoFactor.recovery.title')}</h1>
           <Alert kind="info">{t('twoFactor.recovery.warning')}</Alert>
           <ul className="grid grid-cols-2 gap-2 rounded-control border border-line bg-surface-raised p-4 font-mono text-sm" data-testid="recovery-codes">
             {recovery.map((c) => <li key={c}>{c}</li>)}
@@ -74,7 +74,7 @@ export default function TwoFactorSetupPage() {
   return (
     <Container narrow>
       <div className="flex flex-col gap-6">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('twoFactor.setup.title')}</h1>
+        <h1 className="display-page">{t('twoFactor.setup.title')}</h1>
         <p className="text-muted">{t('twoFactor.setup.intro')}</p>
         {error && <Alert kind="error">{error}</Alert>}
         {!setup ? (

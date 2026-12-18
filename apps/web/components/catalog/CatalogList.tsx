@@ -13,7 +13,7 @@ export async function CatalogList({ data, lang, pageHref }: { data: CatalogPage;
       <p className="mt-4 text-sm text-muted">{t('catalog.count', { total: data.total })}</p>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {data.items.map((f) => (
-          <li key={f.id} className="rounded-control border border-line bg-surface-raised p-4">
+          <li key={f.id} className="border-t border-line py-4">
             <Link href={`/${lang}/fragrance/${f.id}`} className="inline-flex min-h-8 items-center font-medium underline-offset-4 hover:underline">{f.name}</Link>
             <p className="text-sm text-muted">
               <Link href={`/${lang}/brands/${f.brandSlug}`} className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">{f.brand}</Link>

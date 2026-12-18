@@ -32,7 +32,7 @@ export default async function FinderPage({ params }: { params: Promise<{ lang: s
   const { families, notes } = await getNotes(lang);
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('finder.title')}</h1>
+      <h1 className="display-page">{t('finder.title')}</h1>
       <Finder families={families} notes={notes} />
     </Container>
   );

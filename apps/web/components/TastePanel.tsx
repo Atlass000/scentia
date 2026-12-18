@@ -129,9 +129,9 @@ export function TastePanel({ onSaved }: { onSaved: () => void }) {
     );
 
   return (
-    <section aria-labelledby="taste-title" className="mt-6 space-y-5 rounded-control border border-line bg-surface-raised p-4">
+    <section aria-labelledby="taste-title" className="mt-6 space-y-5 border-t border-line py-4">
       <div>
-        <h2 id="taste-title" className="text-xl font-semibold">{t('taste.title')}</h2>
+        <h2 id="taste-title" className="display-section">{t('taste.title')}</h2>
         <p className="mt-1 max-w-prose text-sm text-muted">{t('taste.intro')}</p>
       </div>
 

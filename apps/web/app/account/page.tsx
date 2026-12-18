@@ -38,7 +38,7 @@ export default function AccountPage() {
   return (
     <>
       <Container narrow>
-        <h1 className="text-3xl font-semibold tracking-tight">{t('account.hello', { name: me.displayName })}</h1>
+        <h1 className="display-page">{t('account.hello', { name: me.displayName })}</h1>
         <p className="mt-1 text-muted">{me.email}</p>
         <Button variant="secondary" onClick={logout} className="mt-4">
           {t('account.signOut')}

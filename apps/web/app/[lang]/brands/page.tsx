@@ -29,7 +29,7 @@ export default async function BrandsPage({ params }: { params: Promise<{ lang: s
   const brands = await getBrands();
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('brands.title')}</h1>
+      <h1 className="display-page">{t('brands.title')}</h1>
       {brands.length === 0 ? <p className="mt-4 text-sm">{t('catalog.none')}</p> : (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {brands.map((b) => (

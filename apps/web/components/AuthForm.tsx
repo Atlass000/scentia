@@ -82,7 +82,7 @@ export function AuthForm({
   return (
     <Container narrow>
       <div className="flex flex-col gap-6">
-        <Heading className="text-3xl font-semibold tracking-tight">{title}</Heading>
+        <Heading className="display-page">{title}</Heading>
         {done ? (
           <Alert kind="success">{done}</Alert>
         ) : (

@@ -32,7 +32,7 @@ export function LanguageSwitcher() {
         id={id}
         value={locale}
         onChange={(event) => change(event.target.value as Locale)}
-        className="min-h-11 rounded-control border border-line-strong bg-surface-raised px-2 text-ink"
+        className="min-h-11 rounded-control border border-line-strong bg-surface px-2 text-ink"
       >
         {(Object.keys(locales) as Locale[]).map((code) => (
           <option key={code} value={code} lang={code}>

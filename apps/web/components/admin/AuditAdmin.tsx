@@ -27,7 +27,7 @@ export function AuditAdmin() {
 
   return (
     <div>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('admin.nav.audit')}</h1>
+      <h1 className="display-page">{t('admin.nav.audit')}</h1>
       <p className="mt-2 text-sm text-muted">{t('admin.audit.intro')}</p>
       {failed && <div className="mt-3"><Alert kind="error">{t('account.loadError')}</Alert></div>}
       {data && (

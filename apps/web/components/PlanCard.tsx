@@ -44,7 +44,7 @@ export function PlanCard() {
   return (
     <Container narrow>
       <section aria-labelledby="plan-h" className="mt-2">
-        <h2 id="plan-h" className="text-xl font-semibold">{t('account.plan.title')}</h2>
+        <h2 id="plan-h" className="display-section">{t('account.plan.title')}</h2>
         <div className="mt-2 space-y-3">
           <Suspense fallback={null}><Banner /></Suspense>
           {sub && (

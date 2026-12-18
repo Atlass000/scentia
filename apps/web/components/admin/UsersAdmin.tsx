@@ -42,7 +42,7 @@ function UserList() {
 
   return (
     <div>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('admin.nav.users')}</h1>
+      <h1 className="display-page">{t('admin.nav.users')}</h1>
       <form role="search" onSubmit={(e: FormEvent) => { e.preventDefault(); void load(1); }} className="mt-4 flex flex-wrap items-end gap-3">
         <TextField label={t('admin.users.search')} value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
         <Button type="submit">{t('admin.searchButton')}</Button>
@@ -104,7 +104,7 @@ function UserDetail({ id }: { id: string }) {
   return (
     <div>
       <p><Link href="/admin/users" className="text-sm underline underline-offset-4">{t('admin.back')}</Link></p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">{u.email}</h1>
+      <h1 className="mt-2 display-page">{u.email}</h1>
       <dl className="mt-3 grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
         <dt className="text-muted">{t('admin.users.name')}</dt><dd>{u.displayName}</dd>
         <dt className="text-muted">{t('admin.users.created')}</dt><dd>{new Date(u.createdAt).toLocaleString(locale)}</dd>
@@ -116,7 +116,7 @@ function UserDetail({ id }: { id: string }) {
       </dl>
 
       <section aria-labelledby="act-h" className="mt-6 max-w-xl">
-        <h2 id="act-h" className="text-xl font-semibold">{t('admin.users.actions')}</h2>
+        <h2 id="act-h" className="display-section">{t('admin.users.actions')}</h2>
         {u.isAdmin ? <p className="mt-2 text-sm">{t('admin.protected')}</p> : (
           <>
             <p className="mt-2 text-sm">{t('admin.users.passwordHint')}</p>

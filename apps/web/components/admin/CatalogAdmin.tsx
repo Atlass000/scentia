@@ -39,7 +39,7 @@ function FragranceList() {
 
   return (
     <div>
-      <h1 className="text-3xl font-semibold tracking-tight">{t('admin.nav.catalog')}</h1>
+      <h1 className="display-page">{t('admin.nav.catalog')}</h1>
       <form role="search" onSubmit={(e: FormEvent) => { e.preventDefault(); void load(1); }} className="mt-4 flex flex-wrap items-end gap-3">
         <TextField label={t('admin.search')} value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
         <div className="flex flex-col gap-1">
@@ -126,7 +126,7 @@ function FragranceEditor({ id }: { id: string }) {
   return (
     <div>
       <p><Link href="/admin/catalog" className="text-sm underline underline-offset-4" onClick={(ev) => { ev.preventDefault(); router.push('/admin/catalog'); }}>{t('admin.back')}</Link></p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">{d.name}</h1>
+      <h1 className="mt-2 display-page">{d.name}</h1>
       <p className="mt-1 text-sm text-muted">{d.id} · {hidden ? t('admin.catalog.hidden') : t('admin.catalog.published')} · {d.sources.join(', ')}</p>
       <Button type="button" variant="secondary" onClick={toggle} className="mt-3">{hidden ? t('admin.unhide') : t('admin.hide')}</Button>
       {msg && <div className="mt-3"><Alert kind={msg.kind}>{msg.text}</Alert></div>}

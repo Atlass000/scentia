@@ -7,7 +7,7 @@ export async function LegalPage({ titleKey, paragraphKeys }: { titleKey: Message
   const { t } = await getT();
   return (
     <Container>
-      <h1 className="text-3xl font-semibold tracking-tight">{t(titleKey)}</h1>
+      <h1 className="display-page">{t(titleKey)}</h1>
       <div className="mt-4">
         <Alert kind="info">{t('legal.draft')}</Alert>
       </div>

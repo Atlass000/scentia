@@ -65,7 +65,7 @@ export function AccountLibrary() {
 
       {usage && (
         <section aria-labelledby="usage-h" className="mt-2">
-          <h2 id="usage-h" className="text-xl font-semibold">{t('account.usage.title')}</h2>
+          <h2 id="usage-h" className="display-section">{t('account.usage.title')}</h2>
           <p className="mt-2 text-sm">
             {t('account.usage.line', {
               plan: usage.plan,
@@ -82,13 +82,13 @@ export function AccountLibrary() {
 
       {favorites && (
         <section aria-labelledby="fav-h" className="mt-8">
-          <h2 id="fav-h" className="text-xl font-semibold">{t('account.fav.title')}</h2>
+          <h2 id="fav-h" className="display-section">{t('account.fav.title')}</h2>
           {favorites.length === 0 ? (
             <p className="mt-2 text-sm">{t('account.fav.none')}</p>
           ) : (
             <ul className="mt-2 space-y-2">
               {favorites.map((f) => (
-                <li key={f.fragranceId} className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface-raised p-3">
+                <li key={f.fragranceId} className="flex items-center justify-between gap-3 border-t border-line py-3">
                   <span>
                     <Link href={`/${locale}/fragrance/${f.fragranceId}`} className="underline underline-offset-4">{f.name}</Link>
                     <span className="block text-sm text-muted">{f.house}</span>
@@ -105,14 +105,14 @@ export function AccountLibrary() {
 
       {history && (
         <section aria-labelledby="hist-h" className="mt-8">
-          <h2 id="hist-h" className="text-xl font-semibold">{t('account.hist.title')}</h2>
+          <h2 id="hist-h" className="display-section">{t('account.hist.title')}</h2>
           {history.length === 0 ? (
             <p className="mt-2 text-sm">{t('account.hist.none')}</p>
           ) : (
             <>
               <ul className="mt-2 space-y-2">
                 {history.map((h) => (
-                  <li key={h.id} className="flex items-start justify-between gap-3 rounded-control border border-line bg-surface-raised p-3 text-sm">
+                  <li key={h.id} className="flex items-start justify-between gap-3 border-t border-line py-3 text-sm">
                     <span>
                       <span className="block font-medium">{h.noteIds.map((id) => noteNames.get(id) ?? id).join(', ')}</span>
                       <span className="block text-muted">
@@ -132,7 +132,7 @@ export function AccountLibrary() {
       )}
 
       <section aria-labelledby="export-h" className="mt-8">
-        <h2 id="export-h" className="text-xl font-semibold">{t('account.export.title')}</h2>
+        <h2 id="export-h" className="display-section">{t('account.export.title')}</h2>
         <p className="mt-2 text-sm">{t('account.export.text')}</p>
         <a
           href="/api/v1/me/export"
