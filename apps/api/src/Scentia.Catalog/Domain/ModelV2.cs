@@ -79,3 +79,11 @@ public sealed class Provenance
     public DateTimeOffset FetchedAt { get; set; }
     public double? Confidence { get; set; }
 }
+
+/// <summary>A merged duplicate: its old id still resolves, to the record it was folded into.</summary>
+public sealed class FragranceAlias
+{
+    public string FromId { get; set; } = "";
+    public string IntoId { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}

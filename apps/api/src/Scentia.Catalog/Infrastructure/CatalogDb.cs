@@ -19,6 +19,7 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
     public DbSet<Variant> Variants => Set<Variant>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Provenance> Provenances => Set<Provenance>();
+    public DbSet<FragranceAlias> Aliases => Set<FragranceAlias>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -161,6 +162,15 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             p.Property(x => x.Url).HasMaxLength(500);
             p.Property(x => x.License).HasMaxLength(200).IsRequired();
             p.HasIndex(x => new { x.Entity, x.EntityId, x.Field });
+        });
+
+        builder.Entity<FragranceAlias>(a =>
+        {
+            a.ToTable("fragrance_aliases");
+            a.HasKey(x => x.FromId);
+            a.Property(x => x.FromId).HasMaxLength(200);
+            a.Property(x => x.IntoId).HasMaxLength(200).IsRequired();
+            a.HasIndex(x => x.IntoId);
         });
     }
 }

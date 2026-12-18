@@ -22,8 +22,13 @@ public sealed class V2OverlayCatalogStore(EfCatalogStore inner, CatalogDb db) : 
 
     public Task<IReadOnlyList<string>> ListPublishedIdsAsync(int limit, CancellationToken ct) => inner.ListPublishedIdsAsync(limit, ct);
 
-    public async Task<Fragrance?> GetPublishedAsync(string id, CancellationToken ct) =>
-        (await Overlay(await inner.GetPublishedAsync(id, ct) is { } f ? [f] : [], ct)).FirstOrDefault(f => f.Status == FragranceStatus.Published);
+    public async Task<Fragrance?> GetPublishedAsync(string id, CancellationToken ct)
+    {
+        // A merged duplicate still opens, as the record it was folded into.
+        var into = await db.Aliases.AsNoTracking().Where(a => a.FromId == id).Select(a => a.IntoId).FirstOrDefaultAsync(ct);
+        id = into ?? id;
+        return (await Overlay(await inner.GetPublishedAsync(id, ct) is { } f ? [f] : [], ct)).FirstOrDefault(f => f.Status == FragranceStatus.Published);
+    }
 
     public Task SaveAsync(IReadOnlyCollection<Fragrance> records, CancellationToken ct) => inner.SaveAsync(records, ct);
 

@@ -155,4 +155,48 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
         Assert.NotEmpty(await db.Provenances.AsNoTracking().Where(p => p.EntityId == row.Id).ToListAsync());
         Assert.NotNull(await overlay.GetPublishedAsync(row.Id, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Review_status_follows_the_allowed_transitions_only()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var review = scope.ServiceProvider.GetRequiredService<Scentia.Contracts.ICatalogReview>();
+        var store = scope.ServiceProvider.GetRequiredService<EfCatalogStore>();
+        var house = $"rev{Guid.NewGuid():n}"[..12];
+        await store.SaveAsync([V1(house, "one", true)], CancellationToken.None);
+        var id = $"{house}--one";
+
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.InvalidTransition, await review.SetStatusAsync(id, "published", CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.Ok, await review.SetStatusAsync(id, "in_review", CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.Ok, await review.SetStatusAsync(id, "published", CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.InvalidTransition, await review.SetStatusAsync(id, "draft", CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.InvalidTransition, await review.SetStatusAsync(id, "nonsense", CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.NotFound, await review.SetStatusAsync("nope--nope", "in_review", CancellationToken.None));
+        Assert.Equal(RecordStatus.Published, (await db.FragrancesV2.AsNoTracking().SingleAsync(f => f.Id == id)).Status);
+    }
+
+    [Fact]
+    public async Task Merge_moves_variants_and_provenance_hides_the_duplicate_and_keeps_its_id_working()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var review = scope.ServiceProvider.GetRequiredService<Scentia.Contracts.ICatalogReview>();
+        var store = scope.ServiceProvider.GetRequiredService<EfCatalogStore>();
+        var overlay = new V2OverlayCatalogStore(store, db);
+        var house = $"mrg{Guid.NewGuid():n}"[..12];
+        var keep = V1(house, "keep", true);
+        var dup = V1(house, "dup", true);
+        dup.Concentration = "Parfum";
+        await store.SaveAsync([keep, dup], CancellationToken.None);
+
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.SameRecord, await review.MergeAsync(keep.Id, keep.Id, CancellationToken.None));
+        Assert.Equal(Scentia.Contracts.ReviewOutcome.Ok, await review.MergeAsync(dup.Id, keep.Id, CancellationToken.None));
+
+        Assert.Equal(2, await db.Variants.CountAsync(v => v.FragranceId == keep.Id));
+        Assert.Equal(RecordStatus.Hidden, (await db.FragrancesV2.AsNoTracking().SingleAsync(f => f.Id == dup.Id)).Status);
+        Assert.Equal(0, await db.Provenances.CountAsync(p => p.EntityId == dup.Id));
+        var opened = await overlay.GetPublishedAsync(dup.Id, CancellationToken.None);
+        Assert.Equal(keep.Id, opened?.Id);
+    }
 }

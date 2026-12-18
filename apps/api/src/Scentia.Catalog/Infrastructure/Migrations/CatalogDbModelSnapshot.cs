@@ -148,6 +148,27 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                     b.ToTable("fragrances", "catalog");
                 });
 
+            modelBuilder.Entity("Scentia.Catalog.Domain.FragranceAlias", b =>
+                {
+                    b.Property<string>("FromId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IntoId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("FromId");
+
+                    b.HasIndex("IntoId");
+
+                    b.ToTable("fragrance_aliases", "catalog");
+                });
+
             modelBuilder.Entity("Scentia.Catalog.Domain.FragranceNote", b =>
                 {
                     b.Property<string>("FragranceId")

@@ -120,3 +120,20 @@ public interface ICatalogQuality
 
     Task<QualityReport> ReportAsync(CancellationToken ct);
 }
+
+public sealed record ReviewRow(string Id, string Name, string Brand, string Status, DateTimeOffset UpdatedAt);
+
+public enum ReviewOutcome { Ok, NotFound, InvalidTransition, SameRecord }
+
+/// <summary>Implemented by Catalog: the draft, in review, published workflow and merging of duplicates (F2).</summary>
+public interface ICatalogReview
+{
+    /// <summary>Records in one status (draft, in_review, published, hidden), oldest change first.</summary>
+    Task<PageOf<ReviewRow>> ListAsync(string status, int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Moves a record to a new status. Allowed: draft to in_review, in_review to published or back to draft, published or draft to hidden, hidden to draft.</summary>
+    Task<ReviewOutcome> SetStatusAsync(string id, string target, CancellationToken ct);
+
+    /// <summary>Folds a duplicate into another record: variants and provenance move, the duplicate is hidden and its id points to the target.</summary>
+    Task<ReviewOutcome> MergeAsync(string duplicateId, string targetId, CancellationToken ct);
+}

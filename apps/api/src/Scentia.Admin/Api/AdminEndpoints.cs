@@ -17,6 +17,18 @@ public static class AdminEndpoints
 
     public sealed record PasswordRequest(string? Password);
 
+    public sealed record StatusRequest(string? Status);
+
+    public sealed record MergeRequest(string? IntoId);
+
+    private static IResult Outcome(ReviewOutcome outcome) => outcome switch
+    {
+        ReviewOutcome.Ok => Results.NoContent(),
+        ReviewOutcome.NotFound => Results.NotFound(),
+        ReviewOutcome.SameRecord => Results.Problem(statusCode: 400, title: "A record cannot be merged into itself."),
+        _ => Results.Problem(statusCode: 409, title: "That change is not allowed."),
+    };
+
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/admin").RequireAuthorization(AdminModule.Policy).RequireRateLimiting(RateLimitPolicy)
@@ -55,6 +67,17 @@ public static class AdminEndpoints
 
         group.MapPost("/catalog/migrate-v2", async (ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             TryAdmin(user, out var adminId) ? Results.Ok(await admin.MigrateCatalogToV2Async(adminId, ct)) : Results.Unauthorized());
+
+        group.MapGet("/review", async (string? status, int? page, AdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.ListReviewAsync(status ?? "draft", page ?? 1, ct)));
+
+        group.MapPost("/review/{id}/status", async (string id, StatusRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            !ValidId(id) || !TryAdmin(user, out var adminId) || body?.Status is null ? Results.NotFound()
+                : Outcome(await admin.SetReviewStatusAsync(adminId, id, body.Status, ct)));
+
+        group.MapPost("/review/{id}/merge", async (string id, MergeRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            !ValidId(id) || body?.IntoId is not { } into || !ValidId(into) || !TryAdmin(user, out var adminId) ? Results.NotFound()
+                : Outcome(await admin.MergeFragrancesAsync(adminId, id, into, ct)));
 
         group.MapGet("/users", async (string? query, int? page, AdminService admin, CancellationToken ct) =>
             Results.Ok(await admin.SearchUsersAsync(query, page ?? 1, ct)));
