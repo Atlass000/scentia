@@ -51,3 +51,24 @@ public interface ICatalogStore
 
     Task CacheSetAsync(string key, IReadOnlyList<string> ids, DateTimeOffset expiresAt, CancellationToken ct);
 }
+
+public sealed record CatalogItem(string Id, string Name, string Brand, string BrandSlug, int? Year, string? Family, string? Gender, bool Reviewed);
+
+public sealed record CatalogPage(IReadOnlyList<CatalogItem> Items, int Page, int PageSize, int Total);
+
+public sealed record BrandItem(string Slug, string Name, int Fragrances);
+
+public sealed record CatalogQuery(string? Text, string? Brand, string? Family, Gender? Gender, string? NoteId, int Page);
+
+/// <summary>Browsing and text search over our own catalog. Never calls an outside source and never touches a quota.</summary>
+public interface ICatalogBrowse
+{
+    public const int PageSize = 24;
+    public const int MaxPage = 200;
+
+    Task<CatalogPage> SearchAsync(CatalogQuery query, CancellationToken ct);
+
+    Task<IReadOnlyList<BrandItem>> BrandsAsync(CancellationToken ct);
+
+    Task<BrandItem?> BrandAsync(string slug, CancellationToken ct);
+}

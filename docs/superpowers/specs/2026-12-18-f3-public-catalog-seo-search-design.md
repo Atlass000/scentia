@@ -1,6 +1,6 @@
 # F3: Public catalog, SEO and search (design)
 
-Status: proposal, waiting for owner approval. No code until approved.
+Status: approved by owner 2026-12-18 (answers: drafts searchable but kept out of the sitemap; 24 per page and 200 pages deep; Lighthouse becomes a required check after a stable week).
 Phase: F3 of the 2027 roadmap. Builds on F2 (v2 model, `Catalog:ModelV2`) and ADR-028 (the catalog is public; a quota applies only to the personal finder).
 
 ## Goal
@@ -17,7 +17,7 @@ Nothing is fetched from outside sources for a browse or catalog search: these pa
 1. **Catalog API (public, rate limited, cacheable)**
    - `GET /api/v1/catalog/search?q=&brand=&family=&gender=&note=&page=`: text search over name and brand, plus filters, paged (24 per page, max page 200). No source call, no quota, no history entry.
    - `GET /api/v1/catalog/brands` and `GET /api/v1/catalog/brands/{slug}`: brand list and a brand's fragrances.
-   - Search uses PostgreSQL `unaccent` and `pg_trgm` (migration enables both extensions in the `catalog` schema context; indexes on normalised name and brand). Results hide `hidden` records; drafts are included (owner decision in F2), each with its source attribution.
+   - Change from the first draft: search matches a normalised `search_key` column (brand and name, same `TextNormalizer` as the finder) instead of the `unaccent` and `pg_trgm` extensions, because the production database role cannot create extensions (`infra/prod/db-roles.sql`). A trigram index can be added later by a database owner if the catalogue grows. Results hide `hidden` records; drafts are included (owner decision in F2), each with its source attribution.
    - `Cache-Control: public, max-age=300`, and the same ID and query validation rules as today (length caps, allowed characters, no raw SQL).
 2. **Public pages (Next.js, server-rendered, en and tr)**
    - `/{lang}/catalog` (search and filters), `/{lang}/brands`, `/{lang}/brands/{slug}`.

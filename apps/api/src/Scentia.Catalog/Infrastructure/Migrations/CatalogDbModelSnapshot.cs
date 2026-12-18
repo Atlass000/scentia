@@ -228,6 +228,13 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("SearchKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("SeriesId")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -246,6 +253,8 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BrandId");
+
+                    b.HasIndex("SearchKey");
 
                     b.HasIndex("SeriesId");
 

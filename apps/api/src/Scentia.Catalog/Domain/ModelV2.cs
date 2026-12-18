@@ -37,6 +37,8 @@ public sealed class FragranceV2
     public Category? Category { get; set; }
     public string? Description { get; set; }
     public RecordStatus Status { get; set; } = RecordStatus.Draft;
+    /// <summary>Normalised <c>brand name</c> text that catalog search matches against (see TextNormalizer).</summary>
+    public string SearchKey { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<Variant> Variants { get; set; } = [];
