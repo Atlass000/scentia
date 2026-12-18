@@ -3,7 +3,7 @@ import { useId } from 'react';
 // A drawn dahlia (our own artwork, no photograph): concentric rings of petals that slowly open and close.
 // Decorative only: aria-hidden, no pointer events. Colours come from the scene class (see globals.css), motion from CSS classes
 // (the CSP forbids inline style attributes). Deterministic: the same markup on server and client.
-export type FlowerKind = 'dahlia' | 'layered' | 'five' | 'six' | 'spike';
+export type FlowerKind = 'dahlia' | 'layered' | 'five' | 'six' | 'spike' | 'daisy' | 'four';
 
 type Ring = { n: number; r: number; w: number; round?: boolean };
 
@@ -38,6 +38,17 @@ const kinds: Record<FlowerKind, Ring[]> = {
     { n: 6, r: 1.0, w: 0.95 },
     { n: 6, r: 0.8, w: 0.85 },
     { n: 6, r: 0.4, w: 0.7 },
+  ],
+  daisy: [
+    { n: 24, r: 1.0, w: 0.3 },
+    { n: 24, r: 0.9, w: 0.3 },
+    { n: 20, r: 0.78, w: 0.32 },
+    { n: 16, r: 0.3, w: 0.5, round: true },
+  ],
+  four: [
+    { n: 4, r: 1.0, w: 1.5, round: true },
+    { n: 4, r: 0.7, w: 1.3, round: true },
+    { n: 4, r: 0.4, w: 1.1, round: true },
   ],
   spike: [
     { n: 14, r: 1.0, w: 0.3 },

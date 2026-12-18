@@ -6,6 +6,8 @@ const rules: { kind: FlowerKind; pattern: RegExp }[] = [
   { kind: 'layered', pattern: /\b(rose|peony|gardenia)\b|g[üu]l\b|şakayık|sakayik|gardenya/i },
   { kind: 'five', pattern: /jasmine|orange blossom|neroli|violet|geranium|ylang|yasemin|menekşe|menekse|portakal çiçeği|sardunya/i },
   { kind: 'six', pattern: /lily|tuberose|iris|orchid|lotus|magnolia|zambak|tüberoz|tuberoz|süsen|susen|orkide|nilüfer|nilufer|manolya/i },
+  { kind: 'daisy', pattern: /daisy|chamomile|papatya|ba[sş]ak/i },
+  { kind: 'four', pattern: /lilac|syringa|lila\b|leylak/i },
   { kind: 'spike', pattern: /lavender|lavanta/i },
 ];
 
