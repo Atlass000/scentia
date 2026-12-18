@@ -4,7 +4,7 @@ using Scentia.Catalog.Domain;
 
 namespace Scentia.Catalog.Infrastructure;
 
-public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
+public sealed class EfCatalogStore(CatalogDb db, TimeProvider clock) : ICatalogStore
 {
     public async Task<List<Fragrance>> FindByNotesAsync(IReadOnlyCollection<string> noteIds, int limit, CancellationToken ct)
     {
@@ -57,6 +57,10 @@ public sealed class EfCatalogStore(CatalogDb db) : ICatalogStore
                 db.Fragrances.Add(f);
             }
 
+            await db.SaveChangesAsync(ct);
+
+            // F2 ingestion: a record fetched on demand also enters the v2 tables as a draft, with provenance, for admin review.
+            await V2Mirror.AddMissingAsync(db, records.ToList(), clock.GetUtcNow(), RecordStatus.Draft, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }

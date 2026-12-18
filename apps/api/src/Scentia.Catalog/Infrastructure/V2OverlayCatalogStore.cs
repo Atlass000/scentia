@@ -48,8 +48,8 @@ public sealed class V2OverlayCatalogStore(EfCatalogStore inner, CatalogDb db) : 
                 continue;
             }
 
-            // Only a published v2 record is visible; drafts, in-review and hidden records stay out of public reads.
-            if (row.Status != RecordStatus.Published && f.Status == FragranceStatus.Published) f.Status = FragranceStatus.Hidden;
+            // Drafts fetched on demand are shown (owner decision, F2); only a hidden v2 record leaves public reads.
+            if (row.Status == RecordStatus.Hidden) f.Status = FragranceStatus.Hidden;
             f.Name = row.Name;
             f.Year = row.Year;
             f.Family = row.Family;

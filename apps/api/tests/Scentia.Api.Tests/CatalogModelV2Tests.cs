@@ -108,7 +108,7 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
     }
 
     [Fact]
-    public async Task Overlay_store_matches_v1_after_migration_and_hides_non_published_v2_records()
+    public async Task Overlay_store_matches_v1_after_migration_and_hides_hidden_v2_records()
     {
         using var scope = api.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
@@ -132,10 +132,27 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
         }
 
         var v2 = await db.FragrancesV2.SingleAsync(f => f.Id == $"{house}--beta");
-        v2.Status = RecordStatus.InReview;
+        v2.Status = RecordStatus.Hidden;
         await db.SaveChangesAsync();
 
         Assert.NotNull(await overlay.GetPublishedAsync($"{house}--alpha", CancellationToken.None));
         Assert.Null(await overlay.GetPublishedAsync($"{house}--beta", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_record_saved_by_ingestion_enters_v2_as_a_draft_with_provenance_and_is_still_shown()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var store = scope.ServiceProvider.GetRequiredService<EfCatalogStore>();
+        var overlay = new V2OverlayCatalogStore(store, db);
+        var house = $"ing{Guid.NewGuid():n}"[..12];
+
+        await store.SaveAsync([V1(house, "fresh", true)], CancellationToken.None);
+
+        var row = await db.FragrancesV2.AsNoTracking().SingleAsync(f => f.Id == $"{house}--fresh");
+        Assert.Equal(RecordStatus.Draft, row.Status);
+        Assert.NotEmpty(await db.Provenances.AsNoTracking().Where(p => p.EntityId == row.Id).ToListAsync());
+        Assert.NotNull(await overlay.GetPublishedAsync(row.Id, CancellationToken.None));
     }
 }
