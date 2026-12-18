@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <I18nProvider locale={locale} messages={messages}>
           <a
             href="#content"
-            className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-10 focus:rounded-control focus:bg-brand focus:px-4 focus:py-2 focus:text-brand-fg"
+            className="absolute -top-24 inline-flex min-h-11 items-center focus:top-2 focus:start-2 focus:z-10 focus:rounded-control focus:bg-brand focus:px-4 focus:py-2 focus:text-brand-fg"
           >
             {messages.skip}
           </a>

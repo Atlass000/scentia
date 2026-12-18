@@ -39,6 +39,7 @@ public static class V2Mirror
                 {
                     Id = f.Id, BrandId = f.HouseSlug, Name = f.Name, Year = f.Year, Family = f.Family, Gender = f.Gender,
                     Category = f.Category, Description = f.Description,
+                    SearchKey = TextNormalizer.Normalize(f.House + " " + f.Name),
                     Status = f.Status == FragranceStatus.Hidden ? RecordStatus.Hidden : newStatus,
                     CreatedAt = f.CreatedAt == default ? now : f.CreatedAt, UpdatedAt = now,
                 });

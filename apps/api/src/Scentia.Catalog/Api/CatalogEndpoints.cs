@@ -145,6 +145,48 @@ public static partial class CatalogEndpoints
             return Results.Ok(new { ids });
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
+        // Our own catalog only: no outside source, no quota, no history. Paged and bounded so one request cannot walk the table.
+        group.MapGet("/catalog/search", async (HttpContext http, string? q, string? brand, string? family, string? gender, string? note, int? page, ICatalogBrowse browse, CancellationToken ct) =>
+        {
+            if (q is { Length: > 100 }) return Invalid("q", "At most 100 characters.");
+            if (brand is not null && !IdPattern().IsMatch(brand)) return Invalid("brand", "Not a brand id.");
+            if (family is { Length: > 60 }) return Invalid("family", "Too long.");
+            if (note is not null && !IdPattern().IsMatch(note)) return Invalid("note", "Not a note id.");
+            Gender? parsedGender = null;
+            if (!string.IsNullOrEmpty(gender))
+            {
+                if (!Enum.TryParse<Gender>(gender, true, out var gv) || !Enum.IsDefined(gv) || !gender.All(char.IsLetter)) return Invalid("gender", "Use feminine, masculine or unisex.");
+                parsedGender = gv;
+            }
+
+            if (page is < 1 or > ICatalogBrowse.MaxPage) return Invalid("page", $"Use 1 to {ICatalogBrowse.MaxPage}.");
+            var result = await browse.SearchAsync(new CatalogQuery(q, brand, family, parsedGender, note, page ?? 1), ct);
+            Cache(http, 300);
+            return Results.Ok(result);
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        group.MapGet("/catalog/sitemap", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
+        {
+            Cache(http, 3600);
+            return Results.Ok(await browse.SitemapAsync(SitemapLimit, ct));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        group.MapGet("/catalog/brands", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
+        {
+            Cache(http, 300);
+            return Results.Ok(new { brands = await browse.BrandsAsync(ct) });
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        group.MapGet("/catalog/brands/{slug}", async (HttpContext http, string slug, int? page, ICatalogBrowse browse, CancellationToken ct) =>
+        {
+            if (!IdPattern().IsMatch(slug)) return Results.NotFound();
+            if (page is < 1 or > ICatalogBrowse.MaxPage) return Invalid("page", $"Use 1 to {ICatalogBrowse.MaxPage}.");
+            if (await browse.BrandAsync(slug, ct) is not { } b) return Results.NotFound();
+            var items = await browse.SearchAsync(new CatalogQuery(null, slug, null, null, null, page ?? 1), ct);
+            Cache(http, 300);
+            return Results.Ok(new { brand = b, fragrances = items });
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
         group.MapGet("/fragrances/{id}", async (HttpContext http, string id, string? lang, ICatalogStore store, CancellationToken ct) =>
         {
             if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");

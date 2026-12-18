@@ -104,6 +104,7 @@ public sealed class CatalogAdminService(CatalogDb db, TimeProvider clock) : ICat
                 v2.Gender = f.Gender;
                 v2.Category = f.Category;
                 v2.Description = f.Description;
+                v2.SearchKey = Scentia.Catalog.Application.TextNormalizer.Normalize(f.House + " " + f.Name);
                 v2.UpdatedAt = f.UpdatedAt;
                 if (await db.Brands.SingleOrDefaultAsync(b => b.Id == v2.BrandId, ct) is { } brand) brand.Name = f.House;
                 var variant = await db.Variants.Where(v => v.FragranceId == f.Id).OrderBy(v => v.Id).FirstOrDefaultAsync(ct);

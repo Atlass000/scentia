@@ -118,6 +118,8 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             f.Property(x => x.Gender).HasConversion<string>().HasMaxLength(16);
             f.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
             f.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            f.Property(x => x.SearchKey).HasMaxLength(320).HasDefaultValue("");
+            f.HasIndex(x => x.SearchKey);
             f.HasIndex(x => x.BrandId);
             f.HasIndex(x => x.Status);
             f.HasOne<Brand>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);

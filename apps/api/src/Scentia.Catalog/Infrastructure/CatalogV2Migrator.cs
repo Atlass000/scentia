@@ -36,6 +36,15 @@ public sealed class CatalogV2Migrator(CatalogDb db, TimeProvider clock) : ICatal
             db.ChangeTracker.Clear();
         }
 
+        // Rows copied before the search key existed get theirs now.
+        var keyless = await db.FragrancesV2.Where(f => f.SearchKey == "").Include(f => f.Variants).ToListAsync(ct);
+        if (keyless.Count > 0)
+        {
+            var brandNames = await db.Brands.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Name, ct);
+            foreach (var f in keyless) f.SearchKey = TextNormalizer.Normalize(brandNames.GetValueOrDefault(f.BrandId, f.BrandId) + " " + f.Name);
+            await db.SaveChangesAsync(ct);
+        }
+
         return new V2MigrationResult(scanned, fragrances, variants, brands, provenance, withoutSource);
     }
 

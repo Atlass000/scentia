@@ -10,7 +10,7 @@ test('a signed-out visitor is sent to sign in and an ordinary user is simply ref
   const user = await context.newPage();
   await user.goto('/admin');
   await expect(user.locator('main [role=alert]')).toContainText('You do not have access to this page.');
-  await expect(user.getByRole('link', { name: 'Catalog' })).toHaveCount(0);
+  await expect(user.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
   await expect(user.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await context.close();
 });

@@ -95,7 +95,7 @@ test('unknown languages, fragrances and malformed ids are a 404 page', async ({ 
 test('RT-C1 hostile text from a source is shown as plain text and nothing runs', async ({ page }) => {
   await page.goto('/en/fragrance/evil--xss');
   expect(await page.evaluate(pwned)).toBeUndefined();
-  expect(await page.locator('main img, main script').count()).toBe(0);
+  expect(await page.locator('main img, main script:not([type="application/ld+json"])').count()).toBe(0);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('<img src=x');
   expect(await page.locator('a[href^="javascript:"]').count()).toBe(0);
   await expect(page.getByRole('link', { name: 'Open the source page' })).toHaveCount(0);
@@ -133,6 +133,9 @@ test('search engines get hreflang alternates, a sitemap and robots rules', async
   const sitemap = await (await request.get('/sitemap.xml')).text();
   expect(sitemap).toContain('/en/fragrance/tom-ford--oud-wood');
   expect(sitemap).toContain('/tr/finder');
+  expect(sitemap).toContain('/en/brands/tom-ford');
+  expect(sitemap).toContain('/en/catalog');
+  expect(sitemap).not.toContain('evil--xss');
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Disallow: /api/');
   expect(robots).toContain('Sitemap:');

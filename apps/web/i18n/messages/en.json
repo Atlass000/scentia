@@ -373,5 +373,16 @@
   "admin.review.q.noSource": "Without a source",
   "admin.review.q.duplicates": "Duplicate candidates",
   "admin.review.q.unmapped": "With unknown notes",
-  "admin.review.q.stale": "Expired cache entries"
+  "admin.review.q.stale": "Expired cache entries",
+  "catalog.title": "Fragrance catalog",
+  "catalog.description": "Browse and search the fragrances we hold. This does not use your finder searches.",
+  "catalog.search": "Name or brand",
+  "catalog.none": "Nothing found.",
+  "catalog.count": "{total} fragrances",
+  "catalog.unreviewed": "Not reviewed yet",
+  "catalog.paging": "Pages",
+  "brands.title": "Brands",
+  "brands.metaTitle": "{name} fragrances",
+  "brands.metaDescription": "{count} fragrances from {name}.",
+  "nav.catalog": "Catalog"
 }
