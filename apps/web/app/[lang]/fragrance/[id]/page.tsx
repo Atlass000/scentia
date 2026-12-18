@@ -19,6 +19,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${t('fragrance.metaTitle', { name: fragrance.name, house: fragrance.house })} | Scentia`,
     description: t('fragrance.metaDescription', { name: fragrance.name, house: fragrance.house }),
+    openGraph: {
+      type: 'website',
+      title: t('fragrance.metaTitle', { name: fragrance.name, house: fragrance.house }),
+      description: t('fragrance.metaDescription', { name: fragrance.name, house: fragrance.house }),
+      url: `/${lang}/fragrance/${id}`,
+      siteName: 'Scentia',
+    },
     alternates: {
       canonical: `/${lang}/fragrance/${id}`,
       languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/fragrance/${id}`])),
@@ -62,8 +69,19 @@ export default async function FragrancePage({ params }: Props) {
   if (fragrance.perfumers.length) facts.push([t('fragrance.perfumers'), fragrance.perfumers.join(', ')]);
   const { top, heart, base, other } = fragrance.notes;
 
+  // Structured data without price or rating: we hold neither, and nothing is invented for search engines.
+  const structured = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: fragrance.name,
+    brand: { '@type': 'Brand', name: fragrance.house },
+    ...(fragrance.description ? { description: fragrance.description } : {}),
+  };
+
   return (
     <Container>
+      {/* A data block, not executable script; "<" is escaped so the text can never close the tag. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <article>
         <h1 className="text-3xl font-semibold tracking-tight">{fragrance.name}</h1>
         <p className="mt-1 text-lg text-muted">{t('fragrance.by', { house: fragrance.house })}</p>

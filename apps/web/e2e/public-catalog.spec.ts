@@ -34,6 +34,14 @@ test('hostile names are shown as text and an unknown brand is a 404', async ({ p
   expect(response?.status()).toBe(404);
 });
 
+test('a fragrance page carries structured data that cannot break out of its tag', async ({ page }) => {
+  await page.goto('/en/fragrance/evil--xss');
+  const ld = await page.locator('script[type="application/ld+json"]').first().textContent();
+  expect(ld).not.toContain('<');
+  expect(JSON.parse(ld ?? '{}')['@type']).toBe('Product');
+  expect(await page.evaluate(pwned)).toBeUndefined();
+});
+
 test('the catalog and brand pages have no accessibility violations', async ({ page }) => {
   for (const path of ['/en/catalog', '/tr/catalog', '/en/brands', '/en/brands/tom-ford']) {
     await page.goto(path);
