@@ -158,6 +158,13 @@ public static partial class Observability
 /// </summary>
 public sealed class RequestLogMiddleware(RequestDelegate next, ILogger<RequestLogMiddleware> log)
 {
+    /// <summary>Removes line breaks and caps the length so a crafted path cannot forge extra log lines.</summary>
+    private static string OneLine(string value)
+    {
+        var clean = value.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal);
+        return clean.Length > 256 ? clean[..256] : clean;
+    }
+
     public async Task InvokeAsync(HttpContext context)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -173,8 +180,8 @@ public sealed class RequestLogMiddleware(RequestDelegate next, ILogger<RequestLo
                 log.Log(
                     status >= 500 ? LogLevel.Error : status >= 400 ? LogLevel.Warning : LogLevel.Information,
                     "HTTP {Method} {Path} responded {Status} in {ElapsedMs} ms",
-                    context.Request.Method,
-                    Observability.Redact(context.Request.Path.Value ?? string.Empty),
+                    OneLine(context.Request.Method),
+                    OneLine(Observability.Redact(context.Request.Path.Value ?? string.Empty)),
                     status,
                     System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             }
