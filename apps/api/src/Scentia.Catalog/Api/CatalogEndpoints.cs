@@ -106,12 +106,18 @@ public static partial class CatalogEndpoints
 
             // Plan limits: only searches that passed validation are counted, and a search that fails on our side is refunded.
             Guid? userId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
-            var admission = await gate.AdmitAsync(userId, http.Connection.RemoteIpAddress?.ToString(), ct);
+            var visitorToken = userId is null ? http.Request.Cookies[VisitorAllowanceCookie.Name] : null;
+            var admission = await gate.AdmitAsync(userId, http.Connection.RemoteIpAddress?.ToString(), visitorToken, ct);
             if (!admission.Allowed)
             {
                 return Results.Problem(
                     statusCode: StatusCodes.Status429TooManyRequests,
-                    title: admission.Anonymous ? "Daily search limit reached. Create a free account to keep searching." : $"Your {admission.DenyReason} search limit is used up.",
+                    title: admission.DenyReason switch
+                    {
+                        "visitor_monthly" => "This month's free searches are used up. Create a free account to keep searching.",
+                        _ when admission.Anonymous => "Daily search limit reached. Create a free account to keep searching.",
+                        _ => $"Your {admission.DenyReason} search limit is used up.",
+                    },
                     extensions: new Dictionary<string, object?>
                     {
                         ["reason"] = admission.DenyReason,
@@ -130,6 +136,20 @@ public static partial class CatalogEndpoints
             {
                 await gate.RefundAsync(admission, CancellationToken.None);
                 throw;
+            }
+
+            // The visitor's monthly count moves only now that the search succeeded (a failed search left the cookie as it was).
+            if (admission.VisitorToken is { } newToken)
+            {
+                http.Response.Cookies.Append(VisitorAllowanceCookie.Name, newToken, new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Path = "/",
+                    Expires = admission.VisitorTokenExpires,
+                    IsEssential = true,
+                });
             }
 
             // Personal answer (it carries the caller's remaining searches): never stored by shared caches.

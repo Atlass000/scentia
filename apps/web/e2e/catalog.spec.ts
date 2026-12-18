@@ -215,7 +215,7 @@ test('anonymous search results show the remaining free searches', async ({ page 
   await page.goto('/en/finder');
   await page.getByRole('button', { name: 'Oud', exact: true }).click();
   await page.getByRole('button', { name: 'Find fragrances' }).click();
-  await expect(page.getByText('2 free searches left today. Create a free account to get more.')).toBeVisible();
+  await expect(page.getByText('2 free searches left this month. Create a free account to get more.')).toBeVisible();
 });
 
 test('RT-L2 favorites of one user are invisible to another and the account page needs a session', async ({ browser, baseURL }) => {
@@ -281,4 +281,27 @@ test('the Turkish finder shows the new filters in Turkish', async ({ page }) => 
   await page.goto('/tr/finder');
   await expect(page.getByText('Kaçınılacak notalar (isteğe bağlı)')).toBeVisible();
   await expect(page.getByLabel('Yoğunluk')).toBeVisible();
+});
+
+test('a visitor who used this month\'s free searches is asked to sign up and gets the selection back', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByRole('button', { name: 'Rosemary', exact: true }).click();
+  await page.getByRole('button', { name: 'Oud', exact: true }).click();
+  await page.getByRole('button', { name: 'Find fragrances' }).click();
+  const alert = page.locator('main [role=alert]');
+  await expect(alert).toContainText("You used this month's free searches");
+  await expect(alert.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(alert.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(alert).toContainText('kept on this device for 24 hours');
+
+  // Coming back (for example after signing in): the selection is restored, but no search runs on its own.
+  await page.reload();
+  await expect(page.getByText('Your earlier selection is back.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Rosemary' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Oud' })).toBeVisible();
+  await expect(page.locator('main [role=alert]')).toHaveCount(0);
+
+  // It is restored once only.
+  await page.reload();
+  await expect(page.getByText('Your earlier selection is back.')).toHaveCount(0);
 });

@@ -141,6 +141,9 @@ The M2 gate results are in `docs/security-gates/M2-identity.md`.
 | T61 | Paying twice | One open checkout per user (transactional lock), second subscription for a paying user is cancelled at Stripe |
 | T62 | Fake-account farming for invite rewards | Throw-away mail domains refused. Residual: any domain the attacker owns still works; a human check needs an outside service (M6 decision) |
 | T63 | Unsafe production settings | The API refuses to start in Production with http links, `AllowedHosts=*`, no database TLS, no mail TLS, migrate-on-start, two-step off, or a live Stripe key without the explicit switch |
+| T64 | Visitor raises the monthly allowance by editing or forging the visitor cookie | The value is encrypted and authenticated with Data Protection (purpose-bound key); a missing, tampered, foreign or previous-month value counts as 0 used and can never exceed `Library:AnonymousMonthlySearches`; tests `A_tampered_cookie_*`, `Last_months_count_*` |
+| T65 | Visitor clears cookies or opens private windows for endless free searches | Bounded by the per-address daily backstop (`Library:AnonymousDailySearches`, default 10), the per-address rate limit and the global source budget (T22); a refused month uses no address slot (`A_used_up_month_*`). Residual: a new network address gives a new daily backstop |
+| T66 | Visitor cookie used to track people | Holds only a month and a number, no identifier; HttpOnly, Secure, SameSite=Strict, host-bound (`__Host-`), expires with the month; never set for signed-in users (`Signed_in_users_never_*`) |
 
 ## STRIDE review F1 (2026-12-18)
 
