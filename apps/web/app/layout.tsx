@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import '@fontsource-variable/cormorant-garamond/wght.css';
-import '@fontsource-variable/cormorant-garamond/wght-italic.css';
 import './globals.css';
 import { CookieConsent } from '@/components/CookieConsent';
 import { SiteFooter } from '@/components/SiteFooter';

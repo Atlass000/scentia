@@ -1,6 +1,6 @@
 # Dark editorial redesign of the whole site
 
-Status: approved by the owner on 2026-12-18 ("sirayla basla") with the proposed answers: dark only, accent colour per page area, Cormorant Garamond headings, family fallback for notes without a clip. Date: 2026-12-18.
+Status: proposal, waiting for owner approval. Date: 2026-12-18.
 Owner request: "the whole website should look like this" (three reference screen recordings of tubik's "Niche Perfume Store Website" on layers.to; only stills were looked at, not the motion).
 
 ## What the reference shows (from stills)
