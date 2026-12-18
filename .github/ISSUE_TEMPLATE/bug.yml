@@ -1,0 +1,9 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: What happened, description: Steps, expected and actual result}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Page or endpoint}
