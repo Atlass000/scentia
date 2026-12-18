@@ -34,3 +34,36 @@ goes back to the previous images. Migrations must therefore stay backward compat
 
 ## What is not done yet
 Admin e-mails stay empty until every admin has two-step sign-in. Live Stripe stays off. Marketing mail is not sent.
+
+## Staging
+Status: **pending: needs the server** (nothing below has been run; the Oracle VM and domain are not open yet).
+
+Plan: a second Docker Compose project on the same free VM, so it costs nothing extra.
+- Separate compose project name (`docker compose -p scentia-staging ...`), its own `.env`, its own `secrets/` and its own `dp.pfx`. Never reuse production secrets or certificates.
+- Separate subdomain (for example `staging.<domain>`) served by the same Caddy; staging is not indexed and is limited to the owner (basic auth in Caddy).
+- Separate database (own volume and own `scentia_app` password); never restore production data into staging unless personal data is removed first (`DATA_PRIVACY.md`).
+- Stripe **test** keys only; `Billing:AllowLive` stays false (the API refuses a live key otherwise). Mail goes to a catcher or a test mailbox, never to real users.
+- Use it to rehearse `deploy.sh`, rollback and migrations before they reach production.
+- Memory on the free VM is limited: stop staging (`docker compose -p scentia-staging down`) when not in use.
+
+The `infra/prod/` staging overlay is built separately; this section describes the intended use.
+
+## Restore drill
+Status: **pending: needs the server.** The script `infra/prod/restore-test.sh` exists; no drill has been run on a real server yet.
+
+Run before launch, after big migrations, and at least every quarter.
+
+Checklist:
+- [ ] Latest dump exists in `infra/prod/backups/` and is less than 26 hours old.
+- [ ] A copy of the dump exists off the server (not on the same disk).
+- [ ] `infra/prod/restore-test.sh backups/<file>.dump` finishes without errors.
+- [ ] Row counts printed by the script look plausible against production (users, fragrances, subscriptions, audit actions).
+- [ ] `secrets/dp.pfx` and `.env` are readable from the off-server copy (password manager).
+- [ ] Time taken is written down (target to be set after the first drill).
+- [ ] Throw-away database is removed afterwards.
+
+Drill log (fill in after each drill):
+
+| Date | Who | Dump used | Result (pass / fail) | Time taken | Notes and follow-ups |
+|---|---|---|---|---|---|
+| pending: needs the server | | | | | |

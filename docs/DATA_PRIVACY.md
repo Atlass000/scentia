@@ -55,6 +55,7 @@ We do **not** collect phone numbers, precise location, or payment card data (Str
 | Cloudflare Turnstile | browser signals and a challenge token on the sign-up page; our server sends only the token to Cloudflare (no IP, no e-mail) | bot protection at sign-up; disclose in privacy page and cookie notice |
 | Scento, Perfume Picks | chosen note names of a search (no name, email or id) when our catalog is thin | fragrance data, see `INTEGRATIONS.md` |
 | Expo push service | push token | |
+| Error tracking (Sentry) and trace collector (OTLP) | none by design: bodies, cookies, auth headers, query strings, e-mail addresses and IPs are scrubbed before sending (`Observability.cs`) | off unless `Sentry:Dsn` / `OpenTelemetry:Endpoint` is set; name the provider here when switched on |
 
 ## Rights and how we honour them
 
