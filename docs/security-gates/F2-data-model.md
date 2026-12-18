@@ -22,12 +22,12 @@ merge of duplicates with id aliases. All admin endpoints sit under `/api/v1/admi
 Audit rows for migrate, status change and merge (`admin.actions`); transaction around merge; no new personal data (`DATA_PRIVACY.md` unchanged).
 
 ## Checks
-`dotnet build -c Release`: 0 warnings, 0 errors. `dotnet test -c Release`: 390 passed, 0 failed (12 new F2 tests).
+`dotnet build -c Release`: 0 warnings, 0 errors. `dotnet test -c Release`: 391 passed, 0 failed (13 new F2 tests). Web: `npm run lint`, `tsc --noEmit`, `check:i18n`, `npm run build` all pass; the e2e suite was not run locally for the new page.
 
 ## Open
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
-| F2-a | Admin web pages for the review queue, provenance view and merge are not built yet (API only) | Medium | next slice, en and tr strings |
+| F2-a | Admin page `/admin/review` (queue by status, status buttons, merge form, quality report; en and tr). A per-field provenance view is not built yet | Low | later, with F5 moderation screens |
 | F2-b | Contract step (drop v1 columns) not done; waits for a clean data-quality report on the real database | Medium | after the pilot database exists |
 | F2-c | Perfumers, notes and accords are still read from v1 tables | Low | moved at the contract step |
 | F2-d | Fixed: the admin edit form now also updates the v2 row, so an edit is not hidden when `Catalog:ModelV2` is on | Closed | tested |
