@@ -6,34 +6,158 @@
  * Every text/background pair used by the kit is checked for WCAG AA contrast by `npm run check:contrast`.
  */
 @theme {
-  --color-surface: #fafaf9;
-  --color-surface-raised: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-line: #d6d3d1;
-  --color-line-strong: #78716c;
-  --color-brand: #1c1917;
-  --color-brand-fg: #ffffff;
-  --color-focus: #1d4ed8;
-  --color-danger: #991b1b;
-  --color-danger-bg: #fef2f2;
-  --color-danger-line: #fca5a5;
-  --color-success: #064e3b;
-  --color-success-bg: #ecfdf5;
-  --color-success-line: #6ee7b7;
+  /* Dark editorial look (docs/superpowers/specs/2026-12-18-dark-editorial-redesign-design.md). Dark only. */
+  --color-surface: #050405;
+  --color-surface-raised: #120f13;
+  --color-ink: #f7f3ee;
+  --color-muted: #bdb6bf;
+  --color-line: #2c262e;
+  --color-line-strong: #7f7782;
+  --color-brand: #f7f3ee;
+  --color-brand-fg: #050405;
+  /* Accent: indigo by default; page areas may override --color-accent (violet, teal) with a value that passes check:contrast. */
+  --color-accent: #b6afff;
+  --color-focus: #8ab4ff;
+  --color-danger: #fca5a5;
+  --color-danger-bg: #2a1216;
+  --color-danger-line: #7f1d1d;
+  --color-success: #6ee7b7;
+  --color-success-bg: #0e2a20;
+  --color-success-line: #065f46;
   --radius-control: 0.375rem;
+  --font-display: var(--font-bodoni), var(--font-bodoni-ext), Didot, Georgia, serif;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+:root {
+  color-scheme: dark;
+}
+
+@layer base {
+  /* Headings use the display serif; it runs small, so it is set larger and lighter than the body face. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    line-height: 1.05;
+  }
+
+  h2 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  /* Small uppercase label used for navigation and captions: at least 12px, wide tracking. */
+  .display-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2.75rem, 7vw, 7.75rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+  }
+
+  .label-caps {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Scenes (docs/superpowers/specs/2026-12-18-dark-editorial-redesign-design.md). One dominant colour per scene: the class on the
+ * section sets the flower and glow colours. No inline styles anywhere (the CSP forbids them), so every value lives here.
+ */
+.scene-indigo { --flower-core: #0b0a2e; --flower-mid: #2a2a92; --flower-tip: #4c43c9; --flower-line: #8f86ff; }
+.scene-violet { --flower-core: #1b0830; --flower-mid: #6a1fa8; --flower-tip: #b04fe0; --flower-line: #d9a2ff; }
+.scene-teal { --flower-core: #031a1a; --flower-mid: #0b6b66; --flower-tip: #19a79b; --flower-line: #7fe0d4; }
+
+.flower-stop-core { stop-color: var(--flower-core); }
+.flower-stop-mid { stop-color: var(--flower-mid); }
+.flower-stop-tip { stop-color: var(--flower-tip); }
+.flower-petal { stroke: var(--flower-line); stroke-opacity: 0.22; }
+.flower-heart { fill: var(--flower-core); }
+
+.flower-ring { transform-origin: 0 0; animation: flower-breathe 9s ease-in-out infinite alternate; }
+.flower-ring-0 { animation-delay: 0s; }
+.flower-ring-1 { animation-delay: -0.6s; }
+.flower-ring-2 { animation-delay: -1.2s; }
+.flower-ring-3 { animation-delay: -1.8s; }
+.flower-ring-4 { animation-delay: -2.4s; }
+.flower-ring-5 { animation-delay: -3s; }
+.flower-ring-6 { animation-delay: -3.6s; }
+.flower-ring-7 { animation-delay: -4.2s; }
+.flower-ring-8 { animation-delay: -4.8s; }
+
+@keyframes flower-breathe {
+  from { transform: scale(0.9) rotate(-1.5deg); }
+  to { transform: scale(1.04) rotate(1.5deg); }
+}
+
+.branch-stem { stroke: #5b4a3a; fill: none; }
+.blossom { fill: #c0679d; fill-opacity: 0.92; }
+.blossom-pale { fill: #e6a3c6; }
+.leaf { fill: #4d5a3a; fill-opacity: 0.8; }
+
+.bottle-cap { fill: #0a090b; stroke: #f7f3ee; stroke-opacity: 0.35; }
+.bottle-neck { fill: #ddd8d2; fill-opacity: 0.55; }
+.bottle-glass { fill: #f7f3ee; fill-opacity: 0.1; stroke: #f7f3ee; stroke-opacity: 0.6; stroke-width: 2; }
+.bottle-label { fill: #f7f3ee; }
+.bottle-house { fill: #050405; font-family: var(--font-display); font-size: 8px; letter-spacing: 0.22em; }
+.bottle-name { fill: #050405; font-family: var(--font-display); letter-spacing: 0.06em; }
+.bottle-sub { fill: #3b343d; font-size: 6.5px; letter-spacing: 0.2em; font-family: system-ui, sans-serif; }
+
+.ring-text { font-family: var(--font-display); font-style: italic; font-size: 46px; letter-spacing: 0; }
+.ring-turn { transform-origin: 0 0; animation: ring-turn 1.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes ring-turn {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(0deg); }
+}
+
+/* Entrance: the decorative layer eases in over about 900 ms; text is never hidden. */
+.intro-play .intro-veil { animation: intro-veil 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes intro-veil {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .flower-ring,
+  .ring-turn,
+  .intro-play .intro-veil {
+    animation: none !important;
   }
+}
+
+.hero-vignette {
+  background: radial-gradient(ellipse at center, rgb(5 4 5 / 0.82) 0%, rgb(5 4 5 / 0.55) 40%, transparent 72%);
+}
+
+.display-title-md {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
