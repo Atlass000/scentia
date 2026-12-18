@@ -1,6 +1,6 @@
 # F5: Community v1 (design)
 
-Status: proposal, waiting for owner approval. No code before the owner answers the questions in section 8.
+Status: approved by owner 2026-12-19. Answers: 1 ratings and reviews for every confirmed account; 2 the first 3 reviews of an account are held, then publish at once; 3 a separate unique nickname (changeable once a month); 4 public collections are in v1; 5 the owner moderates at first.
 Phase: F5 of the 2027 roadmap. Builds on F2 (v2 catalog), F3 (public pages) and F4 (taste profile). Rules: `AGENTS.md` rules 1, 2, 3 and 7.
 
 ## Goal
@@ -17,7 +17,7 @@ Signed-in users can say what they think about a fragrance (a rating and a short 
 - Optional text with a rating: 20 to 1,500 characters, plain text only (no HTML, no links, no images; links are rejected, not stripped, so nothing is silently changed). One review per user per fragrance; edit and delete by the author at any time.
 - Optional structured chips from a fixed vocabulary (longevity, projection, occasion, season) so useful data exists without free text.
 - States: `pending` -> `published` or `rejected`; `hidden` (by a moderator after a report); `deleted`. New reviews are held until a moderator approves for the first 3 reviews of an account, then publish at once and are checked after the fact (decision 8.2).
-- Shown with the author's chosen display name only. The review page never shows e-mail, date of birth or plan.
+- Shown with the author's chosen nickname only (decision 3). The review page never shows e-mail, date of birth or plan.
 
 ### 3. Collections
 - A user can create up to 10 collections (Free) or 50 (paid), each with a name (60 characters) and optional description (300 characters), holding up to 100 fragrances.
