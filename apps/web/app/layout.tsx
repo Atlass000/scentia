@@ -8,23 +8,23 @@ import { locales } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/client';
 import { getLocale, getMessages } from '@/i18n/server';
 
-// Self-hosted Cormorant Garamond (OFL, see app/fonts/OFL.txt). The Latin face is preloaded so headings do not wait for a
-// stylesheet round trip; the Latin Extended face (Turkish letters) is only fetched when a glyph is missing from the first.
+// Self-hosted Bodoni Moda 400, upright and true italic (OFL, see app/fonts/OFL.txt). The Latin faces are preloaded; the Latin
+// Extended faces (Turkish letters such as Ş ğ İ ı) are only fetched when a glyph is missing from the first.
 const display = localFont({
   src: [
-    { path: './fonts/cormorant-latin.woff2', weight: '300 700', style: 'normal' },
-    { path: './fonts/cormorant-latin-italic.woff2', weight: '300 700', style: 'italic' },
+    { path: './fonts/bodoni-latin.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/bodoni-latin-italic.woff2', weight: '400', style: 'italic' },
   ],
-  variable: '--font-cormorant',
-  display: 'optional',
-  fallback: ['Iowan Old Style', 'Georgia', 'serif'],
+  variable: '--font-bodoni',
+  display: 'swap',
+  fallback: ['Didot', 'Georgia', 'serif'],
 });
 const displayExt = localFont({
   src: [
-    { path: './fonts/cormorant-latin-ext.woff2', weight: '300 700', style: 'normal' },
-    { path: './fonts/cormorant-latin-ext-italic.woff2', weight: '300 700', style: 'italic' },
+    { path: './fonts/bodoni-latin-ext.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/bodoni-latin-ext-italic.woff2', weight: '400', style: 'italic' },
   ],
-  variable: '--font-cormorant-ext',
+  variable: '--font-bodoni-ext',
   display: 'swap',
   preload: false,
 });
