@@ -1,6 +1,6 @@
 # F2: Data model v2 and catalog pipeline (design)
 
-Status: proposal, waiting for owner approval. No code until approved.
+Status: proposal, waiting for owner approval (questions answered 2026-12-18). No code until approved.
 Phase: F2 of the 2027 roadmap. Depends on F1 (ADR-021 new fragrance concept, ADR-025 data sources).
 
 ## Goal
@@ -74,11 +74,11 @@ password re-entry for destructive actions, and the append-only audit. Threat-mod
 (admin only, audited), draft leakage (drafts never returned by public endpoints; tested), and injection through source text
 (existing `SourceExtractor` rules apply to every adapter).
 
-## Questions for the owner
+## Owner decisions (2026-12-18)
 
-1. Is "Variant per concentration" the right split, or should editions (flankers, limited) be separate fragrances?
-2. May drafts fetched on demand be shown to the searching visitor immediately (as today), or only after admin review?
-3. Is a merge tool for duplicate fragrances in F2, or later?
+1. Flankers and limited editions are the same fragrance: they are Variants (edition field) of one Fragrance, not separate fragrances.
+2. Drafts fetched on demand may be shown to the searching visitor at once (today's behaviour); they still enter the admin review queue.
+3. The duplicate-merge tool is part of F2 (slice 5).
 
 ## F2 gate
 
