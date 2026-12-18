@@ -1,6 +1,6 @@
 # F2: Data model v2 and catalog pipeline (design)
 
-Status: proposal, waiting for owner approval (questions answered 2026-12-18). No code until approved.
+Status: approved by owner 2026-12-18.
 Phase: F2 of the 2027 roadmap. Depends on F1 (ADR-021 new fragrance concept, ADR-025 data sources).
 
 ## Goal
