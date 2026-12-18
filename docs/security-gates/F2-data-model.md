@@ -30,6 +30,6 @@ Audit rows for migrate, status change and merge (`admin.actions`); transaction a
 | F2-a | Admin web pages for the review queue, provenance view and merge are not built yet (API only) | Medium | next slice, en and tr strings |
 | F2-b | Contract step (drop v1 columns) not done; waits for a clean data-quality report on the real database | Medium | after the pilot database exists |
 | F2-c | Perfumers, notes and accords are still read from v1 tables | Low | moved at the contract step |
-| F2-d | Edits in the existing admin edit form still change v1 only; with `Catalog:ModelV2` on the v2 value wins | Medium | move the edit form to v2 before turning the flag on in production |
+| F2-d | Fixed: the admin edit form now also updates the v2 row, so an edit is not hidden when `Catalog:ModelV2` is on | Closed | tested |
 
 No Critical or High findings.

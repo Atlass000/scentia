@@ -199,4 +199,22 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
         var opened = await overlay.GetPublishedAsync(dup.Id, CancellationToken.None);
         Assert.Equal(keep.Id, opened?.Id);
     }
+
+    [Fact]
+    public async Task An_admin_edit_reaches_the_v2_row()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var store = scope.ServiceProvider.GetRequiredService<EfCatalogStore>();
+        var admin = scope.ServiceProvider.GetRequiredService<Scentia.Contracts.ICatalogAdmin>();
+        var house = $"edt{Guid.NewGuid():n}"[..12];
+        await store.SaveAsync([V1(house, "plain", true)], CancellationToken.None);
+        var id = $"{house}--plain";
+
+        var result = await admin.UpdateAsync(id, new Scentia.Contracts.FragranceEdit("Plain Renamed", house, 2021, "Eau de Parfum", null, null, null, null), CancellationToken.None);
+
+        Assert.True(result.Ok);
+        Assert.Equal("Plain Renamed", (await db.FragrancesV2.AsNoTracking().SingleAsync(f => f.Id == id)).Name);
+        Assert.Equal(2021, (await db.FragrancesV2.AsNoTracking().SingleAsync(f => f.Id == id)).Year);
+    }
 }
