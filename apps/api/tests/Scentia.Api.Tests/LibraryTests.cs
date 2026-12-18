@@ -199,7 +199,7 @@ public sealed class LibraryQuotaTests(LibraryFixture api) : IClassFixture<Librar
         await using var scope = api.Factory.Services.CreateAsyncScope();
         var gate = scope.ServiceProvider.GetRequiredService<ISearchGate>();
 
-        var admission = await gate.AdmitAsync(user.Id, "203.0.113.1", CancellationToken.None);
+        var admission = await gate.AdmitAsync(user.Id, "203.0.113.1", null, CancellationToken.None);
         await gate.RefundAsync(admission, CancellationToken.None);
 
         Assert.True(admission.Allowed);

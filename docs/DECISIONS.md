@@ -243,3 +243,16 @@ its own phase design, tests and threat-model update.
 **Context.** Today two-step sign-in is mandatory for every account (`Security:TwoFactor:Required` defaults to true and Production refuses to start with it off, M5).
 **Decision.** Required for admins; optional for users who have a passkey.
 **Consequences.** **This changes today's behaviour: mandatory 2FA for everyone would end.** Accepted as direction by the owner on 2026-12-18; it is applied only when its phase (F3 for ADR-028, F5 for ADR-029) ships it with its own design, tests and threat-model update. Passkeys do not exist in the code yet; until they do and the owner confirms, nothing changes. Admin enforcement must be verified by a test before the user rule is relaxed, and `THREAT_MODEL.md` (T54-T58) must be updated in the same PR.
+
+## ADR-030 · Visitor allowance: 3 searches a month per browser — 2026-12-18 · accepted (owner, 2026-12-18)
+
+**Context.** A visitor without an account could search 3 times a day per address (about 90 a month), more than a Free
+account (15 a month), so signing up lowered the allowance. Counting visitors per month by address was rejected: it would keep
+a pseudonymous address hash for a month instead of two days, lock out everyone behind a shared address (mobile CGNAT, campus
+networks) and is easy to bypass by changing networks.
+**Decision.** Two layers for the personal finder (ADR-028): 3 searches per UTC calendar month per browser, counted in a
+Data-Protection-protected cookie (`__Host-scentia-visitor`, month and count only, no server data), and the existing per-address
+daily backstop with its default raised to 10. The cookie advances only after a successful search. Design:
+`docs/superpowers/specs/2026-12-18-visitor-monthly-allowance-design.md`.
+**Consequences.** Visitor < Free < Essential < Premium. Clearing cookies gives a new monthly allowance, bounded by the address
+backstop and the global source budget (T22). The cookie is listed as essential; the lawyer review before launch confirms it.
