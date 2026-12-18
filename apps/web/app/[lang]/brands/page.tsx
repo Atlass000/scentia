@@ -34,7 +34,7 @@ export default async function BrandsPage({ params }: { params: Promise<{ lang: s
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {brands.map((b) => (
             <li key={b.slug}>
-              <Link href={`/${lang}/brands/${b.slug}`} className="underline-offset-4 hover:underline">{b.name}</Link>
+              <Link href={`/${lang}/brands/${b.slug}`} className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">{b.name}</Link>
               <span className="text-sm text-muted"> ({b.fragrances})</span>
             </li>
           ))}

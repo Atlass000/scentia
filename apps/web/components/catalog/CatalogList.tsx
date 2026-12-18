@@ -14,9 +14,9 @@ export async function CatalogList({ data, lang, pageHref }: { data: CatalogPage;
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {data.items.map((f) => (
           <li key={f.id} className="rounded-control border border-line bg-surface-raised p-4">
-            <Link href={`/${lang}/fragrance/${f.id}`} className="font-medium underline-offset-4 hover:underline">{f.name}</Link>
+            <Link href={`/${lang}/fragrance/${f.id}`} className="inline-flex min-h-8 items-center font-medium underline-offset-4 hover:underline">{f.name}</Link>
             <p className="text-sm text-muted">
-              <Link href={`/${lang}/brands/${f.brandSlug}`} className="underline-offset-4 hover:underline">{f.brand}</Link>
+              <Link href={`/${lang}/brands/${f.brandSlug}`} className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">{f.brand}</Link>
               {f.year ? ` · ${f.year}` : ''}
             </p>
             {!f.reviewed && <p className="mt-1 text-xs text-muted">{t('catalog.unreviewed')}</p>}
@@ -24,9 +24,9 @@ export async function CatalogList({ data, lang, pageHref }: { data: CatalogPage;
         ))}
       </ul>
       <nav aria-label={t('catalog.paging')} className="mt-4 flex items-center gap-4 text-sm">
-        {data.page > 1 && <Link rel="prev" href={pageHref(data.page - 1)} className="underline underline-offset-4">{t('admin.prev')}</Link>}
+        {data.page > 1 && <Link rel="prev" href={pageHref(data.page - 1)} className="inline-flex min-h-8 items-center underline underline-offset-4">{t('admin.prev')}</Link>}
         <span>{t('admin.page', { page: data.page, pages, total: data.total })}</span>
-        {data.page < pages && <Link rel="next" href={pageHref(data.page + 1)} className="underline underline-offset-4">{t('admin.next')}</Link>}
+        {data.page < pages && <Link rel="next" href={pageHref(data.page + 1)} className="inline-flex min-h-8 items-center underline underline-offset-4">{t('admin.next')}</Link>}
       </nav>
     </>
   );

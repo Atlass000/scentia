@@ -61,3 +61,4 @@ TestResults/
 infra/prod/secrets/
 infra/prod/backups/
 infra/prod/.env
+.lighthouseci/

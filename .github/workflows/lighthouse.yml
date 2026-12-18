@@ -1,0 +1,35 @@
+name: Lighthouse
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  budgets:
+    name: Lighthouse · budgets
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # The standalone server needs the static files next to it, as in the Docker image.
+      - run: cp -r .next/static .next/standalone/.next/static
+      - name: Start the mock API and the web app
+        run: |
+          node e2e/mock-api.mjs &
+          PORT=3100 HOSTNAME=127.0.0.1 node .next/standalone/server.js &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health >/dev/null && break; sleep 1; done
+      - name: Lighthouse (performance 0.9, accessibility 1, SEO 1, LCP under 2.5 s)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json
