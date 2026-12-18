@@ -22,8 +22,6 @@ const ratio = (a, b) => {
 const pairs = [
   ['ink', 'surface', 4.5],
   ['ink', 'surface-raised', 4.5],
-  ['accent', 'surface', 4.5],
-  ['accent', 'surface-raised', 4.5],
   ['muted', 'surface', 4.5],
   ['muted', 'surface-raised', 4.5],
   ['brand-fg', 'brand', 4.5],

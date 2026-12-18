@@ -2,9 +2,6 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fragranceIdPattern, safeHref, type NoteDto } from '@/client/catalog';
 import { FavoriteButton } from '@/components/FavoriteButton';
-import { Bottle } from '@/components/scene/Bottle';
-import { BottleRing } from '@/components/scene/BottleRing';
-import { Dahlia } from '@/components/scene/Dahlia';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
@@ -34,14 +31,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/fragrance/${id}`])),
     },
   };
-}
-
-// One dominant colour per scene. The family text comes from the source, so unknown values fall back to night blue.
-function sceneClass(family: string | null): string {
-  const f = (family ?? '').toLowerCase();
-  if (/fresh|citrus|aqua|marine|green/.test(f)) return 'scene-teal';
-  if (/floral|flower|gourmand|sweet/.test(f)) return 'scene-violet';
-  return 'scene-indigo';
 }
 
 function NoteTier({ title, notes }: { title: string; notes: NoteDto[] }) {
@@ -79,8 +68,6 @@ export default async function FragrancePage({ params }: Props) {
   if (fragrance.family) facts.push([t('fragrance.family'), fragrance.family]);
   if (fragrance.perfumers.length) facts.push([t('fragrance.perfumers'), fragrance.perfumers.join(', ')]);
   const { top, heart, base, other } = fragrance.notes;
-  const sceneNotes = [...heart, ...base, ...top].map((n) => n.name).filter((n, i, all) => all.indexOf(n) === i).slice(0, 4);
-  const ringText = [fragrance.house, fragrance.name, ...sceneNotes.slice(0, 2)].join('. ') + '.';
 
   // Structured data without price or rating: we hold neither, and nothing is invented for search engines.
   const structured = {
@@ -92,30 +79,13 @@ export default async function FragrancePage({ params }: Props) {
   };
 
   return (
-    <>
+    <Container>
       {/* A data block, not executable script; "<" is escaped so the text can never close the tag. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <article>
-        <section className={`${sceneClass(fragrance.family)} relative isolate overflow-hidden`}>
-          <Dahlia className="absolute left-1/2 top-[34%] -z-10 w-[190vw] max-w-none -translate-x-1/2 -translate-y-1/2 md:top-1/2 md:w-[min(120vw,1700px)]" />
-          <div className="mx-auto grid max-w-[1600px] gap-8 px-5 py-10 md:min-h-[min(92svh,860px)] md:grid-cols-[1fr_auto_1fr] md:items-center md:px-[5%] md:py-8">
-            <div className="relative order-2 mx-auto flex max-w-sm flex-col gap-4 md:order-1 md:mx-0">
-              <p className="label-caps text-muted">{t('fragrance.by', { house: fragrance.house })}</p>
-              <h1 className="display-title-md">{fragrance.name}</h1>
-              {sceneNotes.length > 0 && <p className="text-sm leading-6 text-muted">{t('fragrance.sceneNotes', { notes: sceneNotes.join(', ') })}</p>}
-            </div>
-            <div className="relative order-1 mx-auto grid h-[86vw] w-[86vw] place-items-center md:order-2 md:h-[min(58vw,72svh)] md:w-[min(58vw,72svh)]">
-              <BottleRing text={ringText} className="absolute inset-0 h-full w-full text-ink" />
-              <Bottle house={fragrance.house} name={fragrance.name} concentration={fragrance.concentration} className="relative h-[48%] w-auto" />
-            </div>
-            <div className="relative order-3 mx-auto flex max-w-sm flex-col gap-4 md:mx-0 md:justify-self-end">
-              <FavoriteButton fragranceId={fragrance.id} />
-              <a href="#similar" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSimilar')}</a>
-              <a href="#sources" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSources')}</a>
-            </div>
-          </div>
-        </section>
-        <Container>
+        <h1 className="text-3xl font-semibold tracking-tight">{fragrance.name}</h1>
+        <p className="mt-1 text-lg text-muted">{t('fragrance.by', { house: fragrance.house })}</p>
+        <div className="mt-4"><FavoriteButton fragranceId={fragrance.id} /></div>
 
         {facts.length > 0 && (
           <section aria-labelledby="details" className="mt-8">
@@ -200,8 +170,7 @@ export default async function FragrancePage({ params }: Props) {
         )}
 
         <ButtonLink href={`/${lang}/finder`} variant="secondary" className="mt-10">{t('fragrance.back')}</ButtonLink>
-        </Container>
       </article>
-    </>
+    </Container>
   );
 }
