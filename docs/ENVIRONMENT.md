@@ -23,6 +23,7 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Database__MigrateOnly` | deploy step | no | With `Database__MigrateOnStartup=true`: apply migrations and exit (used by `infra/prod/deploy.sh` as the database owner). |
 | `OpenTelemetry__Endpoint` | no | no | Base URL of an OTLP/HTTP collector (for example `http://otel-collector:4318`). Empty (default) = no traces or metrics are exported. On: ASP.NET Core, HttpClient and Npgsql/EF Core traces and metrics; `/health` is not traced. Credentials for a hosted collector go in the standard `OTEL_EXPORTER_OTLP_HEADERS` variable (secret). |
 | `Sentry__Dsn` | no | yes | Sentry error tracking. Empty (default) = off. Events are scrubbed: no request bodies, `Cookie`/`Authorization` headers, query strings or e-mail addresses; no personal data by default, no performance sampling. |
+| `Catalog__ModelV2` | no | no | F2 read switch, default `false`. When `true`, name, year, family, gender, category, description, house and review status come from the v2 catalog tables where a v2 row exists. Turn on only after the v1 to v2 migration and a clean data-quality report. |
 | `Retention__Enabled` | no | no | Daily cleanup job, default on. |
 | `Database__MigrateOnStartup` | no | no | Development and tests only. Refused in Production: migrate as a deployment step. |
 | `SITE_URL` (web) | yes | no | Public address of the Next.js app. |

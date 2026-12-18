@@ -27,7 +27,10 @@ public static class CatalogModule
             // Redirects could lead a request somewhere we never agreed to talk to.
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddTransient<ISourceAdapter>(sp => sp.GetRequiredService<ScentoAdapter>());
-        services.AddScoped<ICatalogStore, EfCatalogStore>();
+        services.AddScoped<EfCatalogStore>();
+        services.AddScoped<ICatalogStore>(sp => sp.GetRequiredService<IConfiguration>().GetValue<bool>("Catalog:ModelV2")
+            ? new V2OverlayCatalogStore(sp.GetRequiredService<EfCatalogStore>(), sp.GetRequiredService<CatalogDb>())
+            : sp.GetRequiredService<EfCatalogStore>());
         services.AddScoped<CatalogAdminService>();
         services.AddScoped<Scentia.Contracts.ICatalogAdmin>(sp => sp.GetRequiredService<CatalogAdminService>());
         services.AddScoped<Scentia.Contracts.IModuleHealth>(sp => sp.GetRequiredService<CatalogAdminService>());

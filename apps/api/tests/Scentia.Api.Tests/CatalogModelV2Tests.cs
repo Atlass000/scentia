@@ -106,4 +106,36 @@ public sealed class CatalogModelV2Tests(CatalogFixture api) : IClassFixture<Cata
         Assert.DoesNotContain($"{house}--sourced", report.WithoutSource);
         Assert.Equal(0, report.MissingInV2);
     }
+
+    [Fact]
+    public async Task Overlay_store_matches_v1_after_migration_and_hides_non_published_v2_records()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var quality = scope.ServiceProvider.GetRequiredService<Scentia.Contracts.ICatalogQuality>();
+        var plain = scope.ServiceProvider.GetRequiredService<EfCatalogStore>();
+        var overlay = new V2OverlayCatalogStore(plain, db);
+        var house = $"ovl{Guid.NewGuid():n}"[..12];
+        db.Fragrances.AddRange(V1(house, "alpha", true), V1(house, "beta", true));
+        await db.SaveChangesAsync();
+        await quality.MigrateToV2Async(CancellationToken.None);
+
+        var ids = new[] { $"{house}--alpha", $"{house}--beta" };
+        var before = await plain.GetManyAsync(ids, CancellationToken.None);
+        var after = await overlay.GetManyAsync(ids, CancellationToken.None);
+        foreach (var id in ids)
+        {
+            Assert.Equal(before[id].Name, after[id].Name);
+            Assert.Equal(before[id].House, after[id].House);
+            Assert.Equal(before[id].Year, after[id].Year);
+            Assert.Equal(before[id].Status, after[id].Status);
+        }
+
+        var v2 = await db.FragrancesV2.SingleAsync(f => f.Id == $"{house}--beta");
+        v2.Status = RecordStatus.InReview;
+        await db.SaveChangesAsync();
+
+        Assert.NotNull(await overlay.GetPublishedAsync($"{house}--alpha", CancellationToken.None));
+        Assert.Null(await overlay.GetPublishedAsync($"{house}--beta", CancellationToken.None));
+    }
 }
