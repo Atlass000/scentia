@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -11,15 +10,13 @@ namespace Scentia.Library.Application;
 /// <summary>Plan limits and history around every search (PRD F-06, F-07).</summary>
 public sealed class SearchGate(
     ILibraryStore store, IUserPlan plans, IOptions<LibraryOptions> options, TimeProvider clock,
-    IEnumerable<ISearchCompletedListener> listeners, Microsoft.Extensions.Logging.ILogger<SearchGate> log,
-    IVisitorAllowanceToken visitorTokens) : ISearchGate
+    IEnumerable<ISearchCompletedListener> listeners, Microsoft.Extensions.Logging.ILogger<SearchGate> log) : ISearchGate
 {
-    public async Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, string? visitorToken, CancellationToken ct)
+    public async Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var tomorrow = new DateTimeOffset(today.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var nextMonth = new DateTimeOffset(new DateOnly(today.Year, today.Month, 1).AddMonths(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
         if (userId is { } id)
         {
@@ -27,37 +24,21 @@ public sealed class SearchGate(
             var r = await store.TryConsumeAsync(id, today, plan.DailySearches, plan.MonthlySearches, ct);
             if (!r.Allowed)
             {
-                var resets = r.DenyReason == "monthly" ? nextMonth : tomorrow;
+                var monthly = r.DenyReason == "monthly";
+                var resets = monthly ? new DateTimeOffset(new DateOnly(today.Year, today.Month, 1).AddMonths(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : tomorrow;
                 return new SearchAdmission(false, r.DenyReason, resets, 0, 0, false, id, null, today);
             }
 
             return new SearchAdmission(true, null, null, Remaining(plan.DailySearches, r.UsedToday), Remaining(plan.MonthlySearches, r.UsedThisMonth), false, id, null, today);
         }
 
-        // Visitors without an account, layer 1: a monthly allowance per browser, kept in a protected cookie (no server data).
-        // A missing, tampered or previous-month cookie counts as nothing used. Checked first: costs no database call.
-        var o = options.Value;
-        var month = today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        var saved = visitorTokens.Read(visitorToken);
-        var usedThisMonth = saved is not null && saved.Month == month ? Math.Max(0, saved.Used) : 0;
-        if (usedThisMonth >= o.AnonymousMonthlySearches)
-        {
-            return new SearchAdmission(false, "visitor_monthly", nextMonth, 0, 0, true, null, null, today);
-        }
-
-        // Layer 2: a daily backstop per pseudonymous key (hash of day and address), kept two days only.
+        // Visitors without an account: counted per pseudonymous key (hash of day and address), kept two days only.
+        var limit = options.Value.AnonymousDailySearches;
         var key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{today:O}|{clientAddress ?? "unknown"}")));
-        var anon = await store.TryConsumeAnonymousAsync(key, today, o.AnonymousDailySearches, ct);
-        if (!anon.Allowed)
-        {
-            return new SearchAdmission(false, "daily", tomorrow, 0, Remaining(o.AnonymousMonthlySearches, usedThisMonth), true, null, key, today);
-        }
-
-        var used = usedThisMonth + 1;
-        var leftThisMonth = Remaining(o.AnonymousMonthlySearches, used);
-        return new SearchAdmission(
-            true, null, null, Math.Min(Remaining(o.AnonymousDailySearches, anon.UsedToday), leftThisMonth), leftThisMonth,
-            true, null, key, today, visitorTokens.Write(new VisitorAllowance(month, used)), nextMonth);
+        var anon = await store.TryConsumeAnonymousAsync(key, today, limit, ct);
+        return anon.Allowed
+            ? new SearchAdmission(true, null, null, Remaining(limit, anon.UsedToday), null, true, null, key, today)
+            : new SearchAdmission(false, "daily", tomorrow, 0, null, true, null, key, today);
     }
 
     private static int Remaining(int limit, int used) => limit == int.MaxValue ? int.MaxValue : Math.Max(0, limit - used);

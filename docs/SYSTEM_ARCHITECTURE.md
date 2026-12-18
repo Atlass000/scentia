@@ -67,7 +67,7 @@ folders (policies live in `docs/`, monitoring config in `infra/`).
 
 ## Key flows
 
-1. **Search.** Web → `POST /api/search` (auth optional; visitors limited to 3 a month per browser plus a per-address daily backstop, ADR-030) → Billing checks the quota and
+1. **Search.** Web → `POST /api/search` (auth optional, anonymous limited by IP) → Billing checks the quota and
    charges it → Catalog ranks local records; if few, asks source adapters (≤ 6 calls, 7-day cache) → merge and save → results. A failed search refunds the quota.
 2. **Subscribe.** Web → API creates Stripe Checkout session for an allow-listed price → Stripe → webhook
    (signature checked, idempotent by event id) → Billing updates the plan.

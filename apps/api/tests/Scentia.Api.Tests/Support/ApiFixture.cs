@@ -74,7 +74,6 @@ public class ApiFixture : IAsyncLifetime
                 ["RateLimit:MePerMinute"] = _authRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 // Existing tests search a lot from one address; the limit tests use their own fixture.
                 ["Library:AnonymousDailySearches"] = "100000",
-                ["Library:AnonymousMonthlySearches"] = "100000",
                 ["Library:FreeDailySearches"] = "100000",
                 ["Library:FreeMonthlySearches"] = "100000",
                 ["Sources:Scento:MinIntervalMs"] = "0",
