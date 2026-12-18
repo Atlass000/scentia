@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi, problemText } from '@/client/api';
 import {
   intensities,
@@ -13,6 +13,7 @@ import {
   type SearchResponse,
   type Season,
 } from '@/client/catalog';
+import { clearPendingSearch, savePendingSearch, takePendingSearch } from '@/client/pendingSearch';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/i18n/client';
@@ -21,8 +22,10 @@ type Preference = 'both' | 'niche' | 'designer';
 type State =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; signUp: boolean }
   | { kind: 'done'; data: SearchResponse };
+
+const preferences: readonly Preference[] = ['both', 'niche', 'designer'];
 
 export function Finder({ families, notes }: NotesResponse) {
   const { t, locale } = useI18n();
@@ -32,8 +35,28 @@ export function Finder({ families, notes }: NotesResponse) {
   const [season, setSeason] = useState<Season | ''>('');
   const [preference, setPreference] = useState<Preference>('both');
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const [restored, setRestored] = useState(false);
   const latest = useRef(0);
   const nameOf = new Map(notes.map((n) => [n.id, n.name]));
+
+  // A visitor who ran out of free searches gets their selection back here (after signing in, or later).
+  // Only known values are taken; the search itself is not run, because that would spend a search nobody asked for.
+  useEffect(() => {
+    const saved = takePendingSearch();
+    if (!saved) return;
+    const known = new Set(notes.map((n) => n.id));
+    const wanted = saved.notes.filter((id) => known.has(id)).slice(0, maxNotes);
+    if (wanted.length === 0) return;
+    const restore = () => {
+      setChosen(wanted);
+      setAvoid(saved.avoid.filter((id) => known.has(id) && !wanted.includes(id)).slice(0, maxAvoidNotes));
+      setIntensity((intensities as readonly string[]).includes(saved.intensity) ? (saved.intensity as Intensity) : '');
+      setSeason((seasons as readonly string[]).includes(saved.season) ? (saved.season as Season) : '');
+      setPreference(preferences.find((p) => p === saved.preference) ?? 'both');
+      setRestored(true);
+    };
+    restore();
+  }, [notes]);
 
   function toggle(id: string) {
     setChosen((current) =>
@@ -60,27 +83,40 @@ export function Finder({ families, notes }: NotesResponse) {
     const result = await callApi('GET', `/api/v1/fragrances/search?${query.toString()}`);
     if (ticket !== latest.current) return; // a newer search replaced this one
     if (!result.ok) {
-      setState({ kind: 'error', message: errorText(result) });
+      const error = errorOf(result);
+      if (error.signUp) {
+        savePendingSearch({ notes: chosen, avoid, intensity, season, preference });
+      }
+      setRestored(false);
+      setState({ kind: 'error', ...error });
       return;
     }
+    clearPendingSearch();
+    setRestored(false);
     setState({ kind: 'done', data: result.data as SearchResponse });
   }
 
   // 429 from the plan limit carries a reason; 429 from the address rate limit does not.
-  function errorText(result: { status: number; data: unknown }) {
-    if (result.status !== 429) return t('finder.error');
+  // A visitor without an account who hits a limit is asked to create one (signUp).
+  function errorOf(result: { status: number; data: unknown }): { message: string; signUp: boolean } {
+    if (result.status !== 429) return { message: t('finder.error'), signUp: false };
     const data = result.data as { reason?: string; anonymous?: boolean } | null;
-    if (data?.anonymous) return t('finder.limitAnon');
-    if (data?.reason === 'monthly') return t('finder.limitMonthly');
-    if (data?.reason === 'daily') return t('finder.limitDaily');
-    return problemText({ ok: false, status: 429, data }, t);
+    if (data?.anonymous && data.reason === 'visitor_monthly') return { message: t('finder.limitVisitorMonthly'), signUp: true };
+    if (data?.anonymous && data.reason) return { message: t('finder.limitAnon'), signUp: true };
+    if (data?.reason === 'monthly') return { message: t('finder.limitMonthly'), signUp: false };
+    if (data?.reason === 'daily') return { message: t('finder.limitDaily'), signUp: false };
+    return { message: problemText({ ok: false, status: 429, data }, t), signUp: false };
   }
+
+  const quota = state.kind === 'done' ? state.data.quota : null;
+  const quotaLeft = quota ? (quota.anonymous ? quota.remainingThisMonth ?? quota.remainingToday : quota.remainingToday) : null;
 
   const full = chosen.length >= maxNotes;
 
   return (
     <form onSubmit={search} className="mt-4 space-y-8">
       <p className="text-muted">{t('finder.intro', { max: maxNotes })}</p>
+      {restored && <Alert kind="info">{t('finder.restored')}</Alert>}
 
       <section aria-labelledby="chosen-heading">
         <h2 id="chosen-heading" className="text-lg font-semibold">{t('finder.chosen')}</h2>
@@ -194,7 +230,7 @@ export function Finder({ families, notes }: NotesResponse) {
       <fieldset>
         <legend className="text-lg font-semibold">{t('finder.preference')}</legend>
         <div className="mt-2 flex flex-wrap gap-4">
-          {(['both', 'niche', 'designer'] as const).map((value) => (
+          {preferences.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-2">
               <input
                 type="radio"
@@ -216,13 +252,21 @@ export function Finder({ families, notes }: NotesResponse) {
         {state.kind === 'loading' && <p role="status">{t('finder.loading')}</p>}
         {state.kind === 'error' && (
           <Alert kind="error">
-            {state.message}{' '}
-            {state.message === t('finder.limitAnon') && <Link href="/register" className="underline">{t('nav.register')}</Link>}
+            <p>{state.message}</p>
+            {state.signUp && (
+              <>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                  <Link href="/register" className="font-medium underline">{t('nav.register')}</Link>
+                  <Link href="/login" className="underline">{t('nav.signIn')}</Link>
+                </p>
+                <p className="mt-2">{t('finder.savedForLater')}</p>
+              </>
+            )}
           </Alert>
         )}
-        {state.kind === 'done' && state.data.quota.remainingToday < 1_000_000 && (
+        {quota && quotaLeft !== null && quotaLeft < 1_000_000 && (
           <p className="text-sm text-muted">
-            {t(state.data.quota.anonymous ? 'finder.quotaAnon' : 'finder.quota', { count: state.data.quota.remainingToday })}
+            {t(quota.anonymous ? 'finder.quotaAnon' : 'finder.quota', { count: quotaLeft })}
           </p>
         )}
         {state.kind === 'done' && state.data.results.length === 0 && <p>{t('finder.empty')}</p>}
