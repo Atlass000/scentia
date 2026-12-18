@@ -49,7 +49,7 @@ public sealed class TasteService(ILibraryStore store, IUserPlan plans, INoteVoca
         var seasons = Distinct(input.Seasons, "seasons", MaxSeasons, s => SeasonIds.Contains(s), errors);
         var quiz = (input.QuizAnswers ?? []).ToList();
         if (quiz.Count != 0 && quiz.Count != QuizQuestions) errors.Add($"quizAnswers needs {QuizQuestions} answers or none.");
-        if (quiz.Any(a => a.Length is 0 or > 40 || !a.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))) errors.Add("quizAnswers has an invalid option id.");
+        if (quiz.Any(a => a.Length is 0 or > 40 || !a.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_' or '+'))) errors.Add("quizAnswers has an invalid option id.");
         if (liked.Intersect(avoided).Any()) errors.Add("A note cannot be both liked and avoided.");
         var strength = string.IsNullOrWhiteSpace(input.Strength) ? null : input.Strength.Trim();
         if (strength is not null && !Strengths.Any(x => x == strength)) errors.Add("strength must be light, moderate or strong.");

@@ -39,3 +39,23 @@ Shown to visitors as estimates, never stored, never presented as facts. Missing 
 | Season | Families that make up at least 30 % of the notes (the only family when there are three notes or fewer): citrus and fresh = spring, summer; floral = spring; woody, chypre, fougere = autumn; oriental and gourmand = autumn, winter. No notes = unknown. |
 | Accord family | An accord name is mapped to a note family by keyword (for example "white floral" = floral, "warm spicy" = oriental). Unknown accords are ignored. |
 | Tier weight | An exact note counts 3 points times: top 0.8, heart 1.0, base 1.0, untiered 0.9. Another note of the same family counts 1 point. Accords add up to 10 %. |
+
+## Easy-mode quiz (F4)
+
+Five questions, fixed answers, no free text; the answers become a suggested taste profile that the user reviews and saves (saving needs a paid plan). Code: `TasteQuiz` in `Scentia.Library`.
+
+| Question | Answers | Effect |
+|---|---|---|
+| 1 When will you wear it? | daily, evening, special | Adds one family as a hint: daily = fresh, evening = oriental, special = chypre (never a family the user dislikes) |
+| 2 Which season? | spring, summer, autumn, winter, any | Season preference (any = none) |
+| 3 Scents you like (up to 3) | fresh, sweet, woody, floral, spicy | Liked families and notes of the group (table below) |
+| 4 Scents you dislike (up to 3, or none) | same groups | Avoided notes (table below); a dislike removes the matching likes |
+| 5 How strong? | light, moderate, strong | Strength preference |
+
+| Group | Liked families | Liked notes | Avoided notes when disliked |
+|---|---|---|---|
+| fresh | fresh, citrus | bergamot, aquatic, green tea | aquatic, ozonic |
+| sweet | gourmand, oriental | vanilla, tonka bean, caramel | vanilla, caramel, tonka bean |
+| woody | woody | sandalwood, cedarwood, vetiver | oud, patchouli |
+| floral | floral | rose, jasmine, peony | tuberose, rose |
+| spicy | oriental | cardamom, pepper, cinnamon | pepper, cinnamon |

@@ -12,6 +12,8 @@ public static partial class LibraryEndpoints
 {
     public const string RateLimitPolicy = "me";
 
+    public sealed record QuizRequest(IReadOnlyList<string>? Answers);
+
     [GeneratedRegex("^[a-z0-9-]{1,200}$")]
     private static partial Regex IdPattern();
 
@@ -78,6 +80,14 @@ public static partial class LibraryEndpoints
                 SaveTasteOutcome.Invalid => Results.Problem(statusCode: 400, title: "The taste profile is not valid.", extensions: new Dictionary<string, object?> { ["errors"] = errors }),
                 _ => Results.NoContent(),
             };
+        });
+
+        // Easy mode: answers in, suggested profile out. Nothing is stored, so every signed-in user may use it.
+        group.MapPost("/taste/quiz", (QuizRequest? body, ClaimsPrincipal user) =>
+        {
+            if (!TryId(user, out _)) return Results.Unauthorized();
+            var (suggestion, error) = TasteQuiz.Suggest(body?.Answers);
+            return suggestion is null ? Results.Problem(statusCode: 400, title: error) : Results.Ok(suggestion);
         });
 
         group.MapDelete("/taste", async (ClaimsPrincipal user, TasteService taste, CancellationToken ct) =>

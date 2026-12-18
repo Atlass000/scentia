@@ -134,4 +134,59 @@ public sealed class TasteProfileTests(TasteFixture api) : IClassFixture<TasteFix
         Assert.Equal("strong", state.GetProperty("profile").GetProperty("strength").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await user.Client.PutAsJsonAsync("/api/v1/me/taste", Good)).StatusCode);
     }
+
+    [Fact]
+    public async Task The_quiz_suggests_a_profile_for_any_signed_in_user_and_stores_nothing()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        var response = await user.Client.PostAsJsonAsync("/api/v1/me/taste/quiz", new { answers = new[] { "evening", "winter", "woody+sweet", "floral", "strong" } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var suggestion = await Json(response);
+        Assert.Equal("strong", suggestion.GetProperty("strength").GetString());
+        Assert.Contains("woody", suggestion.GetProperty("likedFamilies").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains("rose", suggestion.GetProperty("avoidedNotes").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(JsonValueKind.Null, (await Json(await user.Client.GetAsync("/api/v1/me/taste"))).GetProperty("profile").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_dislike_wins_over_a_like_in_the_quiz()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        var s = await Json(await user.Client.PostAsJsonAsync("/api/v1/me/taste/quiz", new { answers = new[] { "daily", "any", "floral+woody", "floral", "light" } }));
+
+        Assert.DoesNotContain("floral", s.GetProperty("likedFamilies").EnumerateArray().Select(x => x.GetString()));
+        Assert.DoesNotContain("rose", s.GetProperty("likedNotes").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(0, s.GetProperty("seasons").GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData("{\"answers\":[\"daily\",\"any\",\"woody\",\"none\"]}")]
+    [InlineData("{\"answers\":[\"nope\",\"any\",\"woody\",\"none\",\"light\"]}")]
+    [InlineData("{\"answers\":[\"daily\",\"any\",\"woody+floral+fresh+sweet\",\"none\",\"light\"]}")]
+    [InlineData("{\"answers\":[\"daily\",\"any\",\"<script>\",\"none\",\"light\"]}")]
+    [InlineData("{}")]
+    public async Task Bad_quiz_answers_are_rejected(string body)
+    {
+        var user = await TestUsers.SignedInAsync(api);
+
+        var response = await user.Client.PostAsync("/api/v1/me/taste/quiz", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public void Every_id_the_quiz_can_produce_exists_in_the_vocabulary()
+    {
+        using var scope = api.Factory.Services.CreateScope();
+        var vocabulary = scope.ServiceProvider.GetRequiredService<INoteVocabulary>();
+        var notes = Scentia.Library.Application.TasteQuiz.Groups.Values.SelectMany(g => g.Notes)
+            .Concat(Scentia.Library.Application.TasteQuiz.Dislikes.Values.SelectMany(n => n));
+        var families = Scentia.Library.Application.TasteQuiz.Groups.Values.SelectMany(g => g.Families);
+
+        Assert.All(notes, n => Assert.True(vocabulary.IsNote(n), n));
+        Assert.All(families, f => Assert.True(vocabulary.IsFamily(f), f));
+    }
 }
