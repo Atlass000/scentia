@@ -11,6 +11,7 @@ COPY . .
 RUN npm run build
 
 FROM node:22-alpine AS runtime
+RUN apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
 # The runtime only needs node: drop the package managers shipped with the base image (smaller attack surface).
