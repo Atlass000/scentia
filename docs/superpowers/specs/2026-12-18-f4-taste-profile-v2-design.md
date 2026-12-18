@@ -1,6 +1,6 @@
 # F4: Taste profile v2 and explainable recommendations (design)
 
-Status: proposal, waiting for owner approval. No code until approved.
+Status: approved by owner 2026-12-18 (answers: profile and last quiz answers are both stored; the stored profile is a paid-plan feature; five-question quiz). Standing owner approval: "sen devam et, ben onay veriyorum".
 Phase: F4 of the 2027 roadmap. Builds on the recommendation-engine design (`2026-12-17-recommendation-engine-design.md`, merged) and F2 (v2 catalog).
 
 ## Goal
@@ -13,7 +13,7 @@ No black box, no machine learning, no paid service, no generated text: reasons a
 ## Scope
 
 ### 1. Stored taste profile (opt-in, new personal data)
-- Table `library.taste_profiles` (one row per user): liked notes (max 20), avoided notes (max 20), liked families (max 6), preferred strength (`light`, `moderate`, `strong`, or none), seasons (max 4), `updated_at`. Values are ids from our own vocabulary only; no free text, so nothing personal can be typed in.
+- Table `library.taste_profiles` (one row per user, paid plans only): last quiz answers (five fixed option ids or null), liked notes (max 20), avoided notes (max 20), liked families (max 6), preferred strength (`light`, `moderate`, `strong`, or none), seasons (max 4), `updated_at`. Values are ids from our own vocabulary only; no free text, so nothing personal can be typed in.
 - Endpoints (signed in, `me` rate limit): `GET /api/v1/me/taste`, `PUT /api/v1/me/taste` (validated against the vocabulary, a note cannot be both liked and avoided), `DELETE /api/v1/me/taste`.
 - Library implements `IUserDataEraser` and `IUserDataExporter` for it; `docs/DATA_PRIVACY.md` gets the new row in the same PR (purpose: personalised recommendations; retention: until the user deletes it or the account).
 - Recommendations work without a stored profile (favorites only), exactly as today.
@@ -57,10 +57,10 @@ Learning from clicks, collaborative filtering ("people like you"), free-text tas
 4. Web: taste panel, quiz stepper, reason lines (en and tr), e2e and axe.
 5. Gate report and PR.
 
-## Questions for the owner
-1. Store the taste profile only when the user presses save (recommended), or also keep the last quiz answers?
-2. Should recommendations stay available to every plan, as today (recommended), or should the stored profile be a paid feature?
-3. Is a five-question quiz right, or shorter (three)?
+## Owner decisions (2026-12-18)
+1. Both the saved taste profile and the last quiz answers are stored (so the quiz can be shown again prefilled). Both are deleted by the delete button, by account deletion, and are part of the data export.
+2. The stored profile is a paid-plan feature (Essential and Premium; plan code other than `free`). Free users keep favorites-based "For you" exactly as today and may take the quiz and see the suggested profile, but saving it needs a paid plan: `PUT /me/taste` and saved quiz answers answer 403 with a problem body `plan_required`. This is a product rule only; no payment flow changes and nothing is bought by this work. The limit lives in `LibraryOptions.TasteProfilePlans` (default `essential,premium`).
+3. The quiz has five questions.
 
 ## F4 gate
 Evaluation set green with zero avoided-note violations; every recommendation explainable; privacy, export and erase updated and tested; Red/Blue report with no open Critical or High; owner approval.
