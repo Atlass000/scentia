@@ -9,6 +9,8 @@ using Scentia.Identity.Api;
 using Scentia.Identity.Infrastructure;
 using Scentia.Admin.Api;
 using Scentia.Admin.Infrastructure;
+using Scentia.Community.Api;
+using Scentia.Community.Infrastructure;
 using Scentia.Referrals.Api;
 using Scentia.Referrals.Infrastructure;
 using Scentia.Library.Api;
@@ -31,6 +33,7 @@ builder.Services.AddCatalogModule();
 builder.Services.AddLibraryModule();
 builder.Services.AddBillingModule();
 builder.Services.AddReferralsModule();
+builder.Services.AddCommunityModule();
 builder.Services.AddAdminModule();
 builder.Services.AddHostedService<RetentionWorker>();
 
@@ -61,6 +64,7 @@ await app.MigrateCatalogIfRequestedAsync();
 await app.MigrateLibraryIfRequestedAsync();
 await app.MigrateBillingIfRequestedAsync();
 await app.MigrateReferralsIfRequestedAsync();
+await app.MigrateCommunityIfRequestedAsync();
 await app.MigrateAdminIfRequestedAsync();
 await app.ApplyAdminListAsync();
 
@@ -99,6 +103,7 @@ app.MapCatalogEndpoints();
 app.MapLibraryEndpoints();
 app.MapBillingEndpoints();
 app.MapReferralEndpoints();
+app.MapCommunityEndpoints();
 app.MapAdminEndpoints();
 
 app.Run();
