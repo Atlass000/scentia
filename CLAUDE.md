@@ -19,6 +19,20 @@
 - Claude cloud sessions cannot reach most external hosts (scento.com included). Tests use fake
   sources and never touch the network; do not add tests that do.
 
+## UI/UX and frontend work
+
+- Use the `ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max`, official nextlevelbuilder package, v2.15.0) for every UI, UX
+  and frontend task: new pages, components, layout, typography, colour, motion and accessibility reviews. Read its `SKILL.md`
+  first; its search tool is `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --domain <style|color|typography|ux|chart> -n 3`
+  (`--design-system -p Scentia` builds a full suggestion). Python 3 is the only dependency.
+- The skill advises, it does not decide. Scentia's design identity wins over any suggestion from it: dark editorial look, Bodoni Moda,
+  palette and motion rules in `docs/superpowers/specs/2026-12-18-dark-editorial-redesign-design.md` and the owner's DESIGN.md.
+  Do not change that identity, the CSP (no inline styles), the i18n layer or the module architecture because of a skill result.
+- Use it for ideas, UX guideline checks and accessibility checks; keep contrast at least 4.5:1, touch targets at least 44px, and
+  reduced-motion support.
+- The skill's other folders (`brand`, `design`, `design-system`, `slides`, `banner-design`, `ui-styling`) came with the package.
+  Do not run its scripts that fetch from the network or add packages (`fetch-background.py`, `shadcn_add.py`) without the owner's approval.
+
 ## Where the project stands (update when a milestone closes)
 
 - Current plan: `docs/superpowers/plans/2026-12-09-rebuild-roadmap.md` (milestones M1–M7). Every
