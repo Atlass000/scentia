@@ -64,11 +64,7 @@ public interface IUserPlan
     Task<PlanLimits> GetAsync(Guid userId, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// The outcome of asking whether a search may run. Carries what is needed to refund it. For a visitor without an account,
-/// <see cref="VisitorToken"/> is the new value of the visitor-allowance cookie: write it only after the search succeeded,
-/// so a failed search leaves the visitor's monthly count unchanged.
-/// </summary>
+/// <summary>The outcome of asking whether a search may run. Carries what is needed to refund it.</summary>
 public sealed record SearchAdmission(
     bool Allowed,
     string? DenyReason,
@@ -78,22 +74,12 @@ public sealed record SearchAdmission(
     bool Anonymous,
     Guid? UserId,
     string? AnonymousKey,
-    DateOnly Day,
-    string? VisitorToken = null,
-    DateTimeOffset? VisitorTokenExpires = null);
-
-/// <summary>The cookie that carries a visitor's monthly search count (protected value, no identifier).</summary>
-public static class VisitorAllowanceCookie
-{
-    /// <summary><c>__Host-</c>: Secure, Path=/ and no Domain are required by the browser.</summary>
-    public const string Name = "__Host-scentia-visitor";
-}
+    DateOnly Day);
 
 /// <summary>Implemented by Library, called by Catalog around every search: plan limits, history.</summary>
 public interface ISearchGate
 {
-    /// <param name="visitorToken">The visitor-allowance cookie value for a visitor without an account; ignored for users.</param>
-    Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, string? visitorToken, CancellationToken cancellationToken);
+    Task<SearchAdmission> AdmitAsync(Guid? userId, string? clientAddress, CancellationToken cancellationToken);
 
     Task CompleteAsync(SearchAdmission admission, IReadOnlyList<string> noteIds, string preference, IReadOnlyList<string> resultIds, CancellationToken cancellationToken);
 

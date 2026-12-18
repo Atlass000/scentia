@@ -57,10 +57,3 @@ licence text here before enabling it.
 | Store search links (Amazon, Notino, FragranceNet) | fragrance name in the URL, opened by the user | where to buy (affiliate) |
 
 Anthropic (Claude API) is **no longer used** (removed in phase 2; search is our own ranking).
-
-## Fonts and images (redesign)
-| Asset | Source | Licence | Where |
-|---|---|---|---|
-| Cormorant Garamond (variable, upright and italic) | copied from the npm package `@fontsource-variable/cormorant-garamond` into `apps/web/app/fonts/` (self-hosted, no run-time call to a font service) | SIL Open Font License 1.1 | headings and wordmark, `apps/web/app/layout.tsx` (`next/font/local`, Latin face preloaded) |
-
-Photographs and motion clips (redesign step 2 onwards) are listed here with author, source link and licence before they are used.

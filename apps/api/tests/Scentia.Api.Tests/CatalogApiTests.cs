@@ -220,11 +220,7 @@ public sealed class CatalogRedTeamTests(CatalogFixture api, TightBudgetCatalogFi
         {
             var response = await client.GetAsync(url);
 
-            // A public cache must never see a session. The only cookie a catalog answer may set is the visitor's monthly allowance
-            // (search only, answered "private, no-store"; it holds a month and a count, no identifier).
-            var cookies = response.Headers.TryGetValues("Set-Cookie", out var set) ? set.ToList() : [];
-            Assert.All(cookies, c => Assert.StartsWith(Scentia.Contracts.VisitorAllowanceCookie.Name + "=", c));
-            if (cookies.Count > 0) Assert.True(response.Headers.CacheControl is { NoStore: true, Private: true }, url);
+            Assert.False(response.Headers.Contains("Set-Cookie"), url); // a public cache must never see a session
             Assert.False(response.Headers.Contains("Server"), url);
             Assert.False(response.Headers.Contains("X-Powered-By"), url);
             Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());

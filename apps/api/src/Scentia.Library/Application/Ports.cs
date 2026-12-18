@@ -8,20 +8,6 @@ public sealed record ConsumeResult(bool Allowed, string? DenyReason, int UsedTod
 
 public sealed record UsageSnapshot(int UsedToday, int UsedThisMonth);
 
-/// <summary>A visitor's searches in one UTC calendar month (<c>yyyy-MM</c>).</summary>
-public sealed record VisitorAllowance(string Month, int Used);
-
-/// <summary>
-/// Turns a visitor's monthly count into an opaque, tamper-proof cookie value and back (implemented with Data Protection).
-/// </summary>
-public interface IVisitorAllowanceToken
-{
-    /// <summary>The count in the token, or null when it is missing, tampered with or unreadable.</summary>
-    VisitorAllowance? Read(string? token);
-
-    string Write(VisitorAllowance allowance);
-}
-
 /// <summary>Persistence port of the Library module (implemented with EF Core in Infrastructure).</summary>
 public interface ILibraryStore
 {

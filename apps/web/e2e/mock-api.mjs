@@ -285,7 +285,6 @@ createServer((request, response) => {
     if (ids.includes('lavender')) return json(response, 429, { title: 'Too many requests' });
     if (ids.includes('basil')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: false });
     if (ids.includes('sage')) return json(response, 429, { title: 'limit', reason: 'daily', anonymous: true });
-    if (ids.includes('rosemary')) return json(response, 429, { title: 'limit', reason: 'visitor_monthly', anonymous: true });
     const results = ids.includes('oud')
       ? [{ score: 1, matchedNoteIds: ['oud'], fragrance: fragrances['tom-ford--oud-wood'], intensity: 'strong', seasonsEstimated: ['autumn', 'winter'] }]
       : ids.includes('coffee')
@@ -297,7 +296,7 @@ createServer((request, response) => {
         results: results.map((r) => ({ id: r.fragrance.id, name: r.fragrance.name, house: r.fragrance.house })),
       });
     }
-    return json(response, 200, { results, enriched: false, quota: { anonymous: !user, remainingToday: user ? 1 : 2, remainingThisMonth: user ? 10 : 2 } });
+    return json(response, 200, { results, enriched: false, quota: { anonymous: !user, remainingToday: user ? 1 : 2, remainingThisMonth: user ? 10 : null } });
   }
   const catalogItem = (f) => ({ id: f.id, name: f.name, brand: f.house, brandSlug: f.id.split('--')[0], year: f.year, family: f.family, gender: f.gender, reviewed: f.id !== 'evil--xss' });
   if (url.pathname === '/api/v1/catalog/search') {
