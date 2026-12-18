@@ -6,22 +6,57 @@
  * Every text/background pair used by the kit is checked for WCAG AA contrast by `npm run check:contrast`.
  */
 @theme {
-  --color-surface: #fafaf9;
-  --color-surface-raised: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-line: #d6d3d1;
-  --color-line-strong: #78716c;
-  --color-brand: #1c1917;
-  --color-brand-fg: #ffffff;
-  --color-focus: #1d4ed8;
-  --color-danger: #991b1b;
-  --color-danger-bg: #fef2f2;
-  --color-danger-line: #fca5a5;
-  --color-success: #064e3b;
-  --color-success-bg: #ecfdf5;
-  --color-success-line: #6ee7b7;
+  /* Dark editorial look (docs/superpowers/specs/2026-12-18-dark-editorial-redesign-design.md). Dark only. */
+  --color-surface: #09090e;
+  --color-surface-raised: #14141d;
+  --color-ink: #f3efe8;
+  --color-muted: #a8a4b4;
+  --color-line: #2b2b3a;
+  --color-line-strong: #7a7790;
+  --color-brand: #f3efe8;
+  --color-brand-fg: #09090e;
+  /* Accent: indigo by default; page areas may override --color-accent (violet, teal) with a value that passes check:contrast. */
+  --color-accent: #9c94ff;
+  --color-focus: #8ab4ff;
+  --color-danger: #fca5a5;
+  --color-danger-bg: #2a1216;
+  --color-danger-line: #7f1d1d;
+  --color-success: #6ee7b7;
+  --color-success-bg: #0e2a20;
+  --color-success-line: #065f46;
   --radius-control: 0.375rem;
+  --font-display: 'Cormorant Garamond Variable', 'Iowan Old Style', Georgia, serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+/* Headings use the display serif; it runs small, so it is set larger and lighter than the body face. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1.05;
+}
+
+h2 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+/* Small uppercase label used for navigation and captions: at least 12px, wide tracking. */
+.label-caps {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 :focus-visible {
