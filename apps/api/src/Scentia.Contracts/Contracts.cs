@@ -104,3 +104,11 @@ public interface IFavoriteSource
 {
     Task<IReadOnlyList<string>> GetFavoriteIdsAsync(Guid userId, int max, CancellationToken cancellationToken);
 }
+
+/// <summary>Implemented by Catalog: the fixed list of note and scent-family ids, so other modules can validate ids without referencing Catalog.</summary>
+public interface INoteVocabulary
+{
+    bool IsNote(string id);
+
+    bool IsFamily(string id);
+}

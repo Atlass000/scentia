@@ -98,3 +98,5 @@ the catalog can also be rebuilt by the source adapters.
 Fields with personal data: `users.email`, `display_name`, `sessions`, `submissions.comment`, `search_history`,
 Stripe ids. Each is listed in `DATA_PRIVACY.md` with its deletion path; account deletion removes or anonymizes
 them in one transaction. Backups follow a defined retention (to set in M6).
+
+> F4 slice 1 (migration `TasteProfile`, schema `library`): `taste_profiles` (user id pk, liked notes, avoided notes, liked families, strength, seasons, quiz answers, updated at). Paid plans only (`Library:TasteProfilePlans`).

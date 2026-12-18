@@ -34,6 +34,7 @@ public static class CatalogModule
         services.AddScoped<CatalogAdminService>();
         services.AddScoped<Scentia.Contracts.ICatalogAdmin>(sp => sp.GetRequiredService<CatalogAdminService>());
         services.AddScoped<Scentia.Contracts.IModuleHealth>(sp => sp.GetRequiredService<CatalogAdminService>());
+        services.AddSingleton<Scentia.Contracts.INoteVocabulary, NoteVocabularyContract>();
         services.AddScoped<ICatalogBrowse, CatalogBrowseService>();
         services.AddScoped<CatalogReviewService>();
         services.AddScoped<Scentia.Contracts.ICatalogReview>(sp => sp.GetRequiredService<CatalogReviewService>());

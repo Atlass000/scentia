@@ -114,8 +114,36 @@ public sealed class EfLibraryStore(LibraryDb db) : ILibraryStore
     public async Task<IReadOnlyList<UsageCounter>> ListUsageAsync(Guid userId, CancellationToken ct) =>
         await db.UsageCounters.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Day).ToListAsync(ct);
 
+    public Task<TasteProfile?> GetTasteAsync(Guid userId, CancellationToken ct) =>
+        db.TasteProfiles.AsNoTracking().SingleOrDefaultAsync(t => t.UserId == userId, ct);
+
+    public async Task SaveTasteAsync(TasteProfile profile, CancellationToken ct)
+    {
+        var existing = await db.TasteProfiles.SingleOrDefaultAsync(t => t.UserId == profile.UserId, ct);
+        if (existing is null)
+        {
+            db.TasteProfiles.Add(profile);
+        }
+        else
+        {
+            existing.LikedNotes = profile.LikedNotes;
+            existing.AvoidedNotes = profile.AvoidedNotes;
+            existing.LikedFamilies = profile.LikedFamilies;
+            existing.Strength = profile.Strength;
+            existing.Seasons = profile.Seasons;
+            existing.QuizAnswers = profile.QuizAnswers;
+            existing.UpdatedAt = profile.UpdatedAt;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> DeleteTasteAsync(Guid userId, CancellationToken ct) =>
+        await db.TasteProfiles.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct) > 0;
+
     public async Task EraseUserAsync(Guid userId, CancellationToken ct)
     {
+        await db.TasteProfiles.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);
         await db.Favorites.Where(f => f.UserId == userId).ExecuteDeleteAsync(ct);
         await db.SearchHistory.Where(h => h.UserId == userId).ExecuteDeleteAsync(ct);
         await db.UsageCounters.Where(c => c.UserId == userId).ExecuteDeleteAsync(ct);

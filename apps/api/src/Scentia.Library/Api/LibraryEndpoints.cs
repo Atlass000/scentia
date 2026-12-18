@@ -63,6 +63,30 @@ public static partial class LibraryEndpoints
             return Results.NoContent();
         });
 
+        // F4: the stored taste profile. Reading is open to every signed-in user (it says whether saving is allowed); saving needs a paid plan.
+        group.MapGet("/taste", async (ClaimsPrincipal user, TasteService taste, CancellationToken ct) =>
+            TryId(user, out var id) ? Results.Ok(await taste.GetAsync(id, ct)) : Results.Unauthorized());
+
+        group.MapPut("/taste", async (TasteInput? input, ClaimsPrincipal user, TasteService taste, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var id)) return Results.Unauthorized();
+            if (input is null) return Results.Problem(statusCode: 400, title: "A body is required.");
+            var (outcome, errors) = await taste.SaveAsync(id, input, ct);
+            return outcome switch
+            {
+                SaveTasteOutcome.PlanRequired => Results.Problem(statusCode: 403, title: "A paid plan is needed to save a taste profile.", extensions: new Dictionary<string, object?> { ["code"] = "plan_required" }),
+                SaveTasteOutcome.Invalid => Results.Problem(statusCode: 400, title: "The taste profile is not valid.", extensions: new Dictionary<string, object?> { ["errors"] = errors }),
+                _ => Results.NoContent(),
+            };
+        });
+
+        group.MapDelete("/taste", async (ClaimsPrincipal user, TasteService taste, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var id)) return Results.Unauthorized();
+            await taste.DeleteAsync(id, ct);
+            return Results.NoContent();
+        });
+
         group.MapGet("/usage", async (ClaimsPrincipal user, LibraryService library, CancellationToken ct) =>
             TryId(user, out var id) ? Results.Ok(await library.GetUsageAsync(id, ct)) : Results.Unauthorized());
 

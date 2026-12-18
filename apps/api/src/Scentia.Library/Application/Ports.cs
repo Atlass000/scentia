@@ -41,5 +41,11 @@ public interface ILibraryStore
 
     Task<IReadOnlyList<UsageCounter>> ListUsageAsync(Guid userId, CancellationToken ct);
 
+    Task<TasteProfile?> GetTasteAsync(Guid userId, CancellationToken ct);
+
+    Task SaveTasteAsync(TasteProfile profile, CancellationToken ct);
+
+    Task<bool> DeleteTasteAsync(Guid userId, CancellationToken ct);
+
     Task EraseUserAsync(Guid userId, CancellationToken ct);
 }

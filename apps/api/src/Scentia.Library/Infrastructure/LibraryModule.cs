@@ -24,6 +24,7 @@ public static class LibraryModule
         services.AddScoped<ILibraryStore, EfLibraryStore>();
         // Free unless Billing registers an IPaidPlanSource that knows a paid plan for the user.
         services.AddScoped<IUserPlan, UserPlanProvider>();
+        services.AddScoped<TasteService>();
         services.AddScoped<ISearchGate, SearchGate>();
         services.AddScoped<LibraryService>();
         services.AddScoped<IModuleHealth, LibraryHealth>();

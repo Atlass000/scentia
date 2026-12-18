@@ -9,6 +9,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
     public const string Schema = "library";
 
     public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<TasteProfile> TasteProfiles => Set<TasteProfile>();
     public DbSet<SearchHistoryEntry> SearchHistory => Set<SearchHistoryEntry>();
     public DbSet<UsageCounter> UsageCounters => Set<UsageCounter>();
     public DbSet<AnonymousUsage> AnonymousUsage => Set<AnonymousUsage>();
@@ -16,6 +17,13 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.HasDefaultSchema(Schema);
+
+        builder.Entity<TasteProfile>(t =>
+        {
+            t.ToTable("taste_profiles");
+            t.HasKey(x => x.UserId);
+            t.Property(x => x.Strength).HasMaxLength(16);
+        });
 
         builder.Entity<Favorite>(f =>
         {
