@@ -223,7 +223,7 @@ createServer((request, response) => {
     request.on('end', () => then(JSON.parse(raw || '{}')));
   };
   const recoveryCodes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JKMN-PQ${String(i).padStart(2, '0')}`);
-  if (url.pathname === '/api/v1/auth/pilot') return json(response, 200, { inviteRequired: pilotOn });
+  if (url.pathname === '/api/v1/auth/pilot') return json(response, 200, { inviteRequired: pilotOn, feedbackEmail: pilotOn ? 'feedback@example.com' : null });
   if (url.pathname === '/api/v1/__test/pilot') { pilotOn = url.searchParams.get('on') === '1'; return json(response, 200, { inviteRequired: pilotOn }); }
   if (url.pathname === '/api/v1/auth/login' && request.method === 'POST') {
     return readJson((body) => {

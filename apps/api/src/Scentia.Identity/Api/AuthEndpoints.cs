@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using System.Security.Claims;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -74,7 +75,13 @@ public static class AuthEndpoints
         }).AllowAnonymous();
 
         // Tells the sign-up page whether it must ask for an invitation code (closed pilot).
-        group.MapGet("/pilot", (IInvitationGate invitations) => Results.Json(new { inviteRequired = invitations.Required })).AllowAnonymous();
+        group.MapGet("/pilot", (IInvitationGate invitations, IConfiguration config) =>
+        {
+            // The feedback address is a setting, never in git. Anything that does not look like one address is ignored.
+            var feedback = config["Pilot:FeedbackEmail"]?.Trim();
+            if (feedback is null || feedback.Length > 120 || !System.Text.RegularExpressions.Regex.IsMatch(feedback, @"^[^@\s<>"",;]+@[^@\s<>"",;]+\.[^@\s<>"",;]+$")) feedback = null;
+            return Results.Json(new { inviteRequired = invitations.Required, feedbackEmail = feedback });
+        }).AllowAnonymous();
 
         group.MapPost("/confirm-email", async (ConfirmEmailRequest request, RegistrationService service, HttpContext http, CancellationToken ct) =>
         {

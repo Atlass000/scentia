@@ -12,7 +12,7 @@ namespace Scentia.Api.Tests;
 public sealed class PilotFixture : ApiFixture
 {
     protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } =
-        new Dictionary<string, string?> { ["Pilot:InviteRequired"] = "true" };
+        new Dictionary<string, string?> { ["Pilot:InviteRequired"] = "true", ["Pilot:FeedbackEmail"] = "feedback@example.com" };
 }
 
 public sealed class PilotInviteTests(PilotFixture api) : IClassFixture<PilotFixture>
@@ -36,6 +36,7 @@ public sealed class PilotInviteTests(PilotFixture api) : IClassFixture<PilotFixt
     {
         var body = await Client.GetFromJsonAsync<JsonElement>("/api/v1/auth/pilot");
         Assert.True(body.GetProperty("inviteRequired").GetBoolean());
+        Assert.Equal("feedback@example.com", body.GetProperty("feedbackEmail").GetString());
     }
 
     [Theory]
@@ -121,7 +122,9 @@ public sealed class OpenSignUpTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Without_the_pilot_setting_no_code_is_needed()
     {
         var client = api.Factory.CreateClient();
-        Assert.False((await client.GetFromJsonAsync<JsonElement>("/api/v1/auth/pilot")).GetProperty("inviteRequired").GetBoolean());
+        var pilot = await client.GetFromJsonAsync<JsonElement>("/api/v1/auth/pilot");
+        Assert.False(pilot.GetProperty("inviteRequired").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, pilot.GetProperty("feedbackEmail").ValueKind);
         var r = await client.PostAsJsonAsync("/api/v1/auth/register", new { email = $"open-{Guid.NewGuid():N}@example.com", displayName = "Open Person", dateOfBirth = "1990-01-01", ageConfirmed = true, termsAccepted = true });
         Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
     }

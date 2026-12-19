@@ -722,6 +722,8 @@
   "catalog.formName": "Ada göre ara",
   "catalog.formAsk": "Tarife göre ara",
   "pilot.note": "Scentia kapalı pilot aşamasında: kayıt sadece davetle, bazı şeyler değişebilir.",
+  "pilot.feedback": "Geri bildirim gönder",
+  "pilot.feedbackSubject": "Scentia pilot geri bildirimi",
   "register.invite": "Davet kodu",
   "register.inviteHint": "Pilot sırasında kayıt davetle yapılır.",
   "admin.nav.invitations": "Davetler",

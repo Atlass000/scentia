@@ -722,6 +722,8 @@
   "catalog.formName": "Search by name",
   "catalog.formAsk": "Search by description",
   "pilot.note": "Scentia is in a closed pilot: sign-up is by invitation only and things may change.",
+  "pilot.feedback": "Send feedback",
+  "pilot.feedbackSubject": "Scentia pilot feedback",
   "register.invite": "Invitation code",
   "register.inviteHint": "Sign-up is by invitation during the pilot.",
   "admin.nav.invitations": "Invitations",
