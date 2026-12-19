@@ -25,6 +25,7 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Sentry__Dsn` | no | yes | Sentry error tracking. Empty (default) = off. Events are scrubbed: no request bodies, `Cookie`/`Authorization` headers, query strings or e-mail addresses; no personal data by default, no performance sampling. |
 | `Catalog__ModelV2` | no | no | F2 read switch, default `false`. When `true`, name, year, family, gender, category, description, house and review status come from the v2 catalog tables where a v2 row exists. Turn on only after the v1 to v2 migration and a clean data-quality report. |
 | `Retention__Enabled` | no | no | Daily cleanup job, default on. |
+| `Feeds__Enabled` | no | no | Hourly price feed reader (F7), default on; does nothing until an admin sets a feed for a shop. |
 | `Database__MigrateOnStartup` | no | no | Development and tests only. Refused in Production: migrate as a deployment step. |
 | `SITE_URL` (web) | yes | no | Public address of the Next.js app. |
 

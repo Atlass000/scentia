@@ -1,6 +1,7 @@
 # F7: Sellers, stores and prices, Turkey first (design)
 
-Status: proposal, waiting for owner approval. Do not code until the questions in section 9 are answered.
+Status: approved by the owner on 2026-12-19 (recommended settings for all six questions in section 9). Built in one pull request.
+As built, differences from the text below: sellers, feeds and offers live in the Catalog module (schema `catalog`) instead of a new module, because offers already sit there and no second DbContext was needed; seller status is `active` or `paused` (no `pending`); the feed reader matches by variant id or GTIN only (no name matching); feed pages in the admin panel are not built yet (the API for feeds exists); the review queue is the feed run log (held and unmatched counts).
 Phase: F7 of the 2027 roadmap. Builds on F2 (the empty `sellers`-ready `offers` table) and F3 (public pages). Rules: `AGENTS.md` rules 3, 4, 6 and 7. CLAUDE.md: "Only permitted feeds; stale prices are never shown as current."
 
 ## Goal

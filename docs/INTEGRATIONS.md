@@ -47,6 +47,20 @@ live-source check for the C# adapter is planned for M6.
 When a source grants bulk use, add an import path (scheduled, rate-limited) and record the
 licence text here before enabling it.
 
+## Price sources (F7)
+
+No price source is active yet. A shop is added by an admin (`/admin/sellers`); until a shop gives written permission for a feed, prices are
+typed by hand and each row says `admin`. **A feed is not switched on until the shop and the permission are listed here.**
+
+| Shop | Source type | Address read | Permission | Listed on |
+|---|---|---|---|---|
+| _none yet_ | | | | |
+
+How a feed is read (`FeedFetcher`, `FeedImporter`): https only and on the shop's own site; redirects are not followed; the answer is capped at
+1 MB and 5,000 rows; only the fields `variantId` or `gtin`, `price`, `sizeMl`, `url`, `inStock` are used and nothing else is stored; prices outside
+50 to 100,000 TRY, links off the shop's site and unmatched rows are skipped and counted; a price that jumps by more than 60 percent is held; a
+failed run keeps the old prices ageing. No scraping of any site.
+
 ## Other services
 
 | Service | Data sent | Purpose |
