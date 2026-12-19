@@ -67,6 +67,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "GET /api/v1/fragrances/search",
         "GET /api/v1/fragrances/ids",
         "GET /api/v1/fragrances/{id}",
+        "GET /api/v1/fragrances/{id}/community",
         "GET /api/v1/fragrances/{id}/similar",
         // F3: public catalog browsing over our own database (no outside source, no quota).
         "GET /api/v1/catalog/search",
@@ -162,6 +163,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
 
     private static readonly System.Reflection.Assembly Billing = typeof(Scentia.Billing.Domain.Subscription).Assembly;
     private static readonly System.Reflection.Assembly Referrals = typeof(Scentia.Referrals.Domain.ReferralCode).Assembly;
+    private static readonly System.Reflection.Assembly Community = typeof(Scentia.Community.Domain.Rating).Assembly;
     private static readonly System.Reflection.Assembly Admin = typeof(Scentia.Admin.Domain.AdminAction).Assembly;
 
     [Fact]
@@ -193,6 +195,20 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
     }
 
     [Fact]
+    public void Community_layers_are_kept()
+    {
+        void Check(string from, params string[] forbidden)
+        {
+            var result = Types.InAssembly(Community).That().ResideInNamespace(from).ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful, $"{from} must not depend on {string.Join(", ", forbidden)}. Offenders: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        }
+
+        Check("Scentia.Community.Domain", "Scentia.Community.Application", "Scentia.Community.Infrastructure", "Scentia.Community.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Community.Application", "Scentia.Community.Infrastructure", "Scentia.Community.Api", "Microsoft.EntityFrameworkCore", "Npgsql");
+        Check("Scentia.Community.Infrastructure", "Scentia.Community.Api");
+    }
+
+    [Fact]
     public void Admin_layers_are_kept()
     {
         void Check(string from, params string[] forbidden)
@@ -212,9 +228,10 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         string?[] Refs(System.Reflection.Assembly a) => a.GetReferencedAssemblies().Select(x => x.Name).ToArray();
         foreach (var (module, others) in new[]
         {
-            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
+            (Library, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Billing", "Scentia.Referrals", "Scentia.Community", "Scentia.Admin", "Scentia.Api" }),
             (Billing, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
             (Referrals, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Admin", "Scentia.Api" }),
+            (Community, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
             (Admin, new[] { "Scentia.Identity", "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
             (Catalog, new[] { "Scentia.Identity", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
             (Identity, new[] { "Scentia.Catalog", "Scentia.Library", "Scentia.Billing", "Scentia.Referrals", "Scentia.Admin", "Scentia.Api" }),
