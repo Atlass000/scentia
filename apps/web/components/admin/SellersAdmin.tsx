@@ -10,6 +10,8 @@ import { useI18n } from '@/i18n/client';
 type Seller = { id: string; name: string; siteUrl: string; status: string; offers: number };
 type Variant = { id: string; concentration: string | null; edition: string | null };
 type Offer = { id: string; variantId: string; sellerId: string; seller: string; url: string; price: number | null; sizeMl: number | null; freshness: string; checkedAt: string };
+type FeedRun = { at: string; status: string; rows: number; updated: number; unmatched: number; rejected: number; held: number; removed: number };
+type Feed = { id: string; sellerId: string; url: string; enabled: boolean; lastRunAt: string | null; lastStatus: string | null; runs: FeedRun[] };
 type Offers = { variants: Variant[]; offers: Offer[] };
 
 // Shops and their prices, typed by hand while no permitted feed exists. Pausing a shop needs the admin's password.
@@ -19,6 +21,9 @@ export function SellersAdmin() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [name, setName] = useState('');
   const [site, setSite] = useState('');
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [feedFor, setFeedFor] = useState<string | null>(null);
+  const [feedForm, setFeedForm] = useState({ url: '', enabled: true, password: '' });
   const [pausing, setPausing] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [fragranceId, setFragranceId] = useState('');
@@ -28,6 +33,8 @@ export function SellersAdmin() {
   const loadSellers = useCallback(async () => {
     const r = await callApi('GET', '/api/v1/admin/sellers');
     if (r.ok) setSellers(r.data as Seller[]); else setMsg({ kind: 'error', text: t('account.loadError') });
+    const f = await callApi('GET', '/api/v1/admin/feeds');
+    if (f.ok) setFeeds(f.data as Feed[]);
   }, [t]);
 
   useEffect(() => {
@@ -66,6 +73,16 @@ export function SellersAdmin() {
     void loadSellers();
   }
 
+  async function saveFeed(e: React.FormEvent, sellerId: string) {
+    e.preventDefault();
+    const r = await callApi('PUT', `/api/v1/admin/sellers/${sellerId}/feed`, { url: feedForm.url || null, enabled: feedForm.enabled, password: feedForm.password });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.feedSaved') });
+    setFeedFor(null);
+    setFeedForm({ url: '', enabled: true, password: '' });
+    void loadSellers();
+  }
+
   async function saveOffer(e: React.FormEvent) {
     e.preventDefault();
     const r = await callApi('PUT', '/api/v1/admin/offers', {
@@ -97,6 +114,15 @@ export function SellersAdmin() {
             <div className="mt-2">
               <Button type="button" variant="secondary" onClick={() => setPausing(s.id)}>{t(s.status === 'active' ? 'admin.sellers.pause' : 'admin.sellers.activate')}</Button>
             </div>
+            <FeedBlock feed={feeds.find((f) => f.sellerId === s.id)} onEdit={() => { const f = feeds.find((x) => x.sellerId === s.id); setFeedForm({ url: f?.url ?? '', enabled: f?.enabled ?? true, password: '' }); setFeedFor(s.id); }} />
+            {feedFor === s.id && (
+              <form className="mt-3 max-w-md space-y-3" onSubmit={(e) => void saveFeed(e, s.id)}>
+                <TextField label={t('admin.sellers.feedUrl')} type="url" value={feedForm.url} onChange={(e) => setFeedForm({ ...feedForm, url: e.target.value })} />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={feedForm.enabled} onChange={(e) => setFeedForm({ ...feedForm, enabled: e.target.checked })} />{t('admin.sellers.feedEnabled')}</label>
+                <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={feedForm.password} onChange={(e) => setFeedForm({ ...feedForm, password: e.target.value })} required />
+                <Button type="submit">{t('admin.sellers.feedSave')}</Button>
+              </form>
+            )}
             {pausing === s.id && (
               <form className="mt-3 max-w-sm space-y-3" onSubmit={(e) => { e.preventDefault(); void setStatus(s.id, s.status === 'active' ? 'paused' : 'active'); }}>
                 <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -151,6 +177,23 @@ export function SellersAdmin() {
           </form>
         </>
       )}
+    </div>
+  );
+}
+
+function FeedBlock({ feed, onEdit }: { feed: Feed | undefined; onEdit: () => void }) {
+  const { t } = useI18n();
+  const last = feed?.runs[0];
+  return (
+    <div className="mt-2 text-sm" data-testid="feed-block">
+      <span className="label-caps text-muted">{t('admin.sellers.feed')}: </span>
+      {feed ? (
+        <>
+          {feed.url} · {t(feed.enabled ? 'admin.sellers.feedOn' : 'admin.sellers.feedOff')}
+          {last && <> · {t('admin.sellers.feedLast', { status: last.status, rows: last.rows, updated: last.updated, unmatched: last.unmatched, rejected: last.rejected })}</>}
+        </>
+      ) : t('admin.sellers.feedNone')}{' '}
+      <Button type="button" variant="secondary" onClick={onEdit}>{t('admin.sellers.feedEdit')}</Button>
     </div>
   );
 }

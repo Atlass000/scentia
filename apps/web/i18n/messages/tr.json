@@ -710,5 +710,15 @@
   "catalog.value.niche": "Niş",
   "catalog.value.designer": "Tasarımcı",
   "catalog.formName": "Ada göre ara",
-  "catalog.formAsk": "Tarife göre ara"
+  "catalog.formAsk": "Tarife göre ara",
+  "admin.sellers.feed": "Fiyat feed'i",
+  "admin.sellers.feedNone": "yok",
+  "admin.sellers.feedOn": "açık",
+  "admin.sellers.feedOff": "kapalı",
+  "admin.sellers.feedLast": "son çalışma {status}: {rows} satır, {updated} güncellendi, {unmatched} eşleşmedi, {rejected} reddedildi",
+  "admin.sellers.feedEdit": "Feed'i ayarla",
+  "admin.sellers.feedUrl": "Feed adresi (https, mağazanın kendi sitesinde; boş bırakırsan kaldırılır)",
+  "admin.sellers.feedEnabled": "Bu feed her saat çekilsin",
+  "admin.sellers.feedSave": "Feed'i kaydet",
+  "admin.sellers.feedSaved": "Feed kaydedildi."
 }

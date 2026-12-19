@@ -55,6 +55,18 @@ test('an admin adds a shop and a price, and pausing a shop needs the password', 
   await expect(page.getByText('Shop added.')).toBeVisible();
   await expect(page.getByTestId('sellers-list')).toContainText('Nisan Parfum');
 
+  const nisan = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Nisan Parfum' });
+  await nisan.getByRole('button', { name: 'Set feed' }).click();
+  await nisan.getByLabel(/Feed address/).fill('https://nisan.example/feed.csv');
+  await nisan.getByLabel('Password').fill('wrong password');
+  await nisan.getByRole('button', { name: 'Save feed' }).click();
+  await expect(page.locator('main [role=alert]')).toBeVisible(); // wrong password refused
+  await nisan.getByLabel('Password').fill('correct horse battery staple');
+  await nisan.getByRole('button', { name: 'Save feed' }).click();
+  await expect(page.getByText('Feed saved.')).toBeVisible();
+  await expect(nisan.getByTestId('feed-block')).toContainText('https://nisan.example/feed.csv');
+  await expect(nisan.getByTestId('feed-block')).toContainText('last run ok: 10 rows');
+
   await page.getByLabel('Fragrance id').fill('tom-ford--oud-wood');
   await page.getByRole('button', { name: 'Load' }).click();
   await page.getByRole('combobox', { name: 'Shop', exact: true }).selectOption('nisan-parfum');

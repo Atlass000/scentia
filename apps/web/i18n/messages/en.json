@@ -710,5 +710,15 @@
   "catalog.value.niche": "Niche",
   "catalog.value.designer": "Designer",
   "catalog.formName": "Search by name",
-  "catalog.formAsk": "Search by description"
+  "catalog.formAsk": "Search by description",
+  "admin.sellers.feed": "Price feed",
+  "admin.sellers.feedNone": "none",
+  "admin.sellers.feedOn": "on",
+  "admin.sellers.feedOff": "off",
+  "admin.sellers.feedLast": "last run {status}: {rows} rows, {updated} updated, {unmatched} unmatched, {rejected} rejected",
+  "admin.sellers.feedEdit": "Set feed",
+  "admin.sellers.feedUrl": "Feed address (https, on the shop's own site; empty removes it)",
+  "admin.sellers.feedEnabled": "Fetch this feed every hour",
+  "admin.sellers.feedSave": "Save feed",
+  "admin.sellers.feedSaved": "Feed saved."
 }
