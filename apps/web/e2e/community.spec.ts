@@ -152,6 +152,11 @@ test('a held review waits for a moderator, who needs the password to reject', as
   await adminPage.getByRole('button', { name: 'Confirm' }).click();
   await expect(adminPage.getByText('Nothing to look at.')).toBeVisible();
 
+  // Items that were hidden (by a moderator or automatically after reports) have their own queue with a way back.
+  await adminPage.getByRole('button', { name: 'Hidden' }).click();
+  await expect(adminPage.getByRole('button', { name: 'Hidden' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(adminPage.getByText('Nothing to look at.')).toBeVisible();
+
   await writerPage.reload();
   await expect(community.getByText('A moderator did not publish your review.')).toBeVisible();
   await writer.close();

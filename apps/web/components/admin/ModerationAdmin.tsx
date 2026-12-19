@@ -17,7 +17,7 @@ const REASONS = ['spam', 'abuse', 'offtopic', 'personal', 'other'] as const;
 // Review queue: held reviews (approve or reject) and reported reviews and collections (hide). Removing needs the admin's password.
 export function ModerationAdmin() {
   const { t } = useI18n();
-  const [view, setView] = useState<'pending' | 'reported'>('pending');
+  const [view, setView] = useState<'pending' | 'reported' | 'hidden'>('pending');
   const [data, setData] = useState<Page | null>(null);
   const [acting, setActing] = useState<{ id: string; action: 'reject' | 'hide' } | null>(null);
   const [reason, setReason] = useState<(typeof REASONS)[number]>('spam');
@@ -48,7 +48,7 @@ export function ModerationAdmin() {
     <div>
       <h1 className="display-page">{t('admin.moderation.title')}</h1>
       <div className="mt-4 flex gap-3" role="group" aria-label={t('admin.moderation.view')}>
-        {(['pending', 'reported'] as const).map((v) => (
+        {(['pending', 'reported', 'hidden'] as const).map((v) => (
           <Button key={v} type="button" variant={view === v ? 'primary' : 'secondary'} aria-pressed={view === v} onClick={() => setView(v)}>
             {t(`admin.moderation.view.${v}` as MessageKey)}
           </Button>
@@ -67,6 +67,7 @@ export function ModerationAdmin() {
             <div className="mt-2 flex flex-wrap gap-3">
               {view === 'pending' && <Button type="button" onClick={() => decide(row.id, 'approve', false)}>{t('admin.moderation.approve')}</Button>}
               {view === 'pending' && <Button type="button" variant="secondary" onClick={() => setActing({ id: row.id, action: 'reject' })}>{t('admin.moderation.reject')}</Button>}
+              {view === 'hidden' && <Button type="button" onClick={() => decide(row.id, 'restore', false)}>{t('admin.moderation.restore')}</Button>}
               {view === 'reported' && <Button type="button" variant="secondary" onClick={() => setActing({ id: row.id, action: 'hide' })}>{t('admin.moderation.hide')}</Button>}
             </div>
             {acting?.id === row.id && (

@@ -43,8 +43,8 @@ Not run here: Lighthouse budgets (they run in CI; the fragrance page was already
 |---|---|---|---|
 | F5-a | Nicknames may use any Unicode letter, so look-alike letters (for example Cyrillic "а" for Latin "a") can imitate another nickname | Medium | restrict to a script allow-list or fold confusables before the uniqueness check; decide with the owner before launch |
 | F5-b | The word list is tiny and local; spam in other languages or with spaced-out links passes the automatic check | Medium | rely on held first reviews and reports now; grow the list from real reports; consider a free classifier later |
-| F5-c | Public collections appear at once (only reviews are held); a bad collection is visible until someone reports it | Medium | queue first public collections of an account like reviews, or keep `noindex` and add an auto-hide at N reports |
-| F5-d | No automatic hide after many reports; the owner is the only moderator | Medium | add a report threshold and a second moderator role before launch |
+| F5-c | Public collections appear at once (only reviews are held); a bad collection is visible until someone reports it | Medium | queue first public collections of an account like reviews, or keep `noindex` (the auto-hide at 3 reports now exists, see F5-d) |
+| F5-d | Partly fixed 2026-12-20: 3 reports from different accounts at least 7 days old hide a review or collection until a moderator restores it (`Community:AutoHideReports`, `Community:ReporterMinAgeDays`); moderators have a Hidden queue with Restore. Tested, including that brand-new accounts cannot hide anything together. Still open: the owner is the only moderator | Low | add a second moderator role before launch |
 | F5-e | Hidden reviews and collections have no list in the admin panel, so "restore" exists in the API but cannot be reached from the web | Low | add a "hidden" queue view |
 | F5-f | The average is a plain mean over users who may be new; no trust weighting | Low | F6 (rankings and trends) |
 | F5-g | A nickname proves that a name is taken (needed for uniqueness); rate limited but not hidden | Low | accepted |

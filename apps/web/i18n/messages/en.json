@@ -720,5 +720,7 @@
   "admin.sellers.feedUrl": "Feed address (https, on the shop's own site; empty removes it)",
   "admin.sellers.feedEnabled": "Fetch this feed every hour",
   "admin.sellers.feedSave": "Save feed",
-  "admin.sellers.feedSaved": "Feed saved."
+  "admin.sellers.feedSaved": "Feed saved.",
+  "admin.moderation.view.hidden": "Hidden",
+  "admin.moderation.restore": "Restore"
 }

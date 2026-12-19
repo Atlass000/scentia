@@ -720,5 +720,7 @@
   "admin.sellers.feedUrl": "Feed adresi (https, mağazanın kendi sitesinde; boş bırakırsan kaldırılır)",
   "admin.sellers.feedEnabled": "Bu feed her saat çekilsin",
   "admin.sellers.feedSave": "Feed'i kaydet",
-  "admin.sellers.feedSaved": "Feed kaydedildi."
+  "admin.sellers.feedSaved": "Feed kaydedildi.",
+  "admin.moderation.view.hidden": "Gizlenenler",
+  "admin.moderation.restore": "Geri getir"
 }
