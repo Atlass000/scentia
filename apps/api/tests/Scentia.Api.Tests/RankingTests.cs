@@ -47,6 +47,10 @@ public sealed class RankingTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.DoesNotContain(thin, ids);
         Assert.True(page.GetProperty("enoughData").GetBoolean());
         Assert.Equal(1, page.GetProperty("items")[0].GetProperty("rank").GetInt32());
+
+        // The brand shows up in the filter options of the unfiltered list.
+        var all = await Get("/api/v1/rankings?kind=top");
+        Assert.Contains(all.GetProperty("brandOptions").EnumerateArray(), b => b.GetProperty("slug").GetString() == slug);
     }
 
     [Fact]

@@ -115,12 +115,12 @@ export type RankingItem = {
   rank: number; fragranceId: string; name: string; house: string; score: number | null;
   confidence: string; raters: number | null; savers: number | null; trend: string | null;
 };
-export type RankingPage = { kind: string; page: number; pageSize: number; total: number; enoughData: boolean; updatedAt: string | null; items: RankingItem[] };
+export type RankingPage = { kind: string; page: number; pageSize: number; total: number; enoughData: boolean; updatedAt: string | null; items: RankingItem[]; familyOptions: string[]; brandOptions: { slug: string; name: string }[] };
 
 /** Null when the ranking cannot be read; the page then says so instead of showing an empty list as if it were real. */
-export async function getRanking(kind: string, page: number): Promise<RankingPage | null> {
+export async function getRanking(kind: string, page: number, filters: { family?: string; brand?: string } = {}): Promise<RankingPage | null> {
   try {
-    const response = await apiGet(`/api/v1/rankings?kind=${encodeURIComponent(kind)}&page=${page}`, 300);
+    const response = await apiGet(`/api/v1/rankings?kind=${encodeURIComponent(kind)}&page=${page}${filters.family ? `&family=${encodeURIComponent(filters.family)}` : ''}${filters.brand ? `&brand=${encodeURIComponent(filters.brand)}` : ''}`, 300);
     if (!response.ok) return null;
     return (await response.json()) as RankingPage;
   } catch {
