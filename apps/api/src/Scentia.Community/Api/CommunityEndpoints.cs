@@ -18,6 +18,8 @@ public static class CommunityEndpoints
 
     public sealed record ReviewRequest(string? Text, string[]? Chips);
 
+    public sealed record CollectionRequest(string? Name, string? Description, bool? IsPublic);
+
     public sealed record ReportRequest(string? TargetType, Guid? TargetId, string? Reason, string? Note);
 
     public static IEndpointRouteBuilder MapCommunityEndpoints(this IEndpointRouteBuilder app)
@@ -138,8 +140,8 @@ public static class CommunityEndpoints
         {
             if (!TryId(user, out var userId)) return Results.Unauthorized();
             http.Response.Headers.CacheControl = "no-store";
-            if (body is null || body.TargetType != "review" || body.TargetId is null) return Results.Problem(statusCode: 400, title: "Only reviews can be reported.");
-            return await reviews.ReportAsync(userId, body.TargetId.Value, body.Reason, body.Note, ct) switch
+            if (body is null || body.TargetType is not ("review" or "collection") || body.TargetId is null) return Results.Problem(statusCode: 400, title: "Only reviews and public collections can be reported.");
+            return await reviews.ReportAsync(userId, body.TargetType, body.TargetId.Value, body.Reason, body.Note, ct) switch
             {
                 ReportOutcome.Ok => Results.NoContent(),
                 ReportOutcome.InvalidReason => Results.Problem(statusCode: 400, title: "Choose a reason (spam, abuse, offtopic, personal, other); a note has at most 200 characters."),
@@ -149,7 +151,83 @@ public static class CommunityEndpoints
             };
         }).RequireRateLimiting(RateLimitPolicy);
 
+        MapCollections(app);
         return app;
+    }
+
+    private static IResult CollectionProblem(CollectionOutcome outcome) => outcome switch
+    {
+        CollectionOutcome.NotFound or CollectionOutcome.UnknownFragrance => Results.NotFound(),
+        CollectionOutcome.InvalidName => Results.Problem(statusCode: 400, title: "A name needs 2 to 60 plain characters, without links."),
+        CollectionOutcome.InvalidDescription => Results.Problem(statusCode: 400, title: "A description has at most 300 plain characters, without links."),
+        CollectionOutcome.LimitReached => Results.Problem(statusCode: 409, title: "You reached the number of collections your plan allows."),
+        CollectionOutcome.NeedsNickname => Results.Problem(statusCode: 409, title: "Choose a nickname before sharing a collection."),
+        CollectionOutcome.AccountTooNew => Results.Problem(statusCode: 409, title: "New accounts can share collections after 24 hours."),
+        CollectionOutcome.Hidden => Results.Problem(statusCode: 409, title: "A moderator hid this collection. You can delete it."),
+        CollectionOutcome.Full => Results.Problem(statusCode: 409, title: "A collection holds at most 100 fragrances."),
+        _ => Results.NoContent(),
+    };
+
+    private static void MapCollections(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/collections/{id:guid}", async (Guid id, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (await collections.GetPublicAsync(id, ct) is not { } view) return Results.NotFound();
+            http.Response.Headers.CacheControl = "public, max-age=60";
+            return Results.Ok(view);
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        app.MapGet("/api/v1/me/collections", async (ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { items = await collections.ListMineAsync(userId, ct) });
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapPost("/api/v1/me/collections", async (CollectionRequest? body, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            http.Response.Headers.CacheControl = "no-store";
+            var (outcome, id) = await collections.CreateAsync(userId, body?.Name, body?.Description, body?.IsPublic ?? false, ct);
+            return outcome == CollectionOutcome.Ok ? Results.Ok(new { id }) : CollectionProblem(outcome);
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapGet("/api/v1/me/collections/{id:guid}", async (Guid id, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            http.Response.Headers.CacheControl = "no-store";
+            return await collections.GetMineAsync(userId, id, ct) is { } view ? Results.Ok(view) : Results.NotFound();
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapPut("/api/v1/me/collections/{id:guid}", async (Guid id, CollectionRequest? body, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            http.Response.Headers.CacheControl = "no-store";
+            return CollectionProblem(await collections.UpdateAsync(userId, id, body?.Name, body?.Description, body?.IsPublic ?? false, ct));
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapDelete("/api/v1/me/collections/{id:guid}", async (Guid id, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            http.Response.Headers.CacheControl = "no-store";
+            return await collections.DeleteAsync(userId, id, ct) ? Results.NoContent() : Results.NotFound();
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapPut("/api/v1/me/collections/{id:guid}/items/{fragranceId}", async (Guid id, string fragranceId, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            if (!ValidId(fragranceId)) return Results.NotFound();
+            http.Response.Headers.CacheControl = "no-store";
+            return CollectionProblem(await collections.AddItemAsync(userId, id, fragranceId, ct));
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        app.MapDelete("/api/v1/me/collections/{id:guid}/items/{fragranceId}", async (Guid id, string fragranceId, ClaimsPrincipal user, CollectionService collections, HttpContext http, CancellationToken ct) =>
+        {
+            if (!TryId(user, out var userId)) return Results.Unauthorized();
+            if (!ValidId(fragranceId)) return Results.NotFound();
+            http.Response.Headers.CacheControl = "no-store";
+            return await collections.RemoveItemAsync(userId, id, fragranceId, ct) ? Results.NoContent() : Results.NotFound();
+        }).RequireRateLimiting(RateLimitPolicy);
     }
 
     // Same shape as catalog ids (lowercase letters, digits, dashes); anything else is not a fragrance.
