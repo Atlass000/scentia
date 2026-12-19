@@ -92,17 +92,28 @@ public sealed class ReviewService(ICommunityStore store, IFragranceLookup catalo
         return new ReviewPage(items, p, PageSize, total);
     }
 
-    public async Task<ReportOutcome> ReportAsync(Guid userId, Guid reviewId, string? reason, string? note, CancellationToken ct)
+    public async Task<ReportOutcome> ReportAsync(Guid userId, string targetType, Guid targetId, string? reason, string? note, CancellationToken ct)
     {
         if (reason is null || !ReviewRules.ReasonCategories.Contains(reason)) return ReportOutcome.InvalidReason;
         var cleanNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (cleanNote is { Length: > ReviewRules.MaxNoteLength }) return ReportOutcome.InvalidReason;
-        if (await store.GetReviewByIdAsync(reviewId, ct) is not { Status: ReviewStatus.Published } review) return ReportOutcome.NotFound;
-        if (review.UserId == userId) return ReportOutcome.OwnReview;
+        Guid owner;
+        if (targetType == "collection")
+        {
+            if (await store.GetCollectionAsync(targetId, ct) is not { IsPublic: true, Hidden: false } collection) return ReportOutcome.NotFound;
+            owner = collection.UserId;
+        }
+        else
+        {
+            if (await store.GetReviewByIdAsync(targetId, ct) is not { Status: ReviewStatus.Published } review) return ReportOutcome.NotFound;
+            owner = review.UserId;
+        }
+
+        if (owner == userId) return ReportOutcome.OwnReview;
 
         return await store.AddReportAsync(new Report
         {
-            Id = Guid.NewGuid(), ReporterId = userId, TargetType = "review", TargetId = reviewId, Reason = reason, Note = cleanNote, CreatedAt = clock.GetUtcNow(),
+            Id = Guid.NewGuid(), ReporterId = userId, TargetType = targetType, TargetId = targetId, Reason = reason, Note = cleanNote, CreatedAt = clock.GetUtcNow(),
         }, ct) ? ReportOutcome.Ok : ReportOutcome.Duplicate;
     }
 }
@@ -112,18 +123,48 @@ public sealed class CommunityModeration(ICommunityStore store, TimeProvider cloc
 {
     public async Task<PageOf<ModerationRow>> ListAsync(string view, int page, int pageSize, CancellationToken ct)
     {
-        var v = view == "reported" ? "reported" : "pending";
         var p = Math.Clamp(page, 1, 1000);
-        var (items, total) = await store.ListForModerationAsync(v, p, pageSize, ct);
+        var items = new List<ModerationItem>();
+        int total;
+        if (view == "reported")
+        {
+            var (reviews, reviewTotal) = await store.ListForModerationAsync("reported", p, pageSize, ct);
+            var (collections, collectionTotal) = await store.ListReportedCollectionsAsync(p, pageSize, ct);
+            items.AddRange(reviews);
+            items.AddRange(collections);
+            items = items.OrderBy(i => i.CreatedAt).Take(pageSize * 2).ToList();
+            total = reviewTotal + collectionTotal;
+        }
+        else
+        {
+            var (pending, pendingTotal) = await store.ListForModerationAsync("pending", p, pageSize, ct);
+            items.AddRange(pending);
+            total = pendingTotal;
+        }
+
         return new PageOf<ModerationRow>(
-            items.Select(i => new ModerationRow(i.Id, i.FragranceId, i.Nickname, i.Stars, i.Text, i.Status, i.ReportCount, i.CreatedAt)).ToList(), p, pageSize, total);
+            items.Select(i => new ModerationRow(i.Kind, i.Id, i.FragranceId, i.Nickname, i.Stars, i.Text, i.Status, i.ReportCount, i.CreatedAt)).ToList(), p, pageSize, total);
     }
 
     public async Task<ModerationOutcome> DecideAsync(Guid id, string action, string? reason, CancellationToken ct)
     {
-        if (await store.GetReviewByIdAsync(id, ct) is not { } review) return ModerationOutcome.NotFound;
         var needsReason = action is ModerationActions.Reject or ModerationActions.Hide;
+        var review = await store.GetReviewByIdAsync(id, ct);
+        var collection = review is null ? await store.GetCollectionAsync(id, ct) : null;
+        if (review is null && collection is null) return ModerationOutcome.NotFound;
         if (needsReason && (reason is null || !ReviewRules.ReasonCategories.Contains(reason))) return ModerationOutcome.InvalidReason;
+
+        if (collection is not null)
+        {
+            // Collections are only hidden after a report and restored again; there is no held state.
+            if (action == ModerationActions.Hide && collection.IsPublic && !collection.Hidden)
+                await store.SetCollectionHiddenAsync(id, true, reason, clock.GetUtcNow(), ct);
+            else if (action == ModerationActions.Restore && collection.Hidden)
+                await store.SetCollectionHiddenAsync(id, false, null, clock.GetUtcNow(), ct);
+            else
+                return ModerationOutcome.InvalidTransition;
+            return ModerationOutcome.Ok;
+        }
 
         (string From, string To)? move = action switch
         {
@@ -133,7 +174,7 @@ public sealed class CommunityModeration(ICommunityStore store, TimeProvider cloc
             ModerationActions.Restore => (ReviewStatus.Hidden, ReviewStatus.Published),
             _ => null,
         };
-        if (move is null || review.Status != move.Value.From) return ModerationOutcome.InvalidTransition;
+        if (move is null || review!.Status != move.Value.From) return ModerationOutcome.InvalidTransition;
 
         await store.SetReviewStatusAsync(id, move.Value.To, needsReason ? reason : null, clock.GetUtcNow(), ct);
         return ModerationOutcome.Ok;

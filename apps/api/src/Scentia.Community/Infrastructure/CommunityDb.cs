@@ -12,6 +12,8 @@ public sealed class CommunityDb(DbContextOptions<CommunityDb> options) : DbConte
     public DbSet<Nickname> Nicknames => Set<Nickname>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<Collection> Collections => Set<Collection>();
+    public DbSet<CollectionItem> CollectionItems => Set<CollectionItem>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -56,6 +58,24 @@ public sealed class CommunityDb(DbContextOptions<CommunityDb> options) : DbConte
             r.Property(x => x.Note).HasMaxLength(200);
             r.HasIndex(x => new { x.ReporterId, x.TargetType, x.TargetId }).IsUnique();
             r.HasIndex(x => x.TargetId);
+        });
+
+        builder.Entity<Collection>(c =>
+        {
+            c.ToTable("collections");
+            c.HasKey(x => x.Id);
+            c.Property(x => x.Name).HasMaxLength(60).IsRequired();
+            c.Property(x => x.Description).HasMaxLength(300).IsRequired();
+            c.Property(x => x.Reason).HasMaxLength(16);
+            c.HasIndex(x => x.UserId);
+        });
+
+        builder.Entity<CollectionItem>(i =>
+        {
+            i.ToTable("collection_items");
+            i.HasKey(x => new { x.CollectionId, x.FragranceId });
+            i.Property(x => x.FragranceId).HasMaxLength(200).IsRequired();
+            i.HasIndex(x => x.FragranceId);
         });
     }
 }

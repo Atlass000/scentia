@@ -39,6 +39,10 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
         var reviewIds = db.Reviews.Where(r => r.UserId == userId).Select(r => r.Id);
         await db.Reports.Where(r => r.ReporterId == userId || (r.TargetType == "review" && reviewIds.Contains(r.TargetId))).ExecuteDeleteAsync(ct);
         await db.Reviews.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
+        var collectionIds = db.Collections.Where(c => c.UserId == userId).Select(c => c.Id);
+        await db.Reports.Where(r => r.TargetType == "collection" && collectionIds.Contains(r.TargetId)).ExecuteDeleteAsync(ct);
+        await db.CollectionItems.Where(i => collectionIds.Contains(i.CollectionId)).ExecuteDeleteAsync(ct);
+        await db.Collections.Where(c => c.UserId == userId).ExecuteDeleteAsync(ct);
         await db.Nicknames.Where(n => n.UserId == userId).ExecuteDeleteAsync(ct);
     }
 
@@ -146,7 +150,7 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
                 Stars = db.Ratings.Where(x => x.UserId == r.UserId && x.FragranceId == r.FragranceId).Select(x => (int?)x.Stars).FirstOrDefault(),
                 Reports = db.Reports.Count(x => x.TargetType == "review" && x.TargetId == r.Id),
             }).ToListAsync(ct);
-        return (rows.Select(r => new ModerationItem(r.Id, r.FragranceId, r.Nickname ?? "", r.Stars, r.Text, r.Status, r.Reports, r.CreatedAt)).ToList(), total);
+        return (rows.Select(r => new ModerationItem("review", r.Id, r.FragranceId, r.Nickname ?? "", r.Stars, r.Text, r.Status, r.Reports, r.CreatedAt)).ToList(), total);
     }
 
     public async Task<bool> SetReviewStatusAsync(Guid id, string status, string? reason, DateTimeOffset now, CancellationToken ct)
@@ -163,6 +167,90 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
 
     public async Task<IReadOnlyList<Report>> GetUserReportsAsync(Guid userId, CancellationToken ct) =>
         await db.Reports.AsNoTracking().Where(r => r.ReporterId == userId).OrderBy(r => r.CreatedAt).ToListAsync(ct);
+
+    public Task<int> CountCollectionsAsync(Guid userId, CancellationToken ct) => db.Collections.CountAsync(c => c.UserId == userId, ct);
+
+    public Task<Collection?> GetCollectionAsync(Guid id, CancellationToken ct) => db.Collections.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<(Collection Collection, int Items)>> ListCollectionsAsync(Guid userId, CancellationToken ct)
+    {
+        var rows = await db.Collections.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.CreatedAt)
+            .Select(c => new { Collection = c, Items = db.CollectionItems.Count(i => i.CollectionId == c.Id) }).ToListAsync(ct);
+        return rows.Select(r => (r.Collection, r.Items)).ToList();
+    }
+
+    public async Task<bool> SaveCollectionAsync(Collection collection, bool isNew, CancellationToken ct)
+    {
+        if (isNew) db.Collections.Add(collection);
+        else db.Collections.Update(collection);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
+    public async Task<bool> DeleteCollectionAsync(Guid userId, Guid id, CancellationToken ct)
+    {
+        if (!await db.Collections.AnyAsync(c => c.Id == id && c.UserId == userId, ct)) return false;
+        await db.Reports.Where(r => r.TargetType == "collection" && r.TargetId == id).ExecuteDeleteAsync(ct);
+        await db.CollectionItems.Where(i => i.CollectionId == id).ExecuteDeleteAsync(ct);
+        return await db.Collections.Where(c => c.Id == id && c.UserId == userId).ExecuteDeleteAsync(ct) > 0;
+    }
+
+    public async Task<IReadOnlyList<CollectionItem>> GetItemsAsync(Guid collectionId, CancellationToken ct) =>
+        await db.CollectionItems.AsNoTracking().Where(i => i.CollectionId == collectionId).OrderBy(i => i.AddedAt).ToListAsync(ct);
+
+    public async Task<bool> AddItemAsync(Guid collectionId, string fragranceId, int maxItems, DateTimeOffset now, CancellationToken ct)
+    {
+        // A lock per collection, so parallel adds cannot push it past the limit.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"select pg_advisory_xact_lock(hashtextextended({collectionId.ToString()}, 0))", ct);
+        if (await db.CollectionItems.AnyAsync(i => i.CollectionId == collectionId && i.FragranceId == fragranceId, ct))
+        {
+            await tx.CommitAsync(ct);
+            return true;
+        }
+
+        if (await db.CollectionItems.CountAsync(i => i.CollectionId == collectionId, ct) >= maxItems) return false;
+        db.CollectionItems.Add(new CollectionItem { CollectionId = collectionId, FragranceId = fragranceId, AddedAt = now });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
+    public async Task<bool> RemoveItemAsync(Guid collectionId, string fragranceId, CancellationToken ct) =>
+        await db.CollectionItems.Where(i => i.CollectionId == collectionId && i.FragranceId == fragranceId).ExecuteDeleteAsync(ct) > 0;
+
+    public async Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListReportedCollectionsAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.Collections.AsNoTracking().Where(c => c.IsPublic && !c.Hidden && db.Reports.Any(x => x.TargetType == "collection" && x.TargetId == c.Id));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(c => c.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new
+            {
+                c.Id, c.Name, c.Description, c.CreatedAt,
+                Nickname = db.Nicknames.Where(n => n.UserId == c.UserId).Select(n => n.Value).FirstOrDefault(),
+                Reports = db.Reports.Count(x => x.TargetType == "collection" && x.TargetId == c.Id),
+            }).ToListAsync(ct);
+        return (rows.Select(c => new ModerationItem("collection", c.Id, "", c.Nickname ?? "", null, c.Name + (c.Description.Length > 0 ? " - " + c.Description : ""), "published", c.Reports, c.CreatedAt)).ToList(), total);
+    }
+
+    public async Task<bool> SetCollectionHiddenAsync(Guid id, bool hidden, string? reason, DateTimeOffset now, CancellationToken ct)
+    {
+        var changed = await db.Collections.Where(c => c.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Hidden, hidden).SetProperty(c => c.Reason, reason).SetProperty(c => c.UpdatedAt, now), ct);
+        if (changed == 0) return false;
+        await db.Reports.Where(r => r.TargetType == "collection" && r.TargetId == id).ExecuteDeleteAsync(ct);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<(Collection Collection, string[] FragranceIds)>> GetUserCollectionsWithItemsAsync(Guid userId, CancellationToken ct)
+    {
+        var collections = await db.Collections.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.CreatedAt).ToListAsync(ct);
+        var ids = collections.Select(c => c.Id).ToList();
+        var items = await db.CollectionItems.AsNoTracking().Where(i => ids.Contains(i.CollectionId)).OrderBy(i => i.AddedAt).ToListAsync(ct);
+        return collections.Select(c => (c, items.Where(i => i.CollectionId == c.Id).Select(i => i.FragranceId).ToArray())).ToList();
+    }
 }
 
 public sealed class CommunityHealth(CommunityDb db) : Scentia.Contracts.IModuleHealth

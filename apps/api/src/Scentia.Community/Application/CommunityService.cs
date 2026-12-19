@@ -53,6 +53,7 @@ public sealed class CommunityUserData(ICommunityStore store) : IUserDataExporter
         nickname = (await store.GetNicknameAsync(userId, ct))?.Value,
         ratings = (await store.GetUserRatingsAsync(userId, ct)).Select(r => new { r.FragranceId, r.Stars, r.CreatedAt, r.UpdatedAt }),
         reviews = (await store.GetUserReviewsAsync(userId, ct)).Select(r => new { r.FragranceId, r.Text, r.Chips, r.Status, r.Reason, r.CreatedAt, r.UpdatedAt }),
+        collections = (await store.GetUserCollectionsWithItemsAsync(userId, ct)).Select(c => new { c.Collection.Name, c.Collection.Description, isPublic = c.Collection.IsPublic, hidden = c.Collection.Hidden, c.Collection.CreatedAt, fragrances = c.FragranceIds }),
         reportsFiled = (await store.GetUserReportsAsync(userId, ct)).Select(r => new { r.TargetType, r.TargetId, r.Reason, r.Note, r.CreatedAt }),
     };
 

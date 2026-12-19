@@ -138,7 +138,7 @@ public interface ICatalogReview
     Task<ReviewOutcome> MergeAsync(string duplicateId, string targetId, CancellationToken ct);
 }
 
-public sealed record ModerationRow(Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);
+public sealed record ModerationRow(string Kind, Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);
 
 public enum ModerationOutcome { Ok, NotFound, InvalidTransition, InvalidReason }
 
