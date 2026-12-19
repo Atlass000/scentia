@@ -64,6 +64,13 @@ const json = (response, status, body, extra = {}) => {
 
 
 // Community (F5): ratings, reviews, nicknames, collections, reports and the moderation queue. In memory, shared by all mock users.
+// F7 shops and prices (in memory). One fragrance has prices so the e2e can read them.
+const shops = [{ id: 'parfum-evi', name: 'Parfum Evi', siteUrl: 'https://parfum-evi.example', status: 'active' }, { id: 'koku-dukkani', name: 'Koku Dukkani', siteUrl: 'https://koku.example', status: 'active' }];
+const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
+const priceRows = [
+  { id: 'o1', fragranceId: 'tom-ford--oud-wood', sellerId: 'parfum-evi', url: 'https://parfum-evi.example/oud', price: 8450, sizeMl: 50, fresh: 'fresh', checkedAt: hoursAgo(2), sponsored: false },
+  { id: 'o2', fragranceId: 'tom-ford--oud-wood', sellerId: 'koku-dukkani', url: 'https://koku.example/oud', price: 7900, sizeMl: 50, fresh: 'hidden', checkedAt: hoursAgo(90), sponsored: false },
+];
 const community = { ratings: new Map(), nicknames: new Map(), reviews: [], collections: [], reports: [] };
 const ratingsOf = (fid) => [...(community.ratings.get(fid) ?? new Map()).entries()];
 const nicknameOf = (id) => community.nicknames.get(id) ?? '';
@@ -234,6 +241,17 @@ createServer((request, response) => {
       else json(response, 400, { title: 'The link is invalid or has expired.', status: 400 });
     });
     return;
+  }
+  // F7: public offers of one fragrance (the same shape the API sends) and the admin lists below.
+  const publicOffers = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/offers$/.exec(url.pathname);
+  if (publicOffers && request.method === 'GET') {
+    if (!fragrances[publicOffers[1]]) return problem(response, 404, 'Not Found');
+    const live = shops.filter((s) => s.status === 'active');
+    const rows = priceRows.filter((o) => o.fragranceId === publicOffers[1] && live.some((s) => s.id === o.sellerId)).map((o) => ({
+      sellerId: o.sellerId, seller: live.find((s) => s.id === o.sellerId).name, url: o.url, price: o.fresh === 'hidden' ? null : o.price, currency: o.fresh === 'hidden' ? null : 'TRY',
+      sizeMl: o.sizeMl, variant: 'Eau de Parfum', freshness: o.fresh, checkedAt: o.checkedAt, inStock: null, sponsored: o.sponsored,
+    })).sort((a, b) => (a.price === null) - (b.price === null) || (a.price ?? 0) - (b.price ?? 0));
+    return json(response, 200, { fragranceId: publicOffers[1], offers: rows, hasSponsored: rows.some((r) => r.sponsored) });
   }
   if (handleCommunity(request, response, url, user, readJson)) return;
   if (url.pathname.startsWith('/api/v1/me')) {
@@ -406,6 +424,50 @@ createServer((request, response) => {
         r.reason = body.reason ?? null;
         response.writeHead(204).end();
       });
+    }
+    if (url.pathname === '/api/v1/admin/sellers' && request.method === 'GET') {
+      return json(response, 200, shops.map((s) => ({ ...s, sourceType: 'admin', note: null, offers: priceRows.filter((o) => o.sellerId === s.id).length, createdAt: '2026-12-19T09:00:00Z' })));
+    }
+    if (url.pathname === '/api/v1/admin/sellers' && request.method === 'POST') {
+      return readJson((body) => {
+        if (!/^https:\/\//.test(body.siteUrl ?? '') || !body.name) return json(response, 400, { title: 'Invalid.', status: 400 });
+        shops.push({ id: String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: body.name, siteUrl: body.siteUrl, status: 'active' });
+        json(response, 200, { id: shops.at(-1).id });
+      });
+    }
+    const shopStatus = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/status$/.exec(url.pathname);
+    if (shopStatus && request.method === 'POST') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const shop = shops.find((s) => s.id === shopStatus[1]);
+        if (!shop) return json(response, 404, { title: 'Not Found', status: 404 });
+        shop.status = body.status;
+        response.writeHead(204).end();
+      });
+    }
+    const adminOffers = /^\/api\/v1\/admin\/fragrances\/([a-z0-9-]+)\/offers$/.exec(url.pathname);
+    if (adminOffers && request.method === 'GET') {
+      if (!fragrances[adminOffers[1]]) return json(response, 404, { title: 'Not Found', status: 404 });
+      return json(response, 200, {
+        variants: [{ id: `${adminOffers[1]}--edp`, concentration: 'EDP', edition: null }],
+        offers: priceRows.filter((o) => o.fragranceId === adminOffers[1]).map((o) => ({ id: o.id, variantId: `${o.fragranceId}--edp`, sellerId: o.sellerId, seller: shops.find((s) => s.id === o.sellerId).name, url: o.url, price: o.price, currency: 'TRY', sizeMl: o.sizeMl, source: 'admin', sponsored: o.sponsored, inStock: null, checkedAt: o.checkedAt, freshness: o.fresh })),
+      });
+    }
+    if (url.pathname === '/api/v1/admin/offers' && request.method === 'PUT') {
+      return readJson((body) => {
+        const shop = shops.find((s) => s.id === body.sellerId);
+        const host = shop ? new URL(shop.siteUrl).host : '';
+        if (!shop || !String(body.url).startsWith(`https://${host}`) || !(body.price >= 50)) return json(response, 400, { title: 'Invalid.', status: 400 });
+        priceRows.push({ id: `o${priceRows.length + 1}`, fragranceId: String(body.variantId).split('--edp')[0], sellerId: shop.id, url: body.url, price: body.price, sizeMl: body.sizeMl, fresh: 'fresh', checkedAt: new Date().toISOString(), sponsored: false });
+        json(response, 200, { id: priceRows.at(-1).id });
+      });
+    }
+    const removeOffer = /^\/api\/v1\/admin\/offers\/([\w-]+)$/.exec(url.pathname);
+    if (removeOffer && request.method === 'DELETE') {
+      const i = priceRows.findIndex((o) => o.id === removeOffer[1]);
+      if (i < 0) return json(response, 404, { title: 'Not Found', status: 404 });
+      priceRows.splice(i, 1);
+      return response.writeHead(204).end();
     }
     if (url.pathname === '/api/v1/admin/audit') {
       return json(response, 200, page([{ id: 'a-1', at: '2026-12-10T11:00:00Z', adminId: 'admin-1', action: 'catalog.hide', targetType: 'fragrance', targetId: 'evil--xss', detail: null }]));

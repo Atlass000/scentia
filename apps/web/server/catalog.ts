@@ -94,3 +94,19 @@ export async function getPublicCollection(id: string): Promise<PublicCollection 
     return null;
   }
 }
+
+export type OfferDto = {
+  sellerId: string; seller: string; url: string; price: number | null; currency: string | null; sizeMl: number | null;
+  variant: string | null; freshness: 'fresh' | 'stale' | 'hidden'; checkedAt: string; inStock: boolean | null; sponsored: boolean;
+};
+
+/** Offers for the fragrance page. Any failure gives an empty list, so a broken price service never breaks the page. */
+export async function getOffers(id: string): Promise<{ offers: OfferDto[]; hasSponsored: boolean; now: number }> {
+  try {
+    const response = await apiGet(`/api/v1/fragrances/${encodeURIComponent(id)}/offers`, 300);
+    if (!response.ok) return { offers: [], hasSponsored: false, now: Date.now() };
+    return { ...((await response.json()) as { offers: OfferDto[]; hasSponsored: boolean }), now: Date.now() };
+  } catch {
+    return { offers: [], hasSponsored: false, now: Date.now() };
+  }
+}
