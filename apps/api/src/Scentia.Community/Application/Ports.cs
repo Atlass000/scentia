@@ -10,4 +10,41 @@ public interface ICommunityStore
     Task<RatingTotals> GetTotalsAsync(string fragranceId, CancellationToken ct);
     Task<IReadOnlyList<Rating>> GetUserRatingsAsync(Guid userId, CancellationToken ct);
     Task EraseUserAsync(Guid userId, CancellationToken ct);
+
+    Task<Nickname?> GetNicknameAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>False when somebody else already uses the name (case ignored).</summary>
+    Task<bool> SaveNicknameAsync(Guid userId, string value, DateTimeOffset changedAt, CancellationToken ct);
+
+    Task<Review?> GetReviewAsync(Guid userId, string fragranceId, CancellationToken ct);
+
+    Task<int> CountPublishedReviewsAsync(Guid userId, CancellationToken ct);
+
+    Task<int> CountReviewsCreatedSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
+
+    /// <summary>Adds or replaces the author's review of the fragrance. False when a parallel request got there first.</summary>
+    Task<bool> SaveReviewAsync(Review review, CancellationToken ct);
+
+    Task<bool> DeleteReviewAsync(Guid userId, string fragranceId, CancellationToken ct);
+
+    Task<(IReadOnlyList<PublicReview> Items, int Total)> ListPublishedAsync(string fragranceId, int page, int pageSize, CancellationToken ct);
+
+    Task<Review?> GetReviewByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>False when the user already reported this item.</summary>
+    Task<bool> AddReportAsync(Report report, CancellationToken ct);
+
+    Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListForModerationAsync(string view, int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Sets status and reason and clears the open reports of the review. False when it does not exist.</summary>
+    Task<bool> SetReviewStatusAsync(Guid id, string status, string? reason, DateTimeOffset now, CancellationToken ct);
+
+    Task<IReadOnlyList<Review>> GetUserReviewsAsync(Guid userId, CancellationToken ct);
+
+    Task<IReadOnlyList<Report>> GetUserReportsAsync(Guid userId, CancellationToken ct);
 }
+
+/// <summary>A published review as the public sees it: nickname only, never a user id.</summary>
+public sealed record PublicReview(Guid Id, string Nickname, int? Stars, string Text, string[] Chips, DateTimeOffset CreatedAt);
+
+public sealed record ModerationItem(Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);

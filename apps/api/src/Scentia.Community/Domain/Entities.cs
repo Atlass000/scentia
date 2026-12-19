@@ -24,3 +24,134 @@ public static class CommunityRules
     public static double? Average(RatingTotals totals, int minimumCount) =>
         totals.Count >= Math.Max(1, minimumCount) ? Math.Round((double)totals.Sum / totals.Count, 1) : null;
 }
+
+/// <summary>The public name of a user in the community. Unique ignoring case; changeable once per period.</summary>
+public sealed class Nickname
+{
+    public Guid UserId { get; set; }
+    public string Value { get; set; } = "";
+
+    /// <summary>Lower-cased copy used for the unique index.</summary>
+    public string Normalized { get; set; } = "";
+
+    public DateTimeOffset ChangedAt { get; set; }
+}
+
+public static class ReviewStatus
+{
+    public const string Pending = "pending";
+    public const string Published = "published";
+    public const string Rejected = "rejected";
+    public const string Hidden = "hidden";
+}
+
+/// <summary>Written opinion of one user about one fragrance. Plain text only.</summary>
+public sealed class Review
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string FragranceId { get; set; } = "";
+    public string Text { get; set; } = "";
+
+    /// <summary>Fixed vocabulary entries as "group:value", e.g. "longevity:long".</summary>
+    public string[] Chips { get; set; } = [];
+
+    public string Status { get; set; } = ReviewStatus.Pending;
+
+    /// <summary>Category shown to the author when a moderator rejected or hid the review.</summary>
+    public string? Reason { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>A user's complaint about a published review. One per user per item.</summary>
+public sealed class Report
+{
+    public Guid Id { get; set; }
+    public Guid ReporterId { get; set; }
+    public string TargetType { get; set; } = "review";
+    public Guid TargetId { get; set; }
+    public string Reason { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public static class ReviewRules
+{
+    public const int MinTextLength = 20;
+    public const int MaxTextLength = 1500;
+    public const int HeldReviews = 3;
+    public const int MaxNewReviewsPerDay = 5;
+    public const int MaxNoteLength = 200;
+
+    public static readonly IReadOnlyList<string> ReasonCategories = ["spam", "abuse", "offtopic", "personal", "other"];
+
+    public static readonly IReadOnlyDictionary<string, string[]> ChipVocabulary = new Dictionary<string, string[]>
+    {
+        ["longevity"] = ["short", "moderate", "long"],
+        ["projection"] = ["soft", "moderate", "strong"],
+        ["season"] = ["spring", "summer", "autumn", "winter"],
+        ["occasion"] = ["daily", "work", "evening", "special"],
+    };
+
+    // A small local list, no outside service. Extended by the owner as needed.
+    private static readonly string[] Blocked = ["viagra", "casino", "bahis", "kumar", "whatsapp", "telegram"];
+
+    private static readonly System.Text.RegularExpressions.Regex Link = new(
+        @"(https?:|www\.|ftp:|@|\b[a-z0-9-]+\.(com|net|org|io|co|info|xyz|ru|tr|me|ly|shop|store|click|top)\b)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    public enum TextProblem { None, TooShort, TooLong, Markup, Link, Blocked }
+
+    /// <summary>Trims the text and checks it. Rejects instead of changing it, so nothing is silently altered.</summary>
+    public static TextProblem CheckText(string? raw, out string text)
+    {
+        text = (raw ?? "").Trim();
+        if (text.Length < MinTextLength) return TextProblem.TooShort;
+        if (text.Length > MaxTextLength) return TextProblem.TooLong;
+        if (text.Any(c => c is '<' or '>' || (char.IsControl(c) && c is not '\n' && c is not '\r' && c is not '\t'))) return TextProblem.Markup;
+        if (Link.IsMatch(text)) return TextProblem.Link;
+        var lower = text.ToLowerInvariant();
+        if (Blocked.Any(lower.Contains)) return TextProblem.Blocked;
+        return TextProblem.None;
+    }
+
+    /// <summary>Keeps only known chips, one per group; returns null when any chip is unknown.</summary>
+    public static string[]? CheckChips(IEnumerable<string>? chips)
+    {
+        var result = new List<string>();
+        foreach (var chip in chips ?? [])
+        {
+            var parts = (chip ?? "").Split(':');
+            if (parts.Length != 2 || !ChipVocabulary.TryGetValue(parts[0], out var values) || !values.Contains(parts[1])) return null;
+            if (result.Any(c => c.StartsWith(parts[0] + ":", StringComparison.Ordinal)) && parts[0] != "season") return null;
+            if (!result.Contains(chip!)) result.Add(chip!);
+        }
+
+        return result.ToArray();
+    }
+
+    /// <summary>A review is held for a moderator while the author has fewer than <see cref="HeldReviews"/> approved ones.</summary>
+    public static string StatusFor(int approvedReviewsOfAuthor) => approvedReviewsOfAuthor >= HeldReviews ? ReviewStatus.Published : ReviewStatus.Pending;
+}
+
+public static class NicknameRules
+{
+    public const int MinLength = 3;
+    public const int MaxLength = 24;
+
+    private static readonly string[] Reserved = ["admin", "administrator", "moderator", "mod", "scentia", "support", "staff", "system", "root", "owner"];
+
+    public static string Normalize(string value) => value.ToLowerInvariant();
+
+    /// <summary>Letters, digits, underscore, dot and dash; 3 to 24 characters; not a reserved word.</summary>
+    public static bool Valid(string? value, out string nickname)
+    {
+        nickname = (value ?? "").Trim();
+        if (nickname.Length is < MinLength or > MaxLength) return false;
+        if (!nickname.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-')) return false;
+        if (!nickname.Any(char.IsLetter)) return false;
+        return !Reserved.Contains(Normalize(nickname));
+    }
+}

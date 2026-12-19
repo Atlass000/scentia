@@ -21,6 +21,8 @@ public static class AdminEndpoints
 
     public sealed record MergeRequest(string? IntoId);
 
+    public sealed record ModerationRequest(string? Reason, string? Password);
+
     private static IResult Outcome(ReviewOutcome outcome) => outcome switch
     {
         ReviewOutcome.Ok => Results.NoContent(),
@@ -93,6 +95,24 @@ public static class AdminEndpoints
             Protected(user, ct, a => admin.ResetTwoFactorAsync(a, id, body?.Password, ct)));
         group.MapPost("/users/{id:guid}/sign-out", (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             Protected(user, ct, a => admin.SignOutAsync(a, id, body?.Password, ct)));
+
+        group.MapGet("/moderation", async (string? view, int? page, AdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.ListModerationAsync(view ?? "pending", page ?? 1, ct)));
+
+        group.MapPost("/moderation/{id:guid}/{action}", async (Guid id, string action, ModerationRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            if (!ModerationActions.Known(action)) return Results.NotFound();
+            var (guard, outcome) = await admin.ModerateAsync(adminId, id, action, body?.Reason, body?.Password, ct);
+            if (guard == GuardResult.WrongPassword) return Results.Problem(statusCode: 403, title: "The password is not correct.");
+            return outcome switch
+            {
+                ModerationOutcome.Ok => Results.NoContent(),
+                ModerationOutcome.NotFound => Results.NotFound(),
+                ModerationOutcome.InvalidReason => Results.Problem(statusCode: 400, title: "A reason category is required."),
+                _ => Results.Problem(statusCode: 409, title: "That change is not allowed for this review."),
+            };
+        });
 
         group.MapGet("/audit", async (int? page, AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListAuditAsync(page ?? 1, ct)));
 
