@@ -31,7 +31,7 @@ public sealed class Nickname
     public Guid UserId { get; set; }
     public string Value { get; set; } = "";
 
-    /// <summary>Lower-cased copy used for the unique index.</summary>
+    /// <summary>Look-alike-folded copy (<see cref="NicknameRules.Skeleton"/>) used for the unique index.</summary>
     public string Normalized { get; set; } = "";
 
     public DateTimeOffset ChangedAt { get; set; }
@@ -145,17 +145,44 @@ public static class NicknameRules
     public const int MaxLength = 24;
 
     private static readonly string[] Reserved = ["admin", "administrator", "moderator", "mod", "scentia", "support", "staff", "system", "root", "owner"];
+    private static readonly HashSet<string> ReservedSkeletons = Reserved.Select(Skeleton).ToHashSet();
 
+    /// <summary>Lower case. Used only to tell a capitalisation-only change from a real one.</summary>
     public static string Normalize(string value) => value.ToLowerInvariant();
 
-    /// <summary>Letters, digits, underscore, dot and dash; 3 to 24 characters; not a reserved word.</summary>
+    /// <summary>
+    /// What a nickname looks like at a glance: lower case, Turkish letters and look-alike digits and letters folded together
+    /// (0 and o, 1 and l and i, rn and m, vv and w), separators dropped. Two nicknames with the same skeleton are treated as one,
+    /// so "Admin", "Adm1n", "AdrnIN" and "a.d.m.i.n" cannot be told apart from the reserved word or from each other.
+    /// </summary>
+    public static string Skeleton(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        foreach (var raw in value.ToLowerInvariant())
+        {
+            var c = raw switch
+            {
+                'ı' => 'i', 'ö' => 'o', 'ü' => 'u', 'ş' => 's', 'ç' => 'c', 'ğ' => 'g',
+                '0' => 'o', '1' => 'l', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b',
+                'i' => 'l', 'j' => 'l',
+                _ => raw,
+            };
+            if (c is '_' or '.' or '-') continue;
+            sb.Append(c);
+        }
+
+        return sb.ToString().Replace("rn", "m", StringComparison.Ordinal).Replace("vv", "w", StringComparison.Ordinal);
+    }
+
+    /// <summary>Latin letters (including Turkish and other European ones), digits, underscore, dot and dash; 3 to 24 characters; not a reserved word or a look-alike of one.</summary>
     public static bool Valid(string? value, out string nickname)
     {
         nickname = (value ?? "").Trim();
         if (nickname.Length is < MinLength or > MaxLength) return false;
-        if (!nickname.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-')) return false;
+        // Other scripts are refused: a Cyrillic "a" looks exactly like a Latin one.
+        if (!nickname.All(c => (char.IsLetter(c) && c < '\u0250') || (c is >= '0' and <= '9') || c is '_' or '.' or '-')) return false;
         if (!nickname.Any(char.IsLetter)) return false;
-        return !Reserved.Contains(Normalize(nickname));
+        return !ReservedSkeletons.Contains(Skeleton(nickname));
     }
 }
 
