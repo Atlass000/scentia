@@ -81,7 +81,10 @@ public static class QueryUnderstanding
     }
 
     /// <summary>Reads <paramref name="text"/> (at most 200 characters are used). <paramref name="lang"/> only decides how unknown words are shown.</summary>
-    public static UnderstoodQuery Understand(string? text, NoteVocabulary vocabulary)
+    /// <summary>The key a part is identified by when a person removes it from the understood list: kind:value, with a leading "-" when avoided.</summary>
+    public static string PartKey(UnderstoodPart p) => (p.Negated ? "-" : "") + p.Kind + ":" + p.Value;
+
+    public static UnderstoodQuery Understand(string? text, NoteVocabulary vocabulary, IReadOnlyCollection<string>? skip = null)
     {
         var raw = text is null ? "" : (text.Length > MaxLength ? text[..MaxLength] : text);
         var notes = new List<string>();
@@ -155,6 +158,8 @@ public static class QueryUnderstanding
                 }
             }
         }
+
+        if (skip is { Count: > 0 }) parts.RemoveAll(p => skip.Contains(PartKey(p)));
 
         // Collapse parts into the structured query. Conflicting values (two seasons, "men" and "women") are left out and reported.
         var final = new List<UnderstoodPart>();

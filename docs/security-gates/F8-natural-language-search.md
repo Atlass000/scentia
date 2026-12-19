@@ -7,7 +7,7 @@ Design: `docs/superpowers/specs/2026-12-19-f8-natural-language-search-design.md`
 - `QueryUnderstanding.Understand`: pure, rule-based reader for English and Turkish. Note names and aliases come from the existing vocabulary; families, seasons, intensity and occasion words, audience and niche/designer words come from built-in dictionaries. Handles negation ("without", "no", "olmasin", "-siz/-suz") and common Turkish endings. Input is cut at 200 characters.
 - Public `GET /api/v1/catalog/ask?q=&lang=`: `public` rate limit, cached 5 minutes, in the architecture allow list. It returns what was understood, the words it did not understand (at most 10) and a level (`all`, `partial`, `needs_note`, `none`). Results come from our own catalog and ranking only; no outside source, no search quota, no history.
 - The sentence is never stored or logged. No model and no network call is involved.
-- Web: search box on /catalog with a list of what was understood (not removable; an open finding), English and Turkish, axe clean.
+- Web: search box on /catalog with a list of what was understood (each part has a remove link; the API takes `skip=` keys such as `-note:vanilla`, at most 10, 60 characters each), English and Turkish, axe clean.
 
 ## Red team (own code only)
 | Id | Attack or abuse tried | Result |
