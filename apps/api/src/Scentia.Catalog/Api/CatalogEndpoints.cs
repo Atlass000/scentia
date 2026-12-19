@@ -37,6 +37,10 @@ public sealed record SimilarDto(double Score, IReadOnlyList<string> SharedNoteId
 
 public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? RemainingThisMonth);
 
+public sealed record AskPartDto(string Kind, string Value, string Label, bool Negated);
+
+public sealed record AskResponse(IReadOnlyList<AskPartDto> Understood, IReadOnlyList<string> Unknown, string Level, IReadOnlyList<SearchResultDto> Results);
+
 public sealed record SearchResponse(IReadOnlyList<SearchResultDto> Results, bool Enriched, QuotaDto Quota);
 
 /// <summary>Public catalog endpoints. Read-only, anonymous by design, rate limited; input is validated against the vocabulary.</summary>
@@ -189,6 +193,38 @@ public static partial class CatalogEndpoints
             return Results.Ok(result);
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
+        // F8: a sentence becomes the same structured query as the finder. Rule-based, our catalog only, nothing stored or logged.
+        group.MapGet("/catalog/ask", async (HttpContext http, string? q, string? lang, ICatalogStore store, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(q)) return Invalid("q", "Write what you are looking for.");
+            if (q.Length > QueryUnderstanding.MaxLength) return Invalid("q", $"At most {QueryUnderstanding.MaxLength} characters.");
+            if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
+            var u = QueryUnderstanding.Understand(q, vocabulary);
+            var labels = u.Parts.Select(p => new AskPartDto(p.Kind, p.Value, PartLabel(p, vocabulary, language), p.Negated)).ToList();
+            var wanted = u.NoteIds.ToList();
+            if (wanted.Count == 0 && u.Families.Count > 0)
+            {
+                wanted = vocabulary.Notes.Where(n => u.Families.Contains(n.Family)).Select(n => n.Id).Where(id => !u.AvoidNoteIds.Contains(id)).ToList();
+            }
+
+            var results = new List<SearchResultDto>();
+            if (wanted.Count > 0)
+            {
+                var found = await store.FindByNotesAsync(wanted, 500, ct);
+                var ranked = Ranker.Rank(found, new SearchCriteria(wanted, u.Preference, u.AvoidNoteIds, u.Intensity, u.Season), vocabulary);
+                if (u.Gender is { } g)
+                {
+                    ranked = ranked.Where(r => r.Fragrance.Gender == g || r.Fragrance.Gender == Gender.Unisex).ToList();
+                }
+
+                results = ranked.Take(24).Select(r => new SearchResultDto(r.Score, r.MatchedNoteIds, ToDto(r.Fragrance, vocabulary, language), Estimates.IntensityOf(r.Fragrance)?.ToString().ToLowerInvariant(), SeasonNames(r.Fragrance, vocabulary))).ToList();
+            }
+
+            var level = !u.HasCriteria ? "none" : (wanted.Count == 0 ? "needs_note" : (u.Unknown.Count > 0 ? "partial" : "all"));
+            Cache(http, 300);
+            return Results.Ok(new AskResponse(labels, u.Unknown, level, results));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
         group.MapGet("/catalog/sitemap", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
         {
             Cache(http, 3600);
@@ -265,6 +301,13 @@ public static partial class CatalogEndpoints
 
     private static IReadOnlyList<string> SeasonNames(Fragrance f, NoteVocabulary vocabulary) =>
         Estimates.SeasonsOf(f, vocabulary).OrderBy(s => s).Select(s => s.ToString().ToLowerInvariant()).ToList();
+
+    private static string PartLabel(UnderstoodPart p, NoteVocabulary vocabulary, string lang) => p.Kind switch
+    {
+        "note" => vocabulary.NameOf(p.Value, lang),
+        "family" => vocabulary.Families.FirstOrDefault(f => f.Id == p.Value) is { } f ? (lang == "tr" ? f.Tr : f.En) : p.Value,
+        _ => p.Value,
+    };
 
     private static void Cache(HttpContext http, int seconds) =>
         http.Response.Headers.CacheControl = $"public, max-age={seconds}";
