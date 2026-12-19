@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
-import { searchCatalog } from '@/server/catalog';
+import { AskResults } from '@/components/catalog/AskResults';
+import { askCatalog, searchCatalog } from '@/server/catalog';
 
 export const dynamicParams = false;
 
@@ -39,22 +40,33 @@ export default async function CatalogPage({ params, searchParams }: Props) {
   if (!isLocale(lang)) notFound();
   const sp = await searchParams;
   const q = (first(sp.q) ?? '').slice(0, 100);
+  const ask = (first(sp.ask) ?? '').slice(0, 200).trim();
   const page = Math.min(200, Math.max(1, Number.parseInt(first(sp.page) ?? '1', 10) || 1));
   const { t } = await getT();
   const data = await searchCatalog({ q, page });
+  const asked = ask ? await askCatalog(ask, lang) : null;
   const href = (p: number) => `/${lang}/catalog?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) }).toString()}`;
 
   return (
     <Container>
       <h1 className="display-page">{t('catalog.title')}</h1>
       <p className="mt-2 text-muted">{t('catalog.description')}</p>
-      <form role="search" action={`/${lang}/catalog`} method="get" className="mt-4 flex flex-wrap items-end gap-3">
+      <form role="search" aria-label={t('catalog.formName')} action={`/${lang}/catalog`} method="get" className="mt-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <label htmlFor="q" className="text-sm font-medium">{t('catalog.search')}</label>
           <input id="q" name="q" defaultValue={q} maxLength={100} className="min-h-11 w-72 max-w-full rounded-control border border-line-strong bg-surface-raised px-3 text-base" />
         </div>
         <Button type="submit">{t('admin.searchButton')}</Button>
       </form>
+      <form role="search" aria-label={t('catalog.formAsk')} action={`/${lang}/catalog`} method="get" className="mt-6 flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="ask" className="text-sm font-medium">{t('catalog.ask')}</label>
+          <input id="ask" name="ask" defaultValue={ask} maxLength={200} aria-describedby="ask-hint" className="min-h-11 w-96 max-w-full rounded-control border border-line-strong bg-surface-raised px-3 text-base" />
+        </div>
+        <Button type="submit">{t('catalog.askButton')}</Button>
+      </form>
+      <p id="ask-hint" className="mt-1 text-xs text-muted">{t('catalog.askHint')}</p>
+      {asked && <AskResults data={asked} lang={lang} />}
       <CatalogList data={data} lang={lang} pageHref={href} />
     </Container>
   );

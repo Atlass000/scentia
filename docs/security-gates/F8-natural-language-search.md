@@ -7,7 +7,7 @@ Design: `docs/superpowers/specs/2026-12-19-f8-natural-language-search-design.md`
 - `QueryUnderstanding.Understand`: pure, rule-based reader for English and Turkish. Note names and aliases come from the existing vocabulary; families, seasons, intensity and occasion words, audience and niche/designer words come from built-in dictionaries. Handles negation ("without", "no", "olmasin", "-siz/-suz") and common Turkish endings. Input is cut at 200 characters.
 - Public `GET /api/v1/catalog/ask?q=&lang=`: `public` rate limit, cached 5 minutes, in the architecture allow list. It returns what was understood, the words it did not understand (at most 10) and a level (`all`, `partial`, `needs_note`, `none`). Results come from our own catalog and ranking only; no outside source, no search quota, no history.
 - The sentence is never stored or logged. No model and no network call is involved.
-- Web: search box and removable chips, English and Turkish, axe clean (see CI).
+- Web: search box on /catalog with a list of what was understood (not removable; an open finding), English and Turkish, axe clean.
 
 ## Red team (own code only)
 | Id | Attack or abuse tried | Result |
@@ -25,7 +25,7 @@ Design: `docs/superpowers/specs/2026-12-19-f8-natural-language-search-design.md`
 ## Blue team
 No new package, cookie, header, table or outbound call. One new anonymous endpoint, in the architecture allow list. Nothing personal is read or kept: the sentence is processed in memory and dropped. Any later LLM step needs its own owner approval, a cost and privacy line, and the AI policy in `docs/SECURITY_ASVS.md`.
 
-Tests: `QueryUnderstandingTests` and `NaturalLanguageSearchTests`. Totals: API tests see CI, Playwright tests see CI (parent fills in).
+Tests: `QueryUnderstandingTests` and `NaturalLanguageSearchTests`. Totals on this branch: 606 API tests and 137 Playwright tests pass; web lint, tsc, i18n, contrast and build are clean.
 
 ## Open findings
 | Id | Finding | Severity | Plan |

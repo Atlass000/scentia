@@ -1,5 +1,5 @@
 import type { BrandItem, CatalogPage } from '@/client/browse';
-import type { FragranceDto, NotesResponse, SimilarDto } from '@/client/catalog';
+import type { AskResponse, FragranceDto, NotesResponse, SimilarDto } from '@/client/catalog';
 import type { Locale } from '@/i18n/config';
 
 // Server-side calls to the API (rendering on the server, so it reads API_URL at run time).
@@ -125,5 +125,17 @@ export async function getRanking(kind: string, page: number): Promise<RankingPag
     return (await response.json()) as RankingPage;
   } catch {
     return null;
+  }
+}
+
+/** Natural-language search (F8). Failures give an empty answer so the page still renders. */
+export async function askCatalog(text: string, lang: Locale): Promise<AskResponse> {
+  const empty: AskResponse = { understood: [], unknown: [], level: 'none', results: [] };
+  try {
+    const response = await apiGet(`/api/v1/catalog/ask?q=${encodeURIComponent(text.slice(0, 200))}&lang=${lang}`, 300);
+    if (!response.ok) return empty;
+    return (await response.json()) as AskResponse;
+  } catch {
+    return empty;
   }
 }
