@@ -108,6 +108,9 @@ export async function getOffers(id: string): Promise<{ offers: OfferDto[]; hasSp
     return { ...((await response.json()) as { offers: OfferDto[]; hasSponsored: boolean }), now: Date.now() };
   } catch {
     return { offers: [], hasSponsored: false, now: Date.now() };
+  }
+}
+
 export type RankingItem = {
   rank: number; fragranceId: string; name: string; house: string; score: number | null;
   confidence: string; raters: number | null; savers: number | null; trend: string | null;

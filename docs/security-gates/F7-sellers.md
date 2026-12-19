@@ -39,6 +39,6 @@ No new package, cookie or header. One new anonymous endpoint, in the architectur
 | F7-e | One price per shop, variant and size; no price history or alerts | Info | out of scope (design) |
 
 ## Checks
-API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 527 passed (rules, public and admin API, feed parser, fetcher, importer, runner, architecture).
-Web: lint, `tsc --noEmit`, `check:i18n` (641 keys), `check:contrast`, `build`, full Playwright suite (130 tests including the new offers tests, axe and CSP checks) pass.
+API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 555 passed with F6 merged in (rules, public and admin API, feed parser, fetcher, importer, runner, architecture).
+Web: lint, `tsc --noEmit`, `check:i18n` (641 keys), `check:contrast`, `build`, full Playwright suite (134 tests with the F6 pages and the new offers tests, axe and CSP checks) pass.
 Not run here: Lighthouse budgets (run in CI) and a feed against a real shop (none is permitted yet).
