@@ -166,4 +166,32 @@ public sealed class ScoreRefreshTests(ApiFixture api) : IClassFixture<ApiFixture
         Assert.Equal(1, row.Savers30d);
         Assert.Equal(1, row.Events7d);
     }
+
+    [Fact]
+    public async Task Ratings_of_accounts_an_admin_locked_weigh_nothing()
+    {
+        var open = await TestUsers.SignedInAsync(api);
+        var locked = await TestUsers.SignedInAsync(api);
+        var now = DateTimeOffset.UtcNow.AddDays(200); // both accounts are old by then
+        var fragrance = "locked-" + Guid.NewGuid().ToString("N");
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        var identity = scope.ServiceProvider.GetRequiredService<Scentia.Identity.Infrastructure.IdentityDb>();
+        var row = await identity.Users.SingleAsync(u => u.Id == locked.Id);
+        row.LockoutEnd = DateTimeOffset.MaxValue;
+        await identity.SaveChangesAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<CommunityDb>();
+        foreach (var user in new[] { open, locked })
+        {
+            db.Ratings.Add(new Rating { UserId = user.Id, FragranceId = fragrance, Stars = 5, CreatedAt = now, UpdatedAt = now });
+        }
+
+        await db.SaveChangesAsync();
+        var task = scope.ServiceProvider.GetServices<IRetentionTask>().Single(t => t.Name == "community-scores");
+        await task.RunAsync(now, CancellationToken.None);
+
+        var score = await db.Scores.AsNoTracking().SingleAsync(s => s.FragranceId == fragrance);
+        Assert.Equal(2, score.Raters);
+        Assert.Equal(1, score.RatersWeighted);
+    }
 }
