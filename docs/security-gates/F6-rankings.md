@@ -30,7 +30,7 @@ No new package, cookie, header or outside call. One new anonymous endpoint (`GET
 ## Open findings
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
-| F6-a | Ratings of locked (not deleted) accounts still count; the design says they should weigh 0 | Low | needs a locked-state flag in `IAccountAges`; do it with the next Identity change |
+| F6-a | Fixed 2026-12-19: ratings of accounts an admin locked weigh 0 (`IAccountAges` leaves them out; test `Ratings_of_accounts_an_admin_locked_weigh_nothing`) | Closed | short sign-in lockouts (minutes) do not count as locked |
 | F6-b | Family and brand filters work in the API, but the web has no family or brand lists yet (design section 3); the filter runs on the best 500 candidates | Low | add small lists on brand pages when the catalog has enough rated fragrances |
 | F6-c | The job loads all ratings and recent saves into memory | Low | fine for the pilot; move to SQL aggregation before the user base is large |
 | F6-d | The average without trust weights is still shown beside the score | Info | owner decides whether to drop it |

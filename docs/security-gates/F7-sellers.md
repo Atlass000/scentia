@@ -34,7 +34,7 @@ No new package, cookie or header. One new anonymous endpoint, in the architectur
 |---|---|---|---|
 | F7-a | Legal review of price display, advertising and affiliate disclosure for Turkey is not done; which shops and networks allow feeds is not verified | High for launch | launch blocker next to F5-h; owner outreach and a lawyer |
 | F7-b | No price is shown until an admin types one or a permitted feed exists | Info | expected; nothing is invented (AGENTS.md rule 3) |
-| F7-c | The admin panel has no page for feeds and run logs yet; feeds are set through the API | Low | add when the first real feed exists |
+| F7-c | Fixed 2026-12-19: the shops page shows each shop's feed, its last run counts, and sets the feed (password re-entry, https on the shop's own site) | Closed | e2e covers wrong and right password |
 | F7-d | Feed rows match by variant id or GTIN only; most feeds will have GTINs only if the catalogue has them | Low | add name and size matching with an admin review list when needed |
 | F7-e | One price per shop, variant and size; no price history or alerts | Info | out of scope (design) |
 
