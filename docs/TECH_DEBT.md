@@ -23,8 +23,8 @@ Dependency upgrades closed on purpose; each needs a fresh look when its conditio
 | Item | Why it waits | Revisit when |
 |---|---|---|
 | TypeScript 7 (was PR #26) | `tsc` and `next build` work (remove `baseUrl` from tsconfig), but typescript-eslint does not support TS 7.0, so lint breaks | typescript-eslint supports TS 7 |
-| `@types/node` 26 (was PR #47) | Runtime is Node 22; types must match the Docker Node major | the Docker Node image moves |
-| Node 25 image (was PR #24) | Not an LTS release | move to the current LTS (Node 24) after testing build, e2e and image scan |
+| `@types/node` 26 (was PR #47) | Runtime is now Node 24 and `@types/node` is ^24; types must match the Docker Node major | we move the runtime to Node 26 (see ADR-032) |
+| Node 25 image (was PR #24) | Not an LTS release; closed for good. Node 24 LTS is in use since ADR-032 | none |
 | .NET 11 images (was PRs #22, #23) | Not an LTS release; the app targets .NET 10 LTS | .NET 11 LTS or the next LTS, after tests and image scan |
 | gitleaks-action 3 (was PR #7) | Needs a licence key for organisations; CI currently uses the free version | check the licence terms or switch to the gitleaks CLI |
 | Refund of a cancelled extra subscription (M5-f) | Refund is a money action and depends on the payment provider (see ADR in the abstraction design) | payment provider chosen |

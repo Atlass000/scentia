@@ -269,3 +269,10 @@ privacy line): an LLM may be asked to turn the sentence into the same structured
 checked against the vocabulary and anything unknown is dropped. The page always shows what was understood, as chips the visitor can remove or change.
 **Consequences.** ADR-011 stays true: no generated facts, no invented perfumes. A query that cannot be understood says so instead of guessing.
 Step 2 is a paid service and a data flow to a third party, so it is off until the owner says yes (AGENTS.md rule 6).
+
+## ADR-032 · Node.js: LTS releases only, one major everywhere — 2026-12-20 · accepted (owner asked for stable updates)
+
+**Context.** CI used Node 20 (security.yml, end of life since 2026-04-30) and Node 22 (platform.yml, lighthouse.yml, Dockerfile; end of life 2027-04-30). Node 24 is a supported LTS (maintenance, end of life 2028-04-30); Node 26 became the active LTS on 2026-10-28 (dates from public release schedules, checked 2026-12-19). Odd-numbered releases (25) are never LTS.
+**Decision.** Use LTS releases only, and the same major in CI, the Docker image, `engines` and `@types/node`. Now Node 24 everywhere. Move to Node 26 when Next.js, Playwright and the base image are confirmed on it and build, e2e and image scan pass.
+**Consequences.** The Dockerfile, three workflows and `package.json` move together in one PR. Node 20 no longer runs anywhere. Dependabot PRs for Node majors that are not LTS stay closed.
+
