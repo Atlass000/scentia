@@ -16,6 +16,7 @@ public sealed class AdminAction
 
 public static class AdminActions
 {
+    public const string InvitationsCreate = "invitations.create";
     public const string CatalogHide = "catalog.hide";
     public const string CatalogUnhide = "catalog.unhide";
     public const string CatalogEdit = "catalog.edit";

@@ -44,6 +44,22 @@ public sealed class RecoveryCode
     public DateTimeOffset? UsedAt { get; set; }
 }
 
+/// <summary>A pilot invitation. Only the hash of the code is kept; it is not linked to the account that used it.</summary>
+public sealed class Invitation
+{
+    public Guid Id { get; set; }
+
+    public string CodeHash { get; set; } = string.Empty;
+
+    public string? Note { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? UsedAt { get; set; }
+}
+
 public static class LegalVersions
 {
     public const string Terms = "2026-12-10";

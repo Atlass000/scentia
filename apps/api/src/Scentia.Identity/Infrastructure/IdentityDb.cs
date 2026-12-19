@@ -19,6 +19,8 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
 
     public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
 
+    public DbSet<Invitation> Invitations => Set<Invitation>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -41,6 +43,14 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
             code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
             code.HasIndex(c => new { c.UserId, c.CodeHash }).IsUnique();
             code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Invitation>(invite =>
+        {
+            invite.ToTable("invitations");
+            invite.HasKey(i => i.Id);
+            invite.Property(i => i.CodeHash).HasMaxLength(64).IsRequired();
+            invite.Property(i => i.Note).HasMaxLength(100);
+            invite.HasIndex(i => i.CodeHash).IsUnique();
         });
         builder.Entity<AppUser>(user =>
         {

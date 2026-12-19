@@ -163,3 +163,16 @@ public interface ICommunityModeration
     /// <summary>Actions: approve (pending to published), reject (pending to rejected), hide (published to hidden), restore (hidden to published). Reject and hide need a reason category.</summary>
     Task<ModerationOutcome> DecideAsync(Guid id, string action, string? reason, CancellationToken ct);
 }
+
+/// <summary>One pilot invitation as the admin sees it. The code itself is never stored or shown again after it was created.</summary>
+public sealed record InvitationRow(Guid Id, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt);
+
+public sealed record InvitationBatch(IReadOnlyList<string> Codes, DateTimeOffset ExpiresAt);
+
+/// <summary>Implemented by Identity: invitation codes for the closed pilot (F9).</summary>
+public interface IInvitationAdmin
+{
+    Task<InvitationBatch> CreateAsync(int count, int days, string? note, CancellationToken ct);
+
+    Task<IReadOnlyList<InvitationRow>> ListAsync(CancellationToken ct);
+}

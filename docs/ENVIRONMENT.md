@@ -35,3 +35,8 @@ Logs: outside Development the API writes one JSON object per line to the console
 1. A secret that was ever committed counts as leaked: rotate it. The git history was scanned on 2026-12-10 (see `docs/security-gates/M5-hardening.md`) and CI runs gitleaks on every change.
 2. `.env`, `.env.*`, key and certificate files are git-ignored. The API serves no static files, and tests check that `/.env`, `/.git`, `appsettings*.json` and similar paths are not reachable.
 3. Browser code never receives a secret: only `NEXT_PUBLIC_*` values are exposed by Next.js and none of them is a secret.
+
+## Closed pilot (F9)
+
+- `Pilot:InviteRequired` (default false). When true, sign-up needs a one-time invitation code made by an admin on `/admin/invitations`.
+  Switch it off to open sign-up again; no code change is needed. `GET /api/v1/auth/pilot` tells the web app whether to ask for a code.
