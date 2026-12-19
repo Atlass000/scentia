@@ -257,7 +257,7 @@ daily backstop with its default raised to 10. The cookie advances only after a s
 **Consequences.** Visitor < Free < Essential < Premium. Clearing cookies gives a new monthly allowance, bounded by the address
 backstop and the global source budget (T22). The cookie is listed as essential; the lawyer review before launch confirms it.
 
-## ADR-031 · Natural-language search: understand the question, never invent the answer — 2026-12-19 · proposed (waiting for owner)
+## ADR-031 · Natural-language search: understand the question, never invent the answer — 2026-12-19 · accepted (owner, recommended settings)
 
 **Context.** F8 lets a visitor type "something woody and warm for winter evenings, no vanilla" instead of picking notes. ADR-011 says search
 uses our catalog and ranking, not an LLM, and that an LLM may return only for clearly labelled text, never for facts.
