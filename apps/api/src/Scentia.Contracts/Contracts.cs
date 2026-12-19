@@ -52,6 +52,21 @@ public interface IAccountAge
     Task<DateTimeOffset?> GetCreatedAtAsync(Guid userId, CancellationToken cancellationToken);
 }
 
+/// <summary>Implemented by Identity: creation time of many accounts at once. Accounts that no longer exist are missing from the result.</summary>
+public interface IAccountAges
+{
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> GetCreatedAtAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+}
+
+/// <summary>One "somebody saved this fragrance" event. The user id is for counting distinct people inside a job and must never be stored or shown.</summary>
+public sealed record SaveEvent(Guid UserId, string FragranceId, DateTimeOffset SavedAt);
+
+/// <summary>Implemented by Library: favorites saved since a point in time, for rankings (F6).</summary>
+public interface IFavoriteStats
+{
+    Task<IReadOnlyList<SaveEvent>> GetSavesSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
+}
+
 /// <summary>Implemented by modules that react to a finished search (Referrals pays out invite rewards). A failure here never breaks the search.</summary>
 public interface ISearchCompletedListener
 {

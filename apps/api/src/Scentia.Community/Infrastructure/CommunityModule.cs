@@ -27,6 +27,7 @@ public static class CommunityModule
         services.AddScoped<ReviewService>();
         services.AddScoped<CollectionService>();
         services.AddScoped<Scentia.Contracts.ICommunityModeration, CommunityModeration>();
+        services.AddScoped<IRetentionTask, ScoreRefreshTask>();
         services.AddScoped<CommunityUserData>();
         services.AddScoped<IUserDataExporter>(sp => sp.GetRequiredService<CommunityUserData>());
         services.AddScoped<IUserDataEraser>(sp => sp.GetRequiredService<CommunityUserData>());
