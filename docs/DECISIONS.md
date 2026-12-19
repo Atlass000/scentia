@@ -256,3 +256,16 @@ daily backstop with its default raised to 10. The cookie advances only after a s
 `docs/superpowers/specs/2026-12-18-visitor-monthly-allowance-design.md`.
 **Consequences.** Visitor < Free < Essential < Premium. Clearing cookies gives a new monthly allowance, bounded by the address
 backstop and the global source budget (T22). The cookie is listed as essential; the lawyer review before launch confirms it.
+
+## ADR-031 · Natural-language search: understand the question, never invent the answer — 2026-12-19 · proposed (waiting for owner)
+
+**Context.** F8 lets a visitor type "something woody and warm for winter evenings, no vanilla" instead of picking notes. ADR-011 says search
+uses our catalog and ranking, not an LLM, and that an LLM may return only for clearly labelled text, never for facts.
+**Decision.** Natural language is only a way to *fill in the same structured query* the finder and catalog search already use (notes to
+include, notes to avoid, family, season, audience, concentration, house). Results always come from our own catalog and ranking; the
+text of a result is never written by a model. Step 1 (recommended): a rule-based parser with our own note, family and mood dictionaries in
+English and Turkish, no outside service, no cost, no query text leaves Scentia. Step 2 (only with a separate owner approval of the cost and a
+privacy line): an LLM may be asked to turn the sentence into the same structured query, never to name perfumes, never to answer; its output is
+checked against the vocabulary and anything unknown is dropped. The page always shows what was understood, as chips the visitor can remove or change.
+**Consequences.** ADR-011 stays true: no generated facts, no invented perfumes. A query that cannot be understood says so instead of guessing.
+Step 2 is a paid service and a data flow to a third party, so it is off until the owner says yes (AGENTS.md rule 6).
