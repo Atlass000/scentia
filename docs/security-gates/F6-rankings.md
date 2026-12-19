@@ -31,7 +31,7 @@ No new package, cookie, header or outside call. One new anonymous endpoint (`GET
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
 | F6-a | Fixed 2026-12-19: ratings of accounts an admin locked weigh 0 (`IAccountAges` leaves them out; test `Ratings_of_accounts_an_admin_locked_weigh_nothing`) | Closed | short sign-in lockouts (minutes) do not count as locked |
-| F6-b | Family and brand filters work in the API, but the web has no family or brand lists yet (design section 3); the filter runs on the best 500 candidates | Low | add small lists on brand pages when the catalog has enough rated fragrances |
+| F6-b | Family and brand filters now have lists on /rankings (options come from the unfiltered list). The filter still runs on the best 500 candidates | Low | partly fixed; per-brand pages can follow when the catalog has enough rated fragrances |
 | F6-c | The job loads all ratings and recent saves into memory | Low | fine for the pilot; move to SQL aggregation before the user base is large |
 | F6-d | The average without trust weights is still shown beside the score | Info | owner decides whether to drop it |
 | F6-e | Rankings are empty until real members rate and save; nothing is seeded (AGENTS.md rule 3) | Info | expected |

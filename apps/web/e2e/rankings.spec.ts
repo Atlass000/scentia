@@ -47,3 +47,15 @@ test('rankings pages are accessible in both languages and send no CSP violations
   }
   expect(violations).toEqual([]);
 });
+
+test('the rankings can be filtered by family and brand, and the filters have no accessibility violations', async ({ page }) => {
+  await page.goto('/en/rankings');
+  await page.getByLabel('Brand').selectOption('tom-ford');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page).toHaveURL(/brand=tom-ford/);
+  await expect(page.getByTestId('rankings-list').getByRole('link', { name: 'Oud Wood' })).toBeVisible();
+  await page.getByRole('link', { name: 'Most saved' }).click();
+  await expect(page).toHaveURL(/kind=saved.*brand=tom-ford/);
+  const scan = await new AxeBuilder({ page }).withTags(axeRules).analyze();
+  expect(scan.violations).toEqual([]);
+});
