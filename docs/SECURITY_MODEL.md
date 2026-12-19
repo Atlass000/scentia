@@ -10,11 +10,11 @@ Deeper material: `THREAT_MODEL.md` (threats and tests), `SECURITY_ASVS.md` (requ
 |---|---|---|
 | Visitor | no session | Public catalog, fragrance pages, rankings, collections shared publicly, natural-language catalog search, the finder up to the visitor allowance (3 searches a month per browser, ADR-030) |
 | User | session cookie `__Host-scentia` after e-mail + password and two-step sign-in | Own profile, favorites, history, taste profile, ratings, reviews, nickname, collections, referral, subscription, data export and account deletion; read everything a visitor can |
-| Admin | a confirmed account that holds the `Admin` role (set only from `Admin:Emails` at start-up, ADR-029 asks for admins to need two-step sign-in) | Everything under `/api/v1/admin/*`: users (lock, unlock, sign out, reset two-step), catalog edits and review, sellers, offers and feeds, moderation, pilot invitations, audit log |
+| Admin | a confirmed account that holds the `Admin` role (granted only from the `Admin:Emails` list at start-up; two-step sign-in applies to every account today, and ADR-029 keeps it required for admins) | Everything under `/api/v1/admin/*`: users (lock, unlock, sign out, reset two-step), catalog edits and review, sellers, offers and feeds, moderation, pilot invitations, audit log |
 | Payment provider | Stripe signature on `POST /api/v1/billing/webhook` | Change a subscription, nothing else |
 | Server jobs | in-process hosted services | Nightly scores, retention cleanup, catalog refresh, price feeds; they have no HTTP surface |
 
-There is no separate moderator role yet; moderators are admins (open item F5-f in `security-gates/F5-community.md`).
+There is no separate moderator role yet; moderators are admins.
 Social sign-in (Google, Apple) and passkeys are not built; ADR-029 names passkeys as a later option.
 
 ## Authentication and sessions
