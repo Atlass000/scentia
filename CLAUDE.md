@@ -77,8 +77,8 @@ rebuild milestones M1–M7 above, or with the M0–M7 stages in the product visi
 
 ## Stale documents
 
-The Expo/Firebase code is gone (`docs/LEGACY.md`). Lines that still mention Firestore, Cloud Functions,
-`backend/` or App Check in `docs/SECURITY_MODEL.md`, `docs/DATA_PRIVACY.md`, `docs/MIGRATION_STRATEGY.md`
-and `PROJECT_BRIEF.md` describe the old stack. For the current system trust `AGENTS.md`,
-`docs/SYSTEM_ARCHITECTURE.md`, `docs/DATA_MODEL_POSTGRES.md` and `docs/DECISIONS.md` (ADR-013 onward).
-If you change one of the stale documents, bring it up to date rather than extending the old text.
+The Expo/Firebase code is gone (`docs/LEGACY.md`). On 2026-12-20 `docs/SECURITY_MODEL.md`, `docs/DATA_PRIVACY.md`,
+`docs/MIGRATION_STRATEGY.md` and `PROJECT_BRIEF.md` were brought up to date for the current system, so they can be trusted again.
+`docs/DATABASE_SCHEMA.md` (Firestore) is marked as history; use `docs/DATA_MODEL_POSTGRES.md` and the EF Core migrations instead.
+Older ADRs (ADR-001 to ADR-012) still name Firebase in places; ADR-013 onward replaces them. If a document starts to mention
+Firestore, Cloud Functions, `backend/` or App Check as current, fix it instead of extending the old text.

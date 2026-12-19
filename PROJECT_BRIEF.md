@@ -1,11 +1,11 @@
 # Scentia — Project brief
 
 > One page that says what Scentia is, who it is for and what it is not.
-> Merges PRODUCT, SCOPE and PERSONAS. Owner: Atlas (@Atlass000). Last updated: 2026-11-25.
+> Merges PRODUCT, SCOPE and PERSONAS. Owner: Atlas (@Atlass000). Last updated: 2026-12-20.
 
 ## What it is
 
-Scentia is a fragrance finder for iOS, Android and the web. You pick the notes and the
+Scentia is a fragrance finder for the web (native apps may follow later, ADR-013). You pick the notes and the
 character you like (fresh, sweet, woody…), and Scentia recommends real perfumes that match.
 For each perfume you see its notes and accords, how long it lasts, what the community thinks
 of it, and where to buy it in your country.
@@ -30,14 +30,14 @@ sweet" into a short list of real bottles you can go and buy.
 - Note/accord-based recommendations from a real fragrance catalog
 - Fragrance pages: notes pyramid, accords, longevity, community ratings and reviews
 - Store links per country (affiliate where available)
-- Accounts: email link, Google, Apple, Facebook sign-in; "my collection" shelf; favorites
-- Multiple languages (Turkish and English first)
-- iOS, Android and web from one Expo codebase; admin panel for the team
+- Accounts: e-mail and password with two-step sign-in; favorites, history, taste profile, collections (social sign-in and passkeys are not built)
+- Turkish and English now; Arabic next (ADR-024); Turkey first (ADR-022)
+- Web app (Next.js) with an API (ASP.NET Core) and an admin area for the team; no native app yet
 
 **Out (for now):**
 - Selling perfumes ourselves, checkout of physical goods
-- Phone-number / SMS sign-in (costs money per SMS; replaced by email links)
-- Live price comparison (no free, reliable price source exists)
+- Phone-number / SMS sign-in (costs money per SMS, ADR-005)
+- Price comparison from scraped data. Prices come only from permitted seller feeds or admin entry and are never shown stale as current (F7)
 - Social features beyond reviews (follows, feeds, messaging)
 
 ## Anti-goals
@@ -51,26 +51,23 @@ Scentia fails, even if it works technically, if it:
 ## Constraints
 
 - **No money for data.** Catalog data must come from free sources whose terms allow our use
-  (see `docs/DECISIONS.md` ADR-002). Unavoidable costs: Apple developer ($99/yr),
-  Google Play ($25 once), and any paid API we explicitly choose later.
+  (see `docs/DECISIONS.md` ADR-002). There is no app-store fee while the product is web only; any paid API or service needs the owner's approval first.
 - **Solo developer + AI agents.** Docs and code must stay small enough for one person to keep
   current. See `AGENTS.md`.
-- **Firebase free tier first.** Architecture should run inside the Spark/Blaze free quotas at launch.
-- **Legal:** KVKK (Turkey) and GDPR (EU users); App Store and Google Play review guidelines.
+- **Free tiers first.** No paid service and no live payment without the owner's written OK (ADR-017, `AGENTS.md` rule 6). Production target: an Oracle Cloud Always Free VM with Docker and Caddy (`docs/RUNBOOK.md`); Stripe stays in test mode until approved.
+- **Legal:** KVKK (Turkey) and GDPR (EU users).
 
 ## Roadmap
 
-| Phase | Goal |
-|---|---|
-| 1 · Cleanup & security | Close the holes, remove fabricated content, tests + CI, core docs |
-| 2 · Fragrance database | Collect from free sources into our own Firestore catalog, weekly refresh |
-| 3 · Recommendation engine | Note/accord similarity over the real catalog (no paid AI per search) |
-| 4 · Accounts & profile | Email-link sign-in, Facebook, "my collection" shelf, App Check |
-| 5 · Community & stores | Real user ratings/reviews, per-country store links, affiliate |
-| 6 · Languages & web | More languages, Expo web on Firebase Hosting, public SEO pages |
-| 7 · Launch | Privacy & account deletion, observability, store submission |
+The rebuild milestones M1 to M7 (new stack, security gates, infrastructure, audit and pilot) are in `docs/superpowers/plans/2026-12-09-rebuild-roadmap.md`.
+The 2027 product phases F1 to F9 (decisions, data model v2, public catalog, taste profile, community, rankings, sellers and prices, natural-language search,
+pilot and launch) are listed in `CLAUDE.md`, each with a design in `docs/superpowers/specs/` and a gate report in `docs/security-gates/`.
+F1 to F8 are built; F9 (closed pilot of 30 to 50 invited people, then go or no-go) waits for the server, domain, e-mail provider and legal review.
+The old seven-phase Firebase roadmap that stood here is obsolete.
 
 ## Open questions
 
-- Which countries and languages launch first? (assumption: Turkey + global English)
-- Does a paid plan stay? If yes, App Store / Google Play billing rules apply (see ADR-009).
+- Production hosting, domain and e-mail provider accounts (owner opens them shortly before the F9 pilot).
+- Legal review of the privacy and terms texts, user content and price display before launch.
+- Which Turkish shops allow price feeds (F7); until one does, the pilot runs without live prices.
+- Does a paid plan stay? Stripe Checkout on the web is the chosen path (ADR-018); the payment provider for Turkey is still open.
