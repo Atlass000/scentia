@@ -537,6 +537,19 @@ createServer((request, response) => {
     const items = Object.values(fragrances).filter((f) => (!q || f.name.toLowerCase().includes(q) || f.house.toLowerCase().includes(q)) && (!brand || f.id.startsWith(`${brand}--`))).map(catalogItem);
     return json(response, 200, { items, page: Number(url.searchParams.get('page') ?? 1), pageSize: 24, total: items.length });
   }
+  if (url.pathname === '/api/v1/catalog/ask') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
+    const understood = [];
+    const unknown = [];
+    if (q.includes('oud') || q.includes('ud')) understood.push({ kind: 'note', value: 'oud', label: url.searchParams.get('lang') === 'tr' ? 'Ud' : 'Oud', negated: false });
+    if (q.includes('without vanilla') || q.includes('vanilya olmasın')) understood.push({ kind: 'note', value: 'vanilla', label: url.searchParams.get('lang') === 'tr' ? 'Vanilya' : 'Vanilla', negated: true });
+    if (q.includes('summer') || q.includes('yaz')) understood.push({ kind: 'season', value: 'summer', label: 'summer', negated: false });
+    if (q.includes('xyzzy')) unknown.push('xyzzy');
+    const hasNote = understood.some((p) => p.kind === 'note' && !p.negated);
+    const results = hasNote ? Object.values(fragrances).filter((f) => f.id === 'tom-ford--oud-wood').map((f) => ({ score: 5, matchedNoteIds: ['oud'], intensity: null, seasonsEstimated: [], fragrance: { id: f.id, name: f.name, house: f.house } })) : [];
+    const level = understood.length === 0 ? 'none' : !hasNote ? 'needs_note' : unknown.length ? 'partial' : 'all';
+    return json(response, 200, { understood, unknown, level, results });
+  }
   if (url.pathname === '/api/v1/catalog/sitemap') return json(response, 200, { fragrances: Object.keys(fragrances).filter((id) => id !== 'evil--xss').map((id) => ({ id, updatedAt: '2026-12-18T10:00:00Z' })), brands: ['tom-ford'] });
   if (url.pathname === '/api/v1/catalog/brands') {
     const slugs = [...new Set(Object.values(fragrances).map((f) => f.id.split('--')[0]))];

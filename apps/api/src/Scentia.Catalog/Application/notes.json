@@ -23,7 +23,7 @@
     { "id": "gardenia",        "family": "floral",   "en": "Gardenia",        "tr": "Gardenya",          "aliases": [] },
 
     { "id": "sandalwood",      "family": "woody",    "en": "Sandalwood",      "tr": "Sandal Ağacı",      "aliases": ["mysore sandalwood", "australian sandalwood", "santal"] },
-    { "id": "cedarwood",       "family": "woody",    "en": "Cedarwood",       "tr": "Sedir Ağacı",       "aliases": ["cedar", "virginia cedar", "atlas cedar", "texas cedar"] },
+    { "id": "cedarwood",       "family": "woody",    "en": "Cedarwood",       "tr": "Sedir Ağacı",       "aliases": ["cedar", "sedir", "virginia cedar", "atlas cedar", "texas cedar"] },
     { "id": "oud",             "family": "woody",    "en": "Oud",             "tr": "Ud",                "aliases": ["agarwood", "agar wood", "aoud", "oudh", "oud wood"] },
     { "id": "vetiver",         "family": "woody",    "en": "Vetiver",         "tr": "Vetiver",           "aliases": ["haitian vetiver", "java vetiver"] },
     { "id": "patchouli",       "family": "woody",    "en": "Patchouli",       "tr": "Paçuli",            "aliases": ["patchouly"] },

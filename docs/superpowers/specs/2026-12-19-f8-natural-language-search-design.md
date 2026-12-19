@@ -1,6 +1,6 @@
 # F8: Natural-language search (design)
 
-Status: proposal, waiting for owner approval. Do not code until the questions in section 8 are answered.
+Status: approved by owner (recommended settings, 2026-12-19). As built: free rule-based parser (EN + TR) only, no LLM; golden set of 43 sentences (not 100); `GET /api/v1/catalog/ask` uses the public rate limit and no search quota; no anonymous unknown-word counting was built (unknown words are only returned to the caller, so no `DATA_PRIVACY.md` row); a sentence with only season, intensity or audience asks for a note instead of guessing; negated season, intensity, audience or house is reported as not understood.
 Phase: F8 of the 2027 roadmap. Needs ADR-031 (in `docs/DECISIONS.md`, proposed) because ADR-011 says no LLM for facts. Rules: `AGENTS.md` rules 3 and 6.
 
 ## Goal
@@ -24,7 +24,7 @@ Only if the owner approves the cost and the privacy line later: the sentence is 
 
 ### 4. Results and quota
 - Results come from the existing ranking over our own database (same code as catalog search and the finder). Results never trigger a call to an outside source.
-- The page shows "We understood: [woody] [warm] [winter] [not: vanilla]" as removable chips. Removing or adding a chip re-runs the structured search with no parsing.
+- The page shows "We understood: [woody] [warm] [winter] [not: vanilla]" as a list. As built, the list is read-only (no removable chips yet) and the box is only on the catalog page, not the finder.
 - Anything unmatched: "We did not understand: …", with a link to the note picker.
 - Quota: decision pending in section 8; the parser itself costs nothing, so the recommendation is that the sentence box is part of the public catalog search (no quota), because it only reads our own database.
 

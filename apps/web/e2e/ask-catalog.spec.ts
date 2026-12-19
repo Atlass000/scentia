@@ -1,0 +1,32 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+// F8: natural-language search on the public catalog page. The API is a mock (e2e/mock-api.mjs).
+
+test('a visitor describes a scent in a sentence and sees what was understood', async ({ page }) => {
+  await page.goto('/en/catalog');
+  await page.getByLabel('Describe what you want').fill('deep oud without vanilla xyzzy');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page).toHaveURL(/ask=/);
+  const results = page.getByTestId('ask-results');
+  await expect(results.getByText('without Vanilla')).toBeVisible();
+  await expect(results.getByText('xyzzy')).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await results.getByRole('link', { name: 'Oud Wood' }).click();
+  await expect(page).toHaveURL(/\/en\/fragrance\/tom-ford--oud-wood$/);
+});
+
+test('a sentence without a note asks for one, and Turkish labels show', async ({ page }) => {
+  await page.goto('/en/catalog?ask=something%20for%20summer');
+  await expect(page.getByRole('status')).toContainText('Add at least one note');
+  await page.goto('/tr/catalog?ask=ud%20ve%20vanilya%20olmas%C4%B1n');
+  await expect(page.getByTestId('ask-results').getByText('Vanilya olmasın')).toBeVisible();
+});
+
+test('markup in the sentence is shown as text and the page passes the accessibility scan', async ({ page }) => {
+  await page.goto(`/en/catalog?ask=${encodeURIComponent('<img src=x onerror=alert(1)> oud xyzzy')}`);
+  await expect(page.getByTestId('ask-results')).toBeVisible();
+  expect(await page.locator('img[src="x"]').count()).toBe(0);
+  const scan = await new AxeBuilder({ page }).analyze();
+  expect(scan.violations).toEqual([]);
+});

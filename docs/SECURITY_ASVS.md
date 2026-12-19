@@ -35,7 +35,7 @@ A milestone does not close with a row open unless the owner accepts an exception
 
 ## AI features (prompt injection, excessive permissions)
 
-Scentia has no AI/LLM feature today. Before one is added, a design and security review is required, and it must follow:
+Scentia has no AI/LLM feature today. Natural-language search (F8, ADR-031) is a free rule-based parser, not a model: it only fills the existing structured query and the sentence is never stored or logged. Before one is added, a design and security review is required, and it must follow:
 - Model output is untrusted input: never executed, never trusted as a decision about identity, roles or payments, always validated and escaped like user input.
 - Retrieved or user text is data, not instructions; keep it separated from system prompts.
 - Least privilege: the model gets no credentials and no write tools; any action it proposes needs server-side authorisation of the signed-in user and, for destructive ones, a human confirmation.
