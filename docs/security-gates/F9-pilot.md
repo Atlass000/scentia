@@ -32,7 +32,7 @@ Status: first part of F9 (design: `docs/superpowers/specs/2026-12-20-f9-pilot-an
 | F9-a | Anyone holding a code can sign up; a code passed on to a stranger works (same as any invitation system) | Info | admin sees used and open counts; label codes per batch |
 | F9-b | A sign-up that fails after the code was used up (rare database error) burns the code | Low | admin makes another |
 | F9-c | Error text for the code field is English only (like the Turnstile error) | Low | translate with the other sign-up errors |
-| F9-d | No feedback address on the pilot note: the owner must give one before the pilot | Info | add `PILOT_FEEDBACK_EMAIL` to the footer when the address exists |
+| F9-d | The feedback link needs an address from the owner | Info | **Built.** Set `Pilot__FeedbackEmail`; the footer note then shows a mailto link (hidden when unset or not a single plain address; tested). The address is public by design and kept out of git |
 | F9-e | Launch blockers B1 to B8 of the design are still open (server, domain, mail, Turnstile keys, legal review, restore drill) | Blocker | owner accounts come last, then the staging gate |
 
 Tests on this branch: 619 API tests and 140 Playwright tests pass; web lint, tsc, i18n, contrast and build are clean.

@@ -19,6 +19,7 @@ test('during the pilot sign-up asks for an invitation code and the footer says s
   await expect(page.getByLabel('Invitation code')).toBeVisible();
   await page.goto('/privacy');
   await expect(page.getByTestId('pilot-note')).toContainText('closed pilot');
+  await expect(page.getByTestId('pilot-feedback')).toHaveAttribute('href', /^mailto:feedback@example\.com\?subject=/);
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 });
