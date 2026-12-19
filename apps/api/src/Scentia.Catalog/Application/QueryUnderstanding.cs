@@ -31,7 +31,7 @@ public static class QueryUnderstanding
     private const int MaxUnknown = 10;
     private const int MaxPhrase = 4;
 
-    private static readonly HashSet<string> EnNegators = new() { "no", "not", "without", "avoid", "never", "hate", "dont", "don", "non", "except", "excluding", "minus" };
+    private static readonly HashSet<string> EnNegators = new() { "no", "not", "without", "avoid", "never", "hate", "dont", "don", "non", "except", "excluding", "minus", "nothing" };
     private static readonly HashSet<string> EnResetters = new() { "but", "with", "plus", "include", "including" };
     private static readonly HashSet<string> TrNegators = new() { "olmasin", "olmayan", "olmasini", "istemiyorum", "istemem", "istemiyorum", "yok", "haric", "disinda", "sevmiyorum", "sevmem", "kacin", "kacinin" };
     private static readonly string[] NegSuffixes = { "siz", "suz" };
@@ -39,7 +39,7 @@ public static class QueryUnderstanding
 
     private static readonly HashSet<string> Stop = new()
     {
-        "a", "an", "the", "i", "me", "my", "want", "need", "looking", "look", "for", "of", "to", "that", "this", "is", "are", "be", "it", "its", "and", "or", "in", "on", "at", "something", "scent", "scents", "perfume", "perfumes", "fragrance", "fragrances", "smell", "smells", "smelling", "like", "with", "please", "some", "very", "really", "quite", "good", "nice", "best", "one", "give", "show", "find", "suggest", "recommend", "something", "also", "too", "any", "maybe", "feel", "feeling", "type", "kind", "when", "while", "during",
+        "a", "an", "the", "i", "me", "my", "want", "need", "looking", "look", "for", "of", "to", "that", "this", "is", "are", "be", "it", "its", "and", "or", "in", "on", "at", "something", "scent", "scents", "perfume", "perfumes", "fragrance", "fragrances", "smell", "smells", "smelling", "like", "with", "please", "some", "very", "really", "quite", "good", "nice", "best", "one", "give", "show", "find", "suggest", "recommend", "something", "also", "too", "any", "notes", "note", "days", "day", "maybe", "feel", "feeling", "type", "kind", "when", "while", "during",
         "bir", "ve", "veya", "ile", "icin", "bana", "benim", "istiyorum", "ariyorum", "arıyorum", "parfum", "parfumler", "parfumu", "parfumum", "kokular", "kokuyu", "koku", "kokusu", "kokulu", "bul", "goster", "oner", "bir", "cok", "biraz", "ama", "fakat", "de", "da", "ki", "gibi", "olsun", "olan", "daha", "en", "guzel", "hos", "lutfen", "bi", "mi", "mu", "ne", "var",
     };
 
@@ -61,15 +61,17 @@ public static class QueryUnderstanding
         Add("family", "gourmand", "gourmand", "sweet", "dessert", "edible", "tatli", "gurme");
         Add("family", "fougere", "fougere", "herbal", "aromatic", "bitkisel", "otsu");
         Add("family", "chypre", "chypre", "sipr");
+        Add("family", "oriental", "oryantal");
+        Add("note", "aquatic", "okyanus", "ocean");
 
-        Add("season", "winter", "winter", "kis", "kislik");
+        Add("season", "winter", "winter", "kis", "kislik", "cold", "chilly", "soguk");
         Add("season", "summer", "summer", "summery", "yaz", "yazlik", "hot");
         Add("season", "spring", "spring", "springtime", "ilkbahar", "bahar", "ilkbaharlik");
         Add("season", "autumn", "autumn", "fall", "sonbahar", "guz", "sonbaharlik");
 
         Add("intensity", "Light", "light", "subtle", "soft", "discreet", "office", "work", "daily", "everyday", "daytime", "hafif", "ofis", "gunluk", "yumusak");
         Add("intensity", "Moderate", "moderate", "medium", "orta");
-        Add("intensity", "Strong", "strong", "intense", "bold", "heavy", "powerful", "evening", "night", "date", "party", "club", "clubbing", "guclu", "yogun", "kalici", "aksam", "gece", "parti", "randevu", "dugun");
+        Add("intensity", "Strong", "strong", "intense", "bold", "heavy", "powerful", "evening", "evenings", "night", "nights", "date", "party", "club", "clubbing", "guclu", "yogun", "kalici", "aksam", "gece", "parti", "randevu", "dugun");
 
         Add("gender", "Feminine", "women", "woman", "womens", "female", "feminine", "lady", "ladies", "girl", "kadin", "kadinlar", "bayan", "kiz", "bayanlar");
         Add("gender", "Masculine", "men", "man", "mens", "male", "masculine", "boy", "erkek", "erkekler", "adam");
@@ -107,6 +109,8 @@ public static class QueryUnderstanding
             {
                 var token = tokens[i];
                 if (EnNegators.Contains(token)) { negated = true; i++; continue; }
+                // "tatli ama vanilya olmasin": what comes after "but" is judged on its own.
+                if (token is "ama" or "fakat") { clauseStart = parts.Count; negated = false; i++; continue; }
                 if (EnResetters.Contains(token)) { negated = false; i++; continue; }
                 if (token == "free" && i > 0 && parts.Count > clauseStart) { NegateSince(parts, clauseStart); i++; continue; }
                 if (TrNegators.Contains(token))

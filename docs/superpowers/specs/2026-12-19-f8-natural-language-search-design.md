@@ -1,6 +1,6 @@
 # F8: Natural-language search (design)
 
-Status: approved by owner (recommended settings, 2026-12-19). As built: free rule-based parser (EN + TR) only, no LLM; golden set of 43 sentences (not 100); `GET /api/v1/catalog/ask` uses the public rate limit and no search quota; no anonymous unknown-word counting was built (unknown words are only returned to the caller, so no `DATA_PRIVACY.md` row); a sentence with only season, intensity or audience asks for a note instead of guessing; negated season, intensity, audience or house is reported as not understood.
+Status: approved by owner (recommended settings, 2026-12-19). As built: free rule-based parser (EN + TR) only, no LLM; golden set of 87 sentences (not 100); `GET /api/v1/catalog/ask` uses the public rate limit and no search quota; no anonymous unknown-word counting was built (unknown words are only returned to the caller, so no `DATA_PRIVACY.md` row); a sentence with only season, intensity or audience asks for a note instead of guessing; negated season, intensity, audience or house is reported as not understood.
 Phase: F8 of the 2027 roadmap. Needs ADR-031 (in `docs/DECISIONS.md`, proposed) because ADR-011 says no LLM for facts. Rules: `AGENTS.md` rules 3 and 6.
 
 ## Goal
