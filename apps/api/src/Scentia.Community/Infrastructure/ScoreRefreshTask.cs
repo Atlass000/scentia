@@ -47,25 +47,19 @@ public sealed class ScoreRefreshTask(CommunityDb db, IAccountAges ages, IFavorit
             (row.Raters, row.RatersWeighted, row.Score, row.Confidence) = (result.Raters, result.RatersWeighted, result.Score, result.Confidence);
         }
 
-        foreach (var group in saves.GroupBy(s => s.FragranceId))
+        // Momentum counts people, not events: one member adding a fragrance to 50 collections is one event.
+        var events = saves.Select(x => (x.FragranceId, x.UserId, At: x.SavedAt))
+            .Concat(ratings.Where(r => r.CreatedAt >= since).Select(r => (r.FragranceId, r.UserId, At: r.CreatedAt)));
+        foreach (var group in events.GroupBy(e => e.FragranceId))
         {
             var row = Row(group.Key);
-            row.Savers30d = group.Where(s => s.SavedAt >= now.AddDays(-SaverWindowDays)).Select(s => s.UserId).Distinct().Count();
-            row.Events7d = group.Count(s => s.SavedAt >= now.AddDays(-TrendRecentDays));
-            row.EventsPrev28d = group.Count(s => s.SavedAt < now.AddDays(-TrendRecentDays));
+            row.Events7d = group.Where(e => e.At >= now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
+            row.EventsPrev28d = group.Where(e => e.At < now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
         }
 
-        foreach (var r in ratings)
+        foreach (var group in saves.GroupBy(s => s.FragranceId))
         {
-            var row = Row(r.FragranceId);
-            if (r.CreatedAt >= now.AddDays(-TrendRecentDays))
-            {
-                row.Events7d++;
-            }
-            else if (r.CreatedAt >= since)
-            {
-                row.EventsPrev28d++;
-            }
+            Row(group.Key).Savers30d = group.Where(s => s.SavedAt >= now.AddDays(-SaverWindowDays)).Select(s => s.UserId).Distinct().Count();
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);

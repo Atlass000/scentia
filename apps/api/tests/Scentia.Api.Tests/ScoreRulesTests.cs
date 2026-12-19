@@ -142,4 +142,28 @@ public sealed class ScoreRefreshTests(ApiFixture api) : IClassFixture<ApiFixture
         Assert.Equal("none", row.Confidence);
         Assert.Equal(6, row.Events7d);
     }
+
+    [Fact]
+    public async Task One_member_in_many_public_collections_counts_once()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var fragrance = "once-" + Guid.NewGuid().ToString("N");
+        var owner = Guid.NewGuid();
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityDb>();
+        for (var i = 0; i < 5; i++)
+        {
+            var collection = new Collection { Id = Guid.NewGuid(), UserId = owner, Name = "c" + i, Description = "", IsPublic = true, CreatedAt = now, UpdatedAt = now };
+            db.Collections.Add(collection);
+            db.CollectionItems.Add(new CollectionItem { CollectionId = collection.Id, FragranceId = fragrance, AddedAt = now });
+        }
+
+        await db.SaveChangesAsync();
+        var task = scope.ServiceProvider.GetServices<IRetentionTask>().Single(t => t.Name == "community-scores");
+        await task.RunAsync(now, CancellationToken.None);
+
+        var row = await db.Scores.AsNoTracking().SingleAsync(s => s.FragranceId == fragrance);
+        Assert.Equal(1, row.Savers30d);
+        Assert.Equal(1, row.Events7d);
+    }
 }
