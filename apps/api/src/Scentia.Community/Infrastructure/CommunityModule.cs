@@ -25,6 +25,7 @@ public static class CommunityModule
         services.AddScoped<IModuleHealth, CommunityHealth>();
         services.AddScoped<CommunityService>();
         services.AddScoped<ReviewService>();
+        services.AddScoped<RankingService>();
         services.AddScoped<CollectionService>();
         services.AddScoped<Scentia.Contracts.ICommunityModeration, CommunityModeration>();
         services.AddScoped<IRetentionTask, ScoreRefreshTask>();

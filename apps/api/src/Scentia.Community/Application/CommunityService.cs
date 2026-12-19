@@ -8,7 +8,12 @@ public enum RatingRejection { InvalidStars, UnknownFragrance, AccountTooNew }
 
 public sealed record RatingResult(RatingRejection? Reason);
 
-public sealed record CommunitySummary(string FragranceId, int RatingCount, double? Average, bool EnoughRatings);
+/// <summary>
+/// Public numbers of one fragrance. <c>Score</c> is the trust-weighted score (null while confidence is "none"); counts below
+/// <see cref="RankingKinds.MinPeople"/> are never shown (<c>Savers</c> null, <c>FewerThanFive</c> true).
+/// </summary>
+public sealed record CommunitySummary(string FragranceId, int RatingCount, double? Average, bool EnoughRatings,
+    double? Score = null, string Confidence = ScoreRules.None, int? Savers = null, DateTimeOffset? ScoreUpdatedAt = null);
 
 public sealed class CommunityService(ICommunityStore store, IFragranceLookup catalog, IAccountAge ages, IOptions<CommunityOptions> options, TimeProvider clock)
 {
@@ -37,7 +42,12 @@ public sealed class CommunityService(ICommunityStore store, IFragranceLookup cat
         if (!await Exists(fragranceId, ct)) return null;
         var totals = await store.GetTotalsAsync(fragranceId, ct);
         var average = CommunityRules.Average(totals, options.Value.MinRatingsForAverage);
-        return new CommunitySummary(fragranceId, totals.Count, average, average is not null);
+        var score = await store.GetScoreAsync(fragranceId, ct);
+        return new CommunitySummary(fragranceId, totals.Count, average, average is not null,
+            score?.Score is { } s ? Math.Round(s, 2) : null,
+            score?.Confidence ?? ScoreRules.None,
+            score is { Savers30d: >= RankingKinds.MinPeople } ? score.Savers30d : null,
+            score?.UpdatedAt);
     }
 
     private async Task<bool> Exists(string fragranceId, CancellationToken ct) =>

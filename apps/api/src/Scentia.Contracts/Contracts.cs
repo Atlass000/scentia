@@ -21,7 +21,7 @@ public interface IUserDataExporter
     Task<object> ExportAsync(Guid userId, CancellationToken cancellationToken);
 }
 
-public sealed record FragranceSummary(string Id, string Name, string House);
+public sealed record FragranceSummary(string Id, string Name, string House, string? Family = null, string? HouseSlug = null);
 
 /// <summary>Implemented by Catalog: published fragrances by id.</summary>
 public interface IFragranceLookup

@@ -12,7 +12,7 @@ public sealed class CatalogFragranceLookup(CatalogDb db) : IFragranceLookup
         var wanted = ids.Take(500).ToArray();
         var rows = await db.Fragrances.AsNoTracking()
             .Where(f => wanted.Contains(f.Id) && f.Status == FragranceStatus.Published)
-            .Select(f => new FragranceSummary(f.Id, f.Name, f.House))
+            .Select(f => new FragranceSummary(f.Id, f.Name, f.House, f.Family, f.HouseSlug))
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(r => r.Id);
     }

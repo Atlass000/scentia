@@ -33,6 +33,14 @@ public static class CommunityEndpoints
             return Results.Ok(summary);
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
+        app.MapGet("/api/v1/rankings", async (string? kind, string? family, string? brand, int? page, RankingService rankings, HttpContext http, CancellationToken ct) =>
+        {
+            // Fixed parameters only: kind from an allow list, filters short plain text, page a small number.
+            if (!RankingKinds.Valid(kind) || !ValidFilter(family) || !ValidFilter(brand)) return Results.Problem(statusCode: 400, title: "Unknown ranking or filter.");
+            http.Response.Headers.CacheControl = "public, max-age=300";
+            return Results.Ok(await rankings.GetAsync(kind!, string.IsNullOrWhiteSpace(family) ? null : family, string.IsNullOrWhiteSpace(brand) ? null : brand, page ?? 1, ct));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
         app.MapGet("/api/v1/me/fragrances/{id}/rating", async (string id, ClaimsPrincipal user, CommunityService community, HttpContext http, CancellationToken ct) =>
         {
             if (!TryId(user, out var userId)) return Results.Unauthorized();
@@ -232,6 +240,8 @@ public static class CommunityEndpoints
 
     // Same shape as catalog ids (lowercase letters, digits, dashes); anything else is not a fragrance.
     private static bool ValidId(string id) => id.Length is > 0 and <= 200 && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
+    private static bool ValidFilter(string? value) => value is null || (value.Length <= 60 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_'));
 
     private static bool TryId(ClaimsPrincipal user, out Guid id) => Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out id);
 }
