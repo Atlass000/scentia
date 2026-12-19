@@ -1,23 +1,50 @@
 # Migration strategy
 
 How data and behaviour change between versions without breaking existing users.
+Current system: PostgreSQL with EF Core migrations (`apps/api`). The Firebase version's log is kept at the end as history only (`LEGACY.md`).
+Last reviewed: 2026-12-20.
 
 ## Principles
 
-1. **Additive first.** New fields/collections are added before old ones are removed; readers
-   tolerate both shapes for at least one release.
-2. **No silent rewrites of user data.** Personal data (favorites, history) is never mass-edited by
-   a script without a reviewed plan and a backup export.
-3. **Rules and code ship together.** A rules change that blocks an old client write is released
-   only after the client that no longer needs it is live (or the write moves to a function first).
-4. **Every migration is written down here** with its rollback.
+1. **Additive first (expand, then contract).** A new column or table is added and filled before the old one is removed; code reads both
+   shapes for at least one release. `infra/prod/deploy.sh` rolls back to the previous images if the new API is not healthy, but the database stays
+   migrated forward, so every migration must work with the previous release too.
+2. **No silent rewrites of user data.** Personal data (favorites, history, ratings, reviews) is never mass-edited by a script without a reviewed
+   plan and a backup taken first.
+3. **Schema changes are migrations in git.** One EF Core migration per change, per module and schema (`apps/api/src/Scentia.<Module>/Infrastructure/Migrations`),
+   created with `dotnet ef migrations add`. Nobody edits a table by hand in production.
+4. **Migrate as a deployment step, not at start-up.** Production refuses `Database__MigrateOnStartup`; `deploy.sh` runs the migrate container as the database
+   owner, then (re)applies the limited `scentia_app` role (`infra/prod/db-roles.sql`). Data migrations that are not schema (for example catalog v1 to v2)
+   are admin actions, idempotent and audited.
+5. **Back up before migrating.** `deploy.sh` calls `backup.sh pre-deploy-<commit>` first; the restore rehearsal is in `RUNBOOK.md`.
+6. **Every non-trivial migration is written down here** with its rollback.
 
-## Before any data migration
+## Before a risky migration
 
-`gcloud firestore export gs://<bucket>/backup-<date>` (Blaze plan), run on a copy first
-(emulator or a staging project), then production.
+Run the migration on a restored copy of the latest backup (`infra/prod/restore-test.sh`) and check row counts and the API tests against it.
 
 ## Log
+
+### 2026-12-18 · F2 · catalog model v2
+
+- Expand step: new tables (migrations `CatalogModelV2`, `CatalogReviewAndAliases`). The v1 tables stay.
+- Data step: `POST /api/v1/admin/catalog/migrate-v2` copies v1 records into v2 with provenance. It is idempotent: a second run adds nothing and never overwrites rows that exist, so admin edits survive.
+- Read switch: `Catalog:ModelV2` (default false) makes reads use v2 where a v2 row exists. Turn it on only after the migration and a clean data-quality report (`/api/v1/admin/catalog/quality`).
+- Rollback: set `Catalog:ModelV2=false`; v1 data was never changed. Contract step (dropping v1) is not scheduled.
+- Details and tests: `security-gates/F2-data-model.md`.
+
+### 2026-12-20 · F9 · pilot invitations
+
+- Additive migration `PilotInvitations` (table `identity.invitations`). Behaviour is switched by `Pilot:InviteRequired` (default false), so deploying it changes nothing until the owner turns it on; turning it off again needs no code change.
+
+### Earlier milestones
+
+M2 to M5 shipped greenfield schemas for a product with no real users (no data was migrated from Firebase, see `LEGACY.md`); their migrations are in the module folders above and described in the gate reports under `security-gates/`.
+
+## History: Firebase version (2026-11-25), not in use
+
+> Everything below describes Firestore and Cloud Functions, which no longer exist. It is kept only as a record of why old data was handled the way it was.
+
 
 ### 2026-11-25 · Phase 1 — privileged fields server-only
 
