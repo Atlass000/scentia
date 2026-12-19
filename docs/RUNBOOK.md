@@ -16,6 +16,8 @@ Nothing here costs money except the domain name. Real values live only in `infra
 (re)applies the limited `scentia_app` role, starts the stack and waits for `/health`. If the API does not become healthy in 150 s it
 goes back to the previous images. Migrations must therefore stay backward compatible (add first, remove in a later release).
 
+After a deploy, run `infra/prod/post-deploy-check.sh https://your-domain`. It reads public pages only and prints PASS or FAIL for: pages and API answer, HTTPS redirect, security headers, no `unsafe-inline` in the CSP, secret paths not served, signed-out `/me` and admin API refused. Fix every FAIL before telling pilot users.
+
 ## Backups
 - `infra/prod/backup.sh daily` from cron (`0 3 * * *`); keeps the newest 14 dumps in `infra/prod/backups/`.
 - Copy the dumps off the server (for example `rclone` to a free cloud drive, or `scp` to your own computer). A backup on the same disk is not a backup.
