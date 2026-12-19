@@ -65,6 +65,33 @@ public sealed class Offer
     public decimal? Price { get; set; }
     public string? Currency { get; set; }
     public DateTimeOffset CheckedAt { get; set; }
+
+    /// <summary>F7: the seller row this offer belongs to (<see cref="Seller"/> keeps the display name).</summary>
+    public string? SellerId { get; set; }
+
+    public int? SizeMl { get; set; }
+
+    /// <summary><c>admin</c> (typed by an admin), later <c>feed</c> and <c>affiliate</c>.</summary>
+    public string Source { get; set; } = OfferRules.SourceAdmin;
+
+    /// <summary>Null when the source does not say.</summary>
+    public bool? InStock { get; set; }
+
+    /// <summary>The link earns Scentia money; the page says so and the link carries rel="sponsored".</summary>
+    public bool Sponsored { get; set; }
+}
+
+/// <summary>A shop whose prices may be shown. Created and paused by admins only.</summary>
+public sealed class Seller
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string SiteUrl { get; set; } = "";
+    public string Country { get; set; } = "TR";
+    public string SourceType { get; set; } = OfferRules.SourceAdmin;
+    public string Status { get; set; } = OfferRules.SellerActive;
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Where one field value came from. No row means the value has no source and the data-quality report flags it.</summary>

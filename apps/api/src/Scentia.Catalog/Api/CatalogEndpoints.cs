@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Scentia.Catalog.Application;
 using System.Security.Claims;
+using Scentia.Catalog.Infrastructure;
 using Scentia.Catalog.Domain;
 using Scentia.Contracts;
 
@@ -218,6 +219,16 @@ public static partial class CatalogEndpoints
             if (f is null) return Results.NotFound();
             Cache(http, 300);
             return Results.Ok(ToDto(f, vocabulary, language));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        // Where to buy (F7): our own database only; prices older than 72 hours are hidden, never shown as current.
+        group.MapGet("/fragrances/{id}/offers", async (HttpContext http, string id, CatalogOffers offers, CancellationToken ct) =>
+        {
+            if (!IdPattern().IsMatch(id)) return Results.NotFound();
+            var result = await offers.GetPublicAsync(id, ct);
+            if (result is null) return Results.NotFound();
+            Cache(http, 300);
+            return Results.Ok(result);
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
         // Fragrances like this one. Reads our own database only (no outside source), so it does not use a search; rate limited like other reads.

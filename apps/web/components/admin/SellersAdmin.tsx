@@ -1,0 +1,156 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { callApi, problemText } from '@/client/api';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { TextField } from '@/components/ui/TextField';
+import { useI18n } from '@/i18n/client';
+
+type Seller = { id: string; name: string; siteUrl: string; status: string; offers: number };
+type Variant = { id: string; concentration: string | null; edition: string | null };
+type Offer = { id: string; variantId: string; sellerId: string; seller: string; url: string; price: number | null; sizeMl: number | null; freshness: string; checkedAt: string };
+type Offers = { variants: Variant[]; offers: Offer[] };
+
+// Shops and their prices, typed by hand while no permitted feed exists. Pausing a shop needs the admin's password.
+export function SellersAdmin() {
+  const { t } = useI18n();
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [name, setName] = useState('');
+  const [site, setSite] = useState('');
+  const [pausing, setPausing] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [fragranceId, setFragranceId] = useState('');
+  const [data, setData] = useState<Offers | null>(null);
+  const [form, setForm] = useState({ variantId: '', sellerId: '', url: '', price: '', sizeMl: '' });
+
+  const loadSellers = useCallback(async () => {
+    const r = await callApi('GET', '/api/v1/admin/sellers');
+    if (r.ok) setSellers(r.data as Seller[]); else setMsg({ kind: 'error', text: t('account.loadError') });
+  }, [t]);
+
+  useEffect(() => {
+    // Initial load of the shop list.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadSellers();
+  }, [loadSellers]);
+
+  async function loadOffers(id: string) {
+    const r = await callApi('GET', `/api/v1/admin/fragrances/${encodeURIComponent(id)}/offers`);
+    if (!r.ok) {
+      setData(null);
+      return setMsg({ kind: 'error', text: t('admin.sellers.noFragrance') });
+    }
+    const d = r.data as Offers;
+    setData(d);
+    setForm((f) => ({ ...f, variantId: d.variants[0]?.id ?? '' }));
+  }
+
+  async function createSeller(e: React.FormEvent) {
+    e.preventDefault();
+    const r = await callApi('POST', '/api/v1/admin/sellers', { name, siteUrl: site });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.created') });
+    setName('');
+    setSite('');
+    void loadSellers();
+  }
+
+  async function setStatus(id: string, status: string) {
+    const r = await callApi('POST', `/api/v1/admin/sellers/${id}/status`, { status, password });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.statusDone') });
+    setPausing(null);
+    setPassword('');
+    void loadSellers();
+  }
+
+  async function saveOffer(e: React.FormEvent) {
+    e.preventDefault();
+    const r = await callApi('PUT', '/api/v1/admin/offers', {
+      variantId: form.variantId, sellerId: form.sellerId, url: form.url, price: Number(form.price.replace(',', '.')), sizeMl: form.sizeMl ? Number(form.sizeMl) : null, inStock: true,
+    });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.offerSaved') });
+    void loadOffers(fragranceId);
+  }
+
+  async function removeOffer(id: string) {
+    const r = await callApi('DELETE', `/api/v1/admin/offers/${id}`);
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    void loadOffers(fragranceId);
+  }
+
+  const active = sellers.filter((s) => s.status === 'active');
+  return (
+    <div>
+      <h1 className="display-page">{t('admin.sellers.title')}</h1>
+      <p className="mt-2 max-w-prose text-sm text-muted">{t('admin.sellers.intro')}</p>
+      {msg && <div className="mt-4"><Alert kind={msg.kind}>{msg.text}</Alert></div>}
+
+      <h2 className="display-section mt-8">{t('admin.sellers.shops')}</h2>
+      <ul className="mt-3 space-y-2" data-testid="sellers-list">
+        {sellers.map((s) => (
+          <li key={s.id} className="border-t border-line py-3">
+            <span className="font-medium">{s.name}</span> <span className="text-sm text-muted">{s.siteUrl} · {t(s.status === 'active' ? 'admin.sellers.active' : 'admin.sellers.paused')} · {t('admin.sellers.offerCount', { count: s.offers })}</span>
+            <div className="mt-2">
+              <Button type="button" variant="secondary" onClick={() => setPausing(s.id)}>{t(s.status === 'active' ? 'admin.sellers.pause' : 'admin.sellers.activate')}</Button>
+            </div>
+            {pausing === s.id && (
+              <form className="mt-3 max-w-sm space-y-3" onSubmit={(e) => { e.preventDefault(); void setStatus(s.id, s.status === 'active' ? 'paused' : 'active'); }}>
+                <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <Button type="submit">{t('admin.moderation.confirm')}</Button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <form className="mt-6 max-w-md space-y-3" onSubmit={createSeller}>
+        <h3 className="label-caps text-muted">{t('admin.sellers.add')}</h3>
+        <TextField label={t('admin.sellers.name')} value={name} onChange={(e) => setName(e.target.value)} required />
+        <TextField label={t('admin.sellers.site')} type="url" value={site} onChange={(e) => setSite(e.target.value)} required />
+        <Button type="submit">{t('admin.sellers.create')}</Button>
+      </form>
+
+      <h2 className="display-section mt-10">{t('admin.sellers.prices')}</h2>
+      <form className="mt-3 flex max-w-md items-end gap-3" onSubmit={(e) => { e.preventDefault(); void loadOffers(fragranceId); }}>
+        <TextField label={t('admin.sellers.fragranceId')} value={fragranceId} onChange={(e) => setFragranceId(e.target.value)} required />
+        <Button type="submit" variant="secondary">{t('admin.sellers.load')}</Button>
+      </form>
+      {data && (
+        <>
+          <ul className="mt-4 space-y-2" data-testid="offers-list">
+            {data.offers.map((o) => (
+              <li key={o.id} className="border-t border-line py-2 text-sm">
+                {o.seller} · {o.price ?? '-'} TRY{o.sizeMl ? ` · ${o.sizeMl} ml` : ''} · {t(`admin.sellers.fresh.${o.freshness}` as 'admin.sellers.fresh.fresh')}
+                {' '}<Button type="button" variant="secondary" onClick={() => removeOffer(o.id)}>{t('admin.sellers.remove')}</Button>
+              </li>
+            ))}
+            {data.offers.length === 0 && <li className="text-muted">{t('admin.sellers.noOffers')}</li>}
+          </ul>
+          <form className="mt-6 max-w-md space-y-3" onSubmit={saveOffer}>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="label-caps text-muted">{t('admin.sellers.variant')}</span>
+              <select value={form.variantId} onChange={(e) => setForm({ ...form, variantId: e.target.value })} className="min-h-11 rounded-control border border-line-strong bg-surface px-3 text-ink" required>
+                {data.variants.map((v) => <option key={v.id} value={v.id}>{[v.concentration, v.edition].filter(Boolean).join(' ') || v.id}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="label-caps text-muted">{t('admin.sellers.shop')}</span>
+              <select value={form.sellerId} onChange={(e) => setForm({ ...form, sellerId: e.target.value })} className="min-h-11 rounded-control border border-line-strong bg-surface px-3 text-ink" required>
+                <option value="" />
+                {active.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <TextField label={t('admin.sellers.link')} type="url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required />
+            <TextField label={t('admin.sellers.price')} inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+            <TextField label={t('admin.sellers.size')} inputMode="numeric" value={form.sizeMl} onChange={(e) => setForm({ ...form, sizeMl: e.target.value })} />
+            <Button type="submit">{t('admin.sellers.savePrice')}</Button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}

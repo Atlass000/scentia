@@ -71,6 +71,7 @@ public sealed class ArchitectureTests(ApiFixture api) : IClassFixture<ApiFixture
         "GET /api/v1/fragrances/{id}/reviews",
         "GET /api/v1/fragrances/{id}/similar",
         "GET /api/v1/collections/{id:guid}",
+        "GET /api/v1/fragrances/{id}/offers",
         "GET /api/v1/rankings",
         // F3: public catalog browsing over our own database (no outside source, no quota).
         "GET /api/v1/catalog/search",

@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({ url: `${site}/${l}/finder`, alternates: withLanguages('/finder') });
     entries.push({ url: `${site}/${l}/catalog`, alternates: withLanguages('/catalog') });
     entries.push({ url: `${site}/${l}/brands`, alternates: withLanguages('/brands') });
+    entries.push({ url: `${site}/${l}/prices`, alternates: withLanguages('/prices') });
     entries.push({ url: `${site}/${l}/rankings`, alternates: withLanguages('/rankings') });
     entries.push({ url: `${site}/${l}/rankings/method`, alternates: withLanguages('/rankings/method') });
   }

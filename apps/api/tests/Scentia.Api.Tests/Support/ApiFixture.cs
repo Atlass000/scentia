@@ -62,6 +62,7 @@ public class ApiFixture : IAsyncLifetime
                 ["Database:MigrateOnStartup"] = "true",
                 ["Web:BaseUrl"] = "https://app.test",
                 ["Retention:Enabled"] = "false",
+                ["Feeds:Enabled"] = "false",
                 // Most tests sign in with a password only; TwoFactorTests turn the requirement on for their own host.
                 ["Security:TwoFactor:Required"] = "false",
                 // No test may reach the real breach service; BreachedPasswordTests use a fake checker.

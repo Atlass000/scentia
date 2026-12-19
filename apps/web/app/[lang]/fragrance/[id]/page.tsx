@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fragranceIdPattern, safeHref, type NoteDto } from '@/client/catalog';
 import { AddToCollection } from '@/components/community/AddToCollection';
+import { OffersBox } from '@/components/catalog/OffersBox';
 import { CommunitySection } from '@/components/community/CommunitySection';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { Bottle } from '@/components/scene/Bottle';
@@ -14,7 +15,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
-import { getFragrance, getSimilar } from '@/server/catalog';
+import { getFragrance, getOffers, getSimilar } from '@/server/catalog';
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -72,6 +73,7 @@ export default async function FragrancePage({ params }: Props) {
   if (!fragrance) notFound();
   const { t } = await getT();
   const similar = await getSimilar(id, lang);
+  const offerData = await getOffers(id);
   const noteName = new Map(
     [...fragrance.notes.top, ...fragrance.notes.heart, ...fragrance.notes.base, ...fragrance.notes.other].filter((n) => n.id).map((n) => [n.id as string, n.name]),
   );
@@ -166,6 +168,8 @@ export default async function FragrancePage({ params }: Props) {
             <p className="mt-3 max-w-prose whitespace-pre-line">{fragrance.description}</p>
           </section>
         )}
+
+        <OffersBox lang={lang} offers={offerData.offers} hasSponsored={offerData.hasSponsored} now={offerData.now} />
 
         <CommunitySection fragranceId={fragrance.id} />
 
