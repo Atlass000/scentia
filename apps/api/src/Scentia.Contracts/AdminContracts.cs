@@ -155,7 +155,7 @@ public static class ModerationActions
     public static bool Removes(string action) => action is Reject or Hide;
 }
 
-/// <summary>Implemented by Community: the review moderation queue (F5). "pending" are held reviews, "reported" are published ones with open reports.</summary>
+/// <summary>Implemented by Community: the review moderation queue (F5). "pending" are held reviews, "reported" are published ones with open reports, "hidden" are items taken down (by a moderator or automatically after enough reports) that can be restored.</summary>
 public interface ICommunityModeration
 {
     Task<PageOf<ModerationRow>> ListAsync(string view, int page, int pageSize, CancellationToken ct);

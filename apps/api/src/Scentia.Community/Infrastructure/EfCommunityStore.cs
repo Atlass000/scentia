@@ -160,7 +160,9 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
 
     public async Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListForModerationAsync(string view, int page, int pageSize, CancellationToken ct)
     {
-        var query = view == "reported"
+        var query = view == "hidden"
+            ? db.Reviews.AsNoTracking().Where(r => r.Status == ReviewStatus.Hidden)
+            : view == "reported"
             ? db.Reviews.AsNoTracking().Where(r => r.Status == ReviewStatus.Published && db.Reports.Any(x => x.TargetType == "review" && x.TargetId == r.Id))
             : db.Reviews.AsNoTracking().Where(r => r.Status == ReviewStatus.Pending);
         var total = await query.CountAsync(ct);
@@ -173,6 +175,22 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
                 Reports = db.Reports.Count(x => x.TargetType == "review" && x.TargetId == r.Id),
             }).ToListAsync(ct);
         return (rows.Select(r => new ModerationItem("review", r.Id, r.FragranceId, r.Nickname ?? "", r.Stars, r.Text, r.Status, r.Reports, r.CreatedAt)).ToList(), total);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetReporterIdsAsync(string targetType, Guid targetId, CancellationToken ct) =>
+        await db.Reports.AsNoTracking().Where(r => r.TargetType == targetType && r.TargetId == targetId).Select(r => r.ReporterId).Distinct().ToListAsync(ct);
+
+    public async Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListHiddenCollectionsAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.Collections.AsNoTracking().Where(c => c.Hidden);
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(c => c.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new
+            {
+                c.Id, c.Name, c.Description, c.CreatedAt,
+                Nickname = db.Nicknames.Where(n => n.UserId == c.UserId).Select(n => n.Value).FirstOrDefault(),
+            }).ToListAsync(ct);
+        return (rows.Select(c => new ModerationItem("collection", c.Id, "", c.Nickname ?? "", null, c.Name + (c.Description.Length > 0 ? " - " + c.Description : ""), "hidden", 0, c.CreatedAt)).ToList(), total);
     }
 
     public async Task<bool> SetReviewStatusAsync(Guid id, string status, string? reason, DateTimeOffset now, CancellationToken ct)

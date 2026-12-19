@@ -15,7 +15,7 @@ public sealed record ReviewPage(IReadOnlyList<PublicReview> Items, int Page, int
 public enum ReportOutcome { Ok, InvalidReason, NotFound, OwnReview, Duplicate }
 
 /// <summary>Nicknames, reviews and reports. Ratings stay in <see cref="CommunityService"/>.</summary>
-public sealed class ReviewService(ICommunityStore store, IFragranceLookup catalog, IAccountAge ages, IOptions<CommunityOptions> options, TimeProvider clock)
+public sealed class ReviewService(ICommunityStore store, IFragranceLookup catalog, IAccountAge ages, IAccountAges reporterAges, IOptions<CommunityOptions> options, TimeProvider clock)
 {
     public const int PageSize = 10;
 
@@ -111,10 +111,32 @@ public sealed class ReviewService(ICommunityStore store, IFragranceLookup catalo
 
         if (owner == userId) return ReportOutcome.OwnReview;
 
-        return await store.AddReportAsync(new Report
+        var added = await store.AddReportAsync(new Report
         {
             Id = Guid.NewGuid(), ReporterId = userId, TargetType = targetType, TargetId = targetId, Reason = reason, Note = cleanNote, CreatedAt = clock.GetUtcNow(),
-        }, ct) ? ReportOutcome.Ok : ReportOutcome.Duplicate;
+        }, ct);
+        if (!added) return ReportOutcome.Duplicate;
+        await HideWhenReportedEnoughAsync(targetType, targetId, ct);
+        return ReportOutcome.Ok;
+    }
+
+    public const string AutoHideReason = "auto-reports";
+
+    /// <summary>
+    /// Enough different, established accounts reported the same item: hide it until a moderator restores or confirms it.
+    /// Reporters with young or missing accounts do not count, so a handful of fresh fake accounts cannot silence someone.
+    /// </summary>
+    private async Task HideWhenReportedEnoughAsync(string targetType, Guid targetId, CancellationToken ct)
+    {
+        var threshold = options.Value.AutoHideReports;
+        if (threshold <= 0) return;
+        var reporters = await store.GetReporterIdsAsync(targetType, targetId, ct);
+        if (reporters.Count < threshold) return;
+        var created = await reporterAges.GetCreatedAtAsync(reporters, ct);
+        var cutoff = clock.GetUtcNow().AddDays(-options.Value.ReporterMinAgeDays);
+        if (created.Count(c => c.Value <= cutoff) < threshold) return;
+        if (targetType == "collection") await store.SetCollectionHiddenAsync(targetId, true, AutoHideReason, clock.GetUtcNow(), ct);
+        else await store.SetReviewStatusAsync(targetId, ReviewStatus.Hidden, AutoHideReason, clock.GetUtcNow(), ct);
     }
 }
 
@@ -133,6 +155,15 @@ public sealed class CommunityModeration(ICommunityStore store, TimeProvider cloc
             items.AddRange(reviews);
             items.AddRange(collections);
             items = items.OrderBy(i => i.CreatedAt).Take(pageSize * 2).ToList();
+            total = reviewTotal + collectionTotal;
+        }
+        else if (view == "hidden")
+        {
+            var (reviews, reviewTotal) = await store.ListForModerationAsync("hidden", p, pageSize, ct);
+            var (collections, collectionTotal) = await store.ListHiddenCollectionsAsync(p, pageSize, ct);
+            items.AddRange(reviews);
+            items.AddRange(collections);
+            items = items.OrderByDescending(i => i.CreatedAt).Take(pageSize * 2).ToList();
             total = reviewTotal + collectionTotal;
         }
         else
