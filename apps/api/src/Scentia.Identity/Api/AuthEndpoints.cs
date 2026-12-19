@@ -9,7 +9,7 @@ namespace Scentia.Identity.Api;
 
 public sealed record RegisterRequest(
     string? Email, string? DisplayName, string? DateOfBirth, bool? AgeConfirmed, bool? TermsAccepted, bool? MarketingOptIn,
-    string? HumanToken = null);
+    string? HumanToken = null, string? InviteCode = null);
 
 public sealed record ConfirmEmailRequest(Guid UserId, string? Token, string? Password);
 
@@ -40,7 +40,7 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/v1/auth").RequireRateLimiting(RateLimitPolicy);
 
-        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, IHumanCheck humanCheck, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
+        group.MapPost("/register", async (RegisterRequest request, RegistrationService service, IInvitationGate invitations, IHumanCheck humanCheck, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
         {
             if (!await humanCheck.VerifyAsync(request.HumanToken, ct))
             {
@@ -53,15 +53,28 @@ public static class AuthEndpoints
                 problems["email"] = ["Use a permanent e-mail address. Temporary mailbox services are not accepted."];
             }
 
+            // Checked for every address, new or not, so the answer never shows whether an address is registered.
+            if (problems.Count == 0 && invitations.Required && !await invitations.IsUsableAsync(request.InviteCode, ct))
+            {
+                problems["inviteCode"] = ["This invitation code is not valid. It may be wrong, used already, or expired."];
+            }
+
             if (problems.Count > 0)
             {
                 return Results.ValidationProblem(problems);
             }
 
             var dateOfBirth = DateOnly.ParseExact(request.DateOfBirth!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-            await service.RegisterAsync(request.Email!, request.DisplayName!, new RegistrationConsent(dateOfBirth, request.MarketingOptIn == true), ct);
+            if (!await service.RegisterAsync(request.Email!, request.DisplayName!, new RegistrationConsent(dateOfBirth, request.MarketingOptIn == true), ct, request.InviteCode))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["inviteCode"] = ["This invitation code is not valid. It may be wrong, used already, or expired."] });
+            }
+
             return Results.Json(new { message = GenericAccepted }, statusCode: StatusCodes.Status202Accepted);
         }).AllowAnonymous();
+
+        // Tells the sign-up page whether it must ask for an invitation code (closed pilot).
+        group.MapGet("/pilot", (IInvitationGate invitations) => Results.Json(new { inviteRequired = invitations.Required })).AllowAnonymous();
 
         group.MapPost("/confirm-email", async (ConfirmEmailRequest request, RegistrationService service, HttpContext http, CancellationToken ct) =>
         {

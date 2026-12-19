@@ -20,16 +20,24 @@ public sealed class RegistrationService(
     IMailSender mail,
     IOptions<WebOptions> web,
     IAuditLog audit,
+    IInvitationGate invitations,
     TimeProvider clock)
 {
-    public async Task RegisterAsync(string email, string displayName, RegistrationConsent consent, CancellationToken cancellationToken)
+    /// <summary>False only when a closed pilot needs an invitation and the code could not be used up (another sign-up took it first).</summary>
+    public async Task<bool> RegisterAsync(string email, string displayName, RegistrationConsent consent, CancellationToken cancellationToken, string? inviteCode = null)
     {
         var address = email.Trim();
         var existing = await users.FindByEmailAsync(address);
         if (existing is not null)
         {
             await NotifyExistingAsync(existing, cancellationToken);
-            return;
+            return true;
+        }
+
+        // Closed pilot: the code is used up only for an address that is really new.
+        if (invitations.Required && !await invitations.TryConsumeAsync(inviteCode, cancellationToken))
+        {
+            return false;
         }
 
         var candidate = new AppUser
@@ -60,10 +68,11 @@ public sealed class RegistrationService(
                 }
             }
 
-            return;
+            return true;
         }
 
         await SendConfirmationAsync(candidate, cancellationToken);
+        return true;
     }
 
     /// <summary>
@@ -159,4 +168,14 @@ public sealed class RegistrationService(
                 $"Hello {user.DisplayName},\n\nOpen this link to confirm your e-mail address and choose a password for your Scentia account:\n{link}\n\nThe link is valid for 24 hours. If you did not sign up, you can ignore this message; no account can be used until someone follows the link."),
             cancellationToken);
     }
+}
+
+/// <summary>Closed-pilot invitation check used by sign-up (F9); implemented in Infrastructure.</summary>
+public interface IInvitationGate
+{
+    bool Required { get; }
+
+    Task<bool> IsUsableAsync(string? code, CancellationToken ct);
+
+    Task<bool> TryConsumeAsync(string? code, CancellationToken ct);
 }

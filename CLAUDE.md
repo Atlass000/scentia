@@ -33,6 +33,20 @@
 - The skill's other folders (`brand`, `design`, `design-system`, `slides`, `banner-design`, `ui-styling`) came with the package.
   Do not run its scripts that fetch from the network or add packages (`fetch-background.py`, `shadcn_add.py`) without the owner's approval.
 
+## More skills (added 2026-12-20 at the owner's request)
+
+Only the text parts (SKILL.md and reference files) of these third-party skills are vendored, under `.claude/skills/`, each with its licence.
+Their scripts, hooks, installers, browser extensions and telemetry were NOT copied and must not be added without the owner's approval.
+Steps in a skill that say to run one of those scripts are skipped; use the rest of the skill.
+
+- `impeccable` (Apache-2.0, pbakaus/impeccable): design direction, critique and polish of the website. Use it with `ui-ux-pro-max` and
+  `taste-skill` for every design task. Where they disagree, Scentia's own identity wins (dark editorial look, Bodoni Moda, the redesign spec, no inline
+  styles because of the CSP, i18n, contrast 4.5:1, touch targets 44px, reduced motion). If a skill says "the brief wins", the brief is this repo's design spec.
+- `taste-skill` and `taste-copywriting` (MIT, Leonxlnx/taste-skill): taste checks for layout, imagery and plain wording of website text.
+- `caveman`, `caveman-commit`, `caveman-review` (MIT, JuliusBrussee/caveman): terse voice. Use it for commit messages, code review notes and
+  internal working notes. Messages to the owner stay in readable Turkish sentences unless he asks for caveman there.
+- Not added: `gstack` (hundreds of scripts, telemetry and brain sync) and the Codex CLI (needs an OpenAI login and may cost money); both wait for the owner's decision.
+
 ## Where the project stands (update when a milestone closes)
 
 - Current plan: `docs/superpowers/plans/2026-12-09-rebuild-roadmap.md` (milestones M1–M7). Every

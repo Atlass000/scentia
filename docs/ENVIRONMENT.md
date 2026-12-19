@@ -40,3 +40,8 @@ Logs: outside Development the API writes one JSON object per line to the console
 
 - `Community:AutoHideReports` (default 3, 0 switches it off): reports from this many different accounts hide a review or collection until a moderator restores it.
 - `Community:ReporterMinAgeDays` (default 7): only reporters whose account is at least this old count towards hiding.
+
+## Closed pilot (F9)
+
+- `Pilot:InviteRequired` (default false). When true, sign-up needs a one-time invitation code made by an admin on `/admin/invitations`.
+  Switch it off to open sign-up again; no code change is needed. `GET /api/v1/auth/pilot` tells the web app whether to ask for a code.
