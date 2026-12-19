@@ -1,37 +1,31 @@
 # Data privacy (KVKK / GDPR) — draft
 
 What personal data Scentia handles, why, where it lives and how it is deleted.
-Status: phase-1 draft. Must be reviewed (ideally by a lawyer) before launch (phase 7).
-Not legal advice.
+Status: draft, brought up to date on 2026-12-20 for the PostgreSQL system (`apps/api`). Must be reviewed by a lawyer before launch (F9).
+Not legal advice. The Firebase version of this document is history (`LEGACY.md`); its rows are gone because that stack no longer exists
+and it never had real users.
 
 ## Data inventory
 
-| Data | Where | Why | Source | Deleted when |
-|---|---|---|---|---|
-| Email, display name, photo URL | Firebase Auth, `users/{uid}` | Account, sign-in | user / Google / Apple | account deletion |
-| Language, preferences | `users/{uid}` | Personalisation | user | account deletion |
-| Push token, push enabled | `users/{uid}` | Notifications | device | user disables push, account deletion |
-| Favorites | `users/{uid}/favorites` | Core feature | user | user removes it, account deletion |
-| Search history (chosen notes, results) | `users/{uid}/searches` | History feature | user | account deletion |
-| Taste profile for "For you" | not stored | Recommendations | computed from the user's favorites on each request and discarded; covered by the favorites export and erase |
+The first table lists the community, ranking and seller features (F4 to F7); the second lists the account, library, billing, referral and security data. Both are current.
+
+| Data | Where | Why | What is kept, and when it is deleted |
+|---|---|---|---|
+| Taste profile for "For you" (free plan) | not stored | Recommendations | computed from the user's favorites on each request and discarded; covered by the favorites export and erase |
 | Stored taste profile (F4, paid plans) | PostgreSQL `library.taste_profiles` | Personalised recommendations | liked and avoided note ids, liked scent families, strength, seasons and the five last quiz option ids (ids from our own vocabulary only, no free text); in the data export; deleted by the user (`DELETE /api/v1/me/taste`) or with the account |
 | Fragrance ratings (F5) | PostgreSQL `community.ratings` | Community scores | user id, fragrance id, 1-5 stars, created/updated time; only counts and the average are public (average hidden below 5 ratings), never who rated; in the data export; deleted by the user (`DELETE /api/v1/fragrances/{id}/rating`) or with the account |
 | Nickname (F5) | PostgreSQL `community.nicknames` | Public name next to reviews, instead of the account name | the nickname the user chose (unique, changeable once a month); shown publicly; in the data export; deleted with the account |
 | Reviews and tags (F5) | PostgreSQL `community.reviews` | Public community content | user id, fragrance id, plain text (20 to 1500 characters), fixed tags, moderation status and reason category; published reviews are public with the nickname only (never e-mail, birth date or plan); in the data export; deleted by the user or with the account (no "deleted user" text is left behind). Legal basis and retention to be confirmed with the lawyer |
 | Reports of reviews (F5) | PostgreSQL `community.reports` | Notice and action against abusive content | reporter id, review id, reason category, optional note (200 characters); read by moderators only; removed when the review is decided, deleted or erased; reports the user filed are in the export and deleted with the account |
 | Collections (F5) | PostgreSQL `community.collections`, `community.collection_items` | Named lists of fragrances, private by default | user id, name (60 characters), description (300), public or private, fragrance ids; a public collection shows the nickname only; in the data export; deleted by the user or with the account (public page included) |
-| Shops, prices and feed logs (F7) | PostgreSQL `catalog.sellers`, `catalog.offers`, `catalog.feeds`, `catalog.feed_runs` | Where to buy | none: no personal data (shops, prices, links, counts) | kept while the shop is active; offers a feed no longer lists are removed at once |
+| Shops, prices and feed logs (F7) | PostgreSQL `catalog.sellers`, `catalog.offers`, `catalog.feeds`, `catalog.feed_runs` | Where to buy |none: no personal data (shops, prices, links, counts); kept while the shop is active; offers a feed no longer lists are removed at once |
 | Scores and rankings (F6) | PostgreSQL `community.fragrance_scores` | Nightly aggregates per fragrance: weighted rater count, score, confidence label, savers in 30 days, events in 7 and 28 days, update time | no user id and nothing that points to a person; counts under 5 people are never shown; recomputed every night, so erasing a user changes the numbers at the next run; the job reads user ids from ratings, favorites and public collections in memory only to count distinct people |
-| Plan, expiry, usage counters | `users/{uid}` | Billing, fair use | server | account deletion |
-| Stripe customer/subscription id | `users/{uid}` | Billing | server | account deletion (Stripe keeps its own records) |
-| Referral code / who referred whom | `referrals/{uid}`, `users/{uid}` | Rewards | server | account deletion |
-| Analytics events | `analytics/*` | Product metrics | app | retention to be defined (phase 7) |
-| Fragrance suggestions (uid, comment) | `catalogSubmissions/*` | Grow the catalog | user | account deletion: pending ones deleted, reviewed ones lose `uid` and `comment` |
 
-### New platform (apps/api, from M4 slice 2)
+### Accounts, library, billing, referrals and security (apps/api, since M2 to M5)
 
 | Data | Where | Why | Deleted when |
 |---|---|---|---|
+| E-mail address, display name, language, password hash (Identity password hasher), lockout counters, confirmation state, created time | `identity.AspNetUsers` | Account, sign-in, security | user | deleted with the account; included in the JSON export (never the hash) |
 | Favorites (user id, fragrance id, saved at) | PostgreSQL `library.favorites` | Core feature | user removes it; account deletion |
 | Search history (note ids, preference, result ids, time) | `library.search_history` | History feature | the user deletes an entry or clears it; only the newest 50 and nothing older than 12 months is kept; account deletion; a daily job also removes entries older than 12 months for everyone |
 | Daily search counts (user id, day, count) | `library.usage_counters` | Plan limits (fair use) | account deletion; rows older than about 2 months are deleted daily |
@@ -60,27 +54,26 @@ We do **not** collect phone numbers, precise location, or payment card data (Str
 
 | Processor | Data | Note |
 |---|---|---|
-| Google Firebase (Auth, Firestore, Functions) | all of the above | region `us-central1` → transfer outside Turkey/EU; must be disclosed |
+| Hosting provider | everything stored by the API and the web app | planned: an Oracle Cloud Always Free VM (`RUNBOOK.md`, owner decision 2026-12-11), not open yet. Region and any transfer outside Turkey or the EU must be chosen and disclosed before launch |
+| E-mail provider (planned: Brevo free tier, F9 design) | recipient address and the mail text (confirmation, reset, marketing if opted in) | not open yet; name it here when switched on |
 | Stripe | email, payment data | only for paying users |
 | Have I Been Pwned (Pwned Passwords range API) | first 5 characters of the SHA-1 hash of a new password (k-anonymity; no account data, no full hash) | when a password is set or changed |
 | Cloudflare Turnstile | browser signals and a challenge token on the sign-up page; our server sends only the token to Cloudflare (no IP, no e-mail) | bot protection at sign-up; disclose in privacy page and cookie notice |
 | Scento, Perfume Picks | chosen note names of a search (no name, email or id) when our catalog is thin | fragrance data, see `INTEGRATIONS.md` |
-| Expo push service | push token | |
 | Error tracking (Sentry) and trace collector (OTLP) | none by design: bodies, cookies, auth headers, query strings, e-mail addresses and IPs are scrubbed before sending (`Observability.cs`) | off unless `Sentry:Dsn` / `OpenTelemetry:Endpoint` is set; name the provider here when switched on |
 
 ## Rights and how we honour them
 
-- **Access / export:** to build (phase 7) — export of `users/{uid}` and subcollections.
-- **Erasure:** deleting the Firebase Auth account triggers `onUserDeleted`, which recursively
-  deletes `users/{uid}` (with favorites and searches) and `referrals/{uid}`, deletes pending
-  `catalogSubmissions` and unlinks reviewed ones. An in-app
-  "delete my account" button is required by the App Store and is planned for phase 7.
-- **Correction:** users edit their profile fields in the app.
+- **Access / export:** a signed-in user downloads one JSON file with everything in both tables (`GET /api/v1/me/export`, account page).
+- **Erasure:** `DELETE /api/v1/me` with the password. Every module that stores user data erases it through `IUserDataEraser`, the Stripe subscription is cancelled (best effort, logged), then the account is deleted. An architecture test fails the build if a module with per-user data has no eraser and exporter.
+- **Correction:** users change their display name, language, nickname, marketing choice and taste profile in the web app; e-mail change is not built yet.
+- **Withdrawing marketing consent:** the account page, or the unsubscribe link in each marketing mail (`POST /api/v1/marketing/unsubscribe`).
 
 ## To do before launch
 
-- [ ] Privacy policy and KVKK disclosure text (aydınlatma metni) in Turkish and English, linked in the app and store listings
-- [ ] Explicit consent where needed (analytics, marketing push)
+- [ ] Privacy policy and KVKK disclosure text (aydınlatma metni) in Turkish and English, reviewed by a lawyer (drafts exist in the web app)
+- [ ] Lawyer review of user content (reviews, collections, nicknames) and of prices and affiliate links
 - [ ] Check whether VERBİS registration applies
-- [ ] Define analytics retention; consider moving Firestore to an EU region for EU users
-- [ ] In-app account deletion and data export
+- [ ] Choose hosting region and mail provider, then update the processors table
+- [ ] Decide whether any analytics will be added; none is collected today (no analytics events are stored), so nothing to retain
+- [ ] Review the retention periods above with the lawyer

@@ -1,5 +1,7 @@
 # Database schema (Firestore)
 
+> **History.** This file describes the Firebase/Firestore version, which was removed (see `LEGACY.md`). The current schema is in `DATA_MODEL_POSTGRES.md` and the EF Core migrations.
+
 Collections, fields, who writes them and how they are queried. Includes the domain model.
 Security rules: `backend/firestore/firestore.rules` (explained in `SECURITY_MODEL.md`).
 Last updated: 2026-11-25 (phase 2).
