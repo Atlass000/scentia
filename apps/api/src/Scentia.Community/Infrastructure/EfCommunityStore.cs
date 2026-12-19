@@ -73,7 +73,7 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
 
     public async Task<bool> SaveNicknameAsync(Guid userId, string value, DateTimeOffset changedAt, CancellationToken ct)
     {
-        var normalized = NicknameRules.Normalize(value);
+        var normalized = NicknameRules.Skeleton(value);
         try
         {
             var affected = await db.Database.ExecuteSqlInterpolatedAsync($@"

@@ -41,7 +41,7 @@ Not run here: Lighthouse budgets (they run in CI; the fragrance page was already
 ## Open
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
-| F5-a | Nicknames may use any Unicode letter, so look-alike letters (for example Cyrillic "а" for Latin "a") can imitate another nickname | Medium | restrict to a script allow-list or fold confusables before the uniqueness check; decide with the owner before launch |
+| F5-a | Nicknames may use any Unicode letter, so look-alike letters could imitate another nickname | Medium | **Fixed.** Only Latin letters (with Turkish letters), ASCII digits and `_ . -` are allowed. Uniqueness and reserved words are checked on a folded form (ı/i/l/1, o/0, rn/m, vv/w, separators dropped), so `Adm1n` and `a.d.m.i.n` count as `Admin`. |
 | F5-b | The word list is tiny and local; spam in other languages or with spaced-out links passes the automatic check | Medium | rely on held first reviews and reports now; grow the list from real reports; consider a free classifier later |
 | F5-c | Public collections appear at once (only reviews are held); a bad collection is visible until someone reports it | Medium | queue first public collections of an account like reviews, or keep `noindex` and add an auto-hide at N reports |
 | F5-d | No automatic hide after many reports; the owner is the only moderator | Medium | add a report threshold and a second moderator role before launch |

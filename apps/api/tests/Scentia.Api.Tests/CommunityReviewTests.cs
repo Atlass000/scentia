@@ -42,6 +42,15 @@ public sealed class ReviewRulesTests
     [InlineData("Admin", false)]
     [InlineData("a<script>", false)]
     [InlineData("averyveryveryverylongnickname", false)]
+    [InlineData("\u0430dmin", false)] // Cyrillic a
+    [InlineData("Adm1n", false)]
+    [InlineData("AdrnIN", false)]
+    [InlineData("a.d.m.i.n", false)]
+    [InlineData("5cent1a", false)]
+    [InlineData("M0derator", false)]
+    [InlineData("\u03bf\u03bfps", false)] // Greek letters
+    [InlineData("Gül_Şah", true)]
+    [InlineData("çağlar.k", true)]
     public void Nicknames_follow_the_rules(string value, bool valid) => Assert.Equal(valid, NicknameRules.Valid(value, out _));
 
     [Fact]
