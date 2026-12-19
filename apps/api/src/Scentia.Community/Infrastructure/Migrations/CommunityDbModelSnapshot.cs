@@ -84,6 +84,43 @@ namespace Scentia.Community.Infrastructure.Migrations
                     b.ToTable("collection_items", "community");
                 });
 
+            modelBuilder.Entity("Scentia.Community.Domain.FragranceScore", b =>
+                {
+                    b.Property<string>("FragranceId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Confidence")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<int>("Events7d")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EventsPrev28d")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Raters")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("RatersWeighted")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Savers30d")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("Score")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("FragranceId");
+
+                    b.ToTable("fragrance_scores", "community");
+                });
+
             modelBuilder.Entity("Scentia.Community.Domain.Nickname", b =>
                 {
                     b.Property<Guid>("UserId")

@@ -6,11 +6,12 @@ import { callApi, problemText } from '@/client/api';
 import { ReportButton } from '@/components/community/ReportButton';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { confidenceKey } from '@/client/rankings';
 import { TextField } from '@/components/ui/TextField';
 import { useI18n } from '@/i18n/client';
 import type { MessageKey } from '@/i18n/translate';
 
-type Summary = { ratingCount: number; average: number | null; enoughRatings: boolean };
+type Summary = { ratingCount: number; average: number | null; enoughRatings: boolean; score?: number | null; confidence?: string };
 type PublicReview = { id: string; nickname: string; stars: number | null; text: string; chips: string[]; createdAt: string };
 type ReviewPage = { items: PublicReview[]; page: number; pageSize: number; total: number };
 type MyReview = { text: string; chips: string[]; status: string; reason: string | null };
@@ -130,6 +131,14 @@ export function CommunitySection({ fragranceId }: { fragranceId: string }) {
           {summary.enoughRatings && summary.average !== null
             ? t('community.summary', { average: summary.average.toLocaleString(locale), count: summary.ratingCount })
             : t('community.notEnough', { count: summary.ratingCount })}
+        </p>
+      )}
+      {summary && (
+        <p className="mt-1 text-sm text-muted" data-testid="community-score">
+          {summary.score != null && summary.confidence && summary.confidence !== 'none'
+            ? t('community.score', { score: summary.score.toLocaleString(locale), confidence: t(confidenceKey(summary.confidence)) })
+            : t('community.scoreNone')}{' '}
+          <Link href={`/${locale}/rankings/method`} className="underline underline-offset-4">{t('community.scoreMethod')}</Link>
         </p>
       )}
 

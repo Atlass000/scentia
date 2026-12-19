@@ -8,6 +8,11 @@ public interface ICommunityStore
     Task SaveRatingAsync(Guid userId, string fragranceId, int stars, DateTimeOffset now, CancellationToken ct);
     Task<bool> DeleteRatingAsync(Guid userId, string fragranceId, CancellationToken ct);
     Task<RatingTotals> GetTotalsAsync(string fragranceId, CancellationToken ct);
+
+    Task<FragranceScore?> GetScoreAsync(string fragranceId, CancellationToken ct);
+
+    /// <summary>Score rows that pass the minimum for <paramref name="kind"/> (top, saved, rising), best first, at most <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<FragranceScore>> ListScoresAsync(string kind, int take, CancellationToken ct);
     Task<IReadOnlyList<Rating>> GetUserRatingsAsync(Guid userId, CancellationToken ct);
     Task EraseUserAsync(Guid userId, CancellationToken ct);
 
