@@ -113,6 +113,9 @@ public static class IdentityModule
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IMailSender, SmtpMailSender>();
         services.AddScoped<IAuditLog, EfAuditLog>();
+        services.AddScoped<Invitations>();
+        services.AddScoped<Scentia.Contracts.IInvitationAdmin>(sp => sp.GetRequiredService<Invitations>());
+        services.AddScoped<Scentia.Identity.Application.IInvitationGate>(sp => sp.GetRequiredService<Invitations>());
         services.AddScoped<RegistrationService>();
         services.AddScoped<LoginService>();
         services.AddScoped<AccountService>();

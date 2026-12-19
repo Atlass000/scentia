@@ -21,6 +21,8 @@ public static class AdminEndpoints
 
     public sealed record SellerStatusRequest(string? Status, string? Password);
 
+    public sealed record InvitationRequest(int? Count, int? Days, string? Note);
+
     public sealed record FeedRequest(string? Url, bool? Enabled, string? Password);
 
     public sealed record MergeRequest(string? IntoId);
@@ -129,6 +131,15 @@ public static class AdminEndpoints
 
         group.MapPost("/sellers/{id}/status", (string id, SellerStatusRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             Protected(user, ct, a => admin.SetSellerStatusAsync(a, id, body?.Status ?? "", body?.Password, ct)));
+
+        group.MapGet("/invitations", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListInvitationsAsync(ct)));
+
+        group.MapPost("/invitations", async (InvitationRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            if (body?.Count is not (>= 1 and <= 50) || body.Days is not (>= 1 and <= 60)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["count"] = ["Use 1 to 50 codes for 1 to 60 days."] });
+            return Results.Ok(await admin.CreateInvitationsAsync(adminId, body.Count.Value, body.Days.Value, body.Note, ct));
+        });
 
         group.MapGet("/feeds", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListFeedsAsync(ct)));
 

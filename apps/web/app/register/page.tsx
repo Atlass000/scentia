@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { RefCapture } from '@/components/RefCapture';
 import { AuthForm } from '@/components/AuthForm';
+import { useInviteRequired } from '@/components/PilotContext';
 import { useT } from '@/i18n/client';
 
 export default function RegisterPage() {
   const t = useT();
+  const invite = useInviteRequired();
   return (
     <>
       <Suspense fallback={null}><RefCapture /></Suspense>
@@ -18,6 +20,7 @@ export default function RegisterPage() {
       humanCheck
       submitLabel={t('register.submit')}
       fields={[
+        ...(invite ? [{ name: 'inviteCode', label: t('register.invite'), autoComplete: 'off', hint: t('register.inviteHint') }] : []),
         { name: 'displayName', label: t('register.name'), autoComplete: 'name' },
         { name: 'email', label: t('register.email'), type: 'email', autoComplete: 'email' },
         { name: 'dateOfBirth', label: t('register.dob'), type: 'date', autoComplete: 'bday', hint: t('register.dobHint') },

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CookieSettingsButton } from './CookieConsent';
+import { PilotBanner } from './PilotBanner';
 import { getT } from '@/i18n/server';
 
 export async function SiteFooter() {
@@ -7,6 +8,7 @@ export async function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-muted">
+        <PilotBanner />
         <p>{t('footer.copyright', { year: new Date().getFullYear() })}</p>
         <nav aria-label="Legal" className="flex gap-5">
           <Link href="/privacy" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-accent hover:underline">{t('footer.privacy')}</Link>

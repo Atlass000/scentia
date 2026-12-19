@@ -65,6 +65,8 @@ const json = (response, status, body, extra = {}) => {
 
 // Community (F5): ratings, reviews, nicknames, collections, reports and the moderation queue. In memory, shared by all mock users.
 // F7 shops and prices (in memory). One fragrance has prices so the e2e can read them.
+const invites = [];
+let pilotOn = false;
 const shops = [{ id: 'parfum-evi', name: 'Parfum Evi', siteUrl: 'https://parfum-evi.example', status: 'active' }, { id: 'koku-dukkani', name: 'Koku Dukkani', siteUrl: 'https://koku.example', status: 'active' }];
 const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
 const priceRows = [
@@ -220,6 +222,8 @@ createServer((request, response) => {
     request.on('end', () => then(JSON.parse(raw || '{}')));
   };
   const recoveryCodes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JKMN-PQ${String(i).padStart(2, '0')}`);
+  if (url.pathname === '/api/v1/auth/pilot') return json(response, 200, { inviteRequired: pilotOn });
+  if (url.pathname === '/api/v1/__test/pilot') { pilotOn = url.searchParams.get('on') === '1'; return json(response, 200, { inviteRequired: pilotOn }); }
   if (url.pathname === '/api/v1/auth/login' && request.method === 'POST') {
     return readJson((body) => {
       const state = String(body.email ?? '').startsWith('tf-setup') ? 'setup' : 'verify';
@@ -441,6 +445,15 @@ createServer((request, response) => {
         if (!/^https:\/\//.test(body.siteUrl ?? '') || !body.name) return json(response, 400, { title: 'Invalid.', status: 400 });
         shops.push({ id: String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: body.name, siteUrl: body.siteUrl, status: 'active' });
         json(response, 200, { id: shops.at(-1).id });
+      });
+    }
+    if (url.pathname === '/api/v1/admin/invitations' && request.method === 'GET') return json(response, 200, invites);
+    if (url.pathname === '/api/v1/admin/invitations' && request.method === 'POST') {
+      return readJson((body) => {
+        if (!(body.count >= 1 && body.count <= 50)) return json(response, 400, { title: 'Invalid.', status: 400, errors: { count: ['Use 1 to 50 codes for 1 to 60 days.'] } });
+        const codes = Array.from({ length: body.count }, (_, i) => `ABCDE-FGHJ${i % 10}`);
+        for (const c of codes) invites.push({ id: c, note: body.note ?? null, createdAt: '2026-12-20T09:00:00Z', expiresAt: '2027-01-20T09:00:00Z', usedAt: null });
+        json(response, 200, { codes, expiresAt: '2027-01-20T09:00:00Z' });
       });
     }
     const shopStatus = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/status$/.exec(url.pathname);

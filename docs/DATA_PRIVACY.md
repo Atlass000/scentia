@@ -47,6 +47,7 @@ Not legal advice.
 | Security events (time, type, IP address, browser) | `identity.audit_events` | Security (ASVS V16) | IP and browser erased on account deletion or after 12 months (daily job); events deleted after 24 months |
 | Authenticator secret (encrypted), time step of last accepted code, hashed recovery codes | `identity.AspNetUsers`, `identity.recovery_codes` | Two-step sign-in (ASVS V6) | user | deleted with the account (recovery codes cascade); only a yes/no is exported |
 | Date of birth, 18+ confirmation time, terms version and time, marketing consent time | `identity.AspNetUsers` | Age gate (18+), proof of consent | user | deleted with the account; included in the JSON export |
+| Pilot invitation: hash of the code, optional admin label, created, expiry and used time (no link to the account that used it) | `identity.invitations` | Closed pilot (F9) | admin | no personal data; used or expired rows are not exported because they hold nothing about a person |
 
 Access and portability: signed-in users download one JSON file with everything above plus their profile
 (`GET /api/v1/me/export`, button on the account page). Erasure: deleting the account first asks every module that stores

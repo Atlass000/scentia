@@ -25,7 +25,7 @@ public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, st
 /// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
 public sealed class AdminService(
     ICatalogAdmin catalog, ICatalogQuality quality, ICatalogReview review, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
-    ICommunityModeration community, ISellerAdmin sellers, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
+    ICommunityModeration community, ISellerAdmin sellers, IInvitationAdmin invitations, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
 {
     public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
     {
@@ -85,6 +85,16 @@ public sealed class AdminService(
         if (!await sellers.SetSellerStatusAsync(id, status, ct)) return GuardResult.NotFound;
         await Record(adminId, AdminActions.SellerStatus, "seller", id, JsonSerializer.Serialize(new { status }), ct);
         return GuardResult.Ok;
+    }
+
+    public Task<IReadOnlyList<InvitationRow>> ListInvitationsAsync(CancellationToken ct) => invitations.ListAsync(ct);
+
+    /// <summary>The codes are shown once, in this answer; only their hashes are stored. The audit trail keeps the count, not the codes.</summary>
+    public async Task<InvitationBatch> CreateInvitationsAsync(Guid adminId, int count, int days, string? note, CancellationToken ct)
+    {
+        var batch = await invitations.CreateAsync(count, days, note, ct);
+        await Record(adminId, AdminActions.InvitationsCreate, "invitation", "batch", JsonSerializer.Serialize(new { count = batch.Codes.Count, days }), ct);
+        return batch;
     }
 
     public Task<IReadOnlyList<FeedRow2>> ListFeedsAsync(CancellationToken ct) => sellers.ListFeedsAsync(ct);
