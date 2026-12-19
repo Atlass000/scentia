@@ -52,7 +52,7 @@ public interface IAccountAge
     Task<DateTimeOffset?> GetCreatedAtAsync(Guid userId, CancellationToken cancellationToken);
 }
 
-/// <summary>Implemented by Identity: creation time of many accounts at once. Accounts that no longer exist are missing from the result.</summary>
+/// <summary>Implemented by Identity: creation time of many accounts at once. Accounts that no longer exist, or that an admin locked, are missing from the result.</summary>
 public interface IAccountAges
 {
     Task<IReadOnlyDictionary<Guid, DateTimeOffset>> GetCreatedAtAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);

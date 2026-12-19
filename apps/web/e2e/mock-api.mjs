@@ -443,6 +443,21 @@ createServer((request, response) => {
         json(response, 200, { id: shops.at(-1).id });
       });
     }
+    if (url.pathname === '/api/v1/admin/feeds' && request.method === 'GET') {
+      return json(response, 200, shops.filter((s) => s.feedUrl).map((s) => ({ id: `feed-${s.id}`, sellerId: s.id, url: s.feedUrl, enabled: s.feedEnabled ?? true, lastRunAt: '2026-12-19T09:00:00Z', lastStatus: 'ok', runs: [{ at: '2026-12-19T09:00:00Z', status: 'ok', rows: 10, updated: 8, unmatched: 2, rejected: 0, held: 0, removed: 0 }] })));
+    }
+    const shopFeed = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/feed$/.exec(url.pathname);
+    if (shopFeed && request.method === 'PUT') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const shop = shops.find((s) => s.id === shopFeed[1]);
+        if (!shop) return json(response, 404, { title: 'Not Found', status: 404 });
+        if (body.url && !/^https:\/\//.test(body.url)) return json(response, 400, { title: 'Invalid.', status: 400 });
+        shop.feedUrl = body.url || undefined;
+        shop.feedEnabled = body.enabled;
+        response.writeHead(204).end();
+      });
+    }
     const shopStatus = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/status$/.exec(url.pathname);
     if (shopStatus && request.method === 'POST') {
       return readJson((body) => {
