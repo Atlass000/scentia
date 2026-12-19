@@ -90,6 +90,27 @@ public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdm
         return new OfferResult(true, existing.Id, []);
     }
 
+    public async Task<IReadOnlyList<FeedRow2>> ListFeedsAsync(CancellationToken ct)
+    {
+        var feeds = await db.Feeds.AsNoTracking().OrderBy(f => f.SellerId).ToListAsync(ct);
+        var runs = await db.FeedRuns.AsNoTracking().OrderByDescending(r => r.At).Take(200).ToListAsync(ct);
+        return feeds.Select(f => new FeedRow2(f.Id, f.SellerId, f.Url, f.Enabled, f.LastRunAt, f.LastStatus,
+            runs.Where(r => r.FeedId == f.Id).Take(5).Select(r => new FeedRunRow(r.At, r.Status, r.Rows, r.Updated, r.Unmatched, r.Rejected, r.Held, r.Removed)).ToList())).ToList();
+    }
+
+    public async Task<SellerResult> SaveFeedAsync(string sellerId, string? url, bool enabled, CancellationToken ct)
+    {
+        var seller = await db.Sellers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sellerId, ct);
+        if (seller is null) return new SellerResult(null, []);
+        if (!OfferRules.LinkOnSellerSite(url, seller.SiteUrl)) return new SellerResult(null, ["url"]);
+        var feed = await db.Feeds.FirstOrDefaultAsync(f => f.SellerId == sellerId, ct);
+        if (feed is null) db.Feeds.Add(feed = new Feed { Id = sellerId, SellerId = sellerId });
+        feed.Url = url!;
+        feed.Enabled = enabled;
+        await db.SaveChangesAsync(ct);
+        return new SellerResult(feed.Id, []);
+    }
+
     public async Task<bool> RemoveOfferAsync(string offerId, CancellationToken ct) =>
         await db.Offers.Where(o => o.Id == offerId).ExecuteDeleteAsync(ct) > 0;
 

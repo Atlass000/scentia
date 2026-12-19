@@ -24,6 +24,10 @@ public sealed record OfferResult(bool Found, string? Id, IReadOnlyList<string> E
     public bool Ok => Found && Id is not null && Errors.Count == 0;
 }
 
+public sealed record FeedRunRow(DateTimeOffset At, string Status, int Rows, int Updated, int Unmatched, int Rejected, int Held, int Removed);
+
+public sealed record FeedRow2(string Id, string SellerId, string Url, bool Enabled, DateTimeOffset? LastRunAt, string? LastStatus, IReadOnlyList<FeedRunRow> Runs);
+
 /// <summary>Implemented by Catalog: sellers and their offers, for the admin panel (F7).</summary>
 public interface ISellerAdmin
 {
@@ -39,4 +43,9 @@ public interface ISellerAdmin
     Task<OfferResult> SaveOfferAsync(OfferInput input, CancellationToken ct);
 
     Task<bool> RemoveOfferAsync(string offerId, CancellationToken ct);
+
+    Task<IReadOnlyList<FeedRow2>> ListFeedsAsync(CancellationToken ct);
+
+    /// <summary>Sets the one price feed of a shop. Null when the shop is unknown; errors when the address is not https on the shop's own site.</summary>
+    Task<SellerResult> SaveFeedAsync(string sellerId, string? url, bool enabled, CancellationToken ct);
 }

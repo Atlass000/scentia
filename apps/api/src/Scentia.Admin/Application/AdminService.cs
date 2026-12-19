@@ -87,6 +87,17 @@ public sealed class AdminService(
         return GuardResult.Ok;
     }
 
+    public Task<IReadOnlyList<FeedRow2>> ListFeedsAsync(CancellationToken ct) => sellers.ListFeedsAsync(ct);
+
+    /// <summary>Starting to read a shop's feed is an outbound change, so it needs the admin's password again.</summary>
+    public async Task<(GuardResult Guard, SellerResult Result)> SaveFeedAsync(Guid adminId, string sellerId, string? url, bool enabled, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, new SellerResult(null, []));
+        var result = await sellers.SaveFeedAsync(sellerId, url, enabled, ct);
+        if (result.Ok) await Record(adminId, AdminActions.FeedSave, "seller", sellerId, JsonSerializer.Serialize(new { url, enabled }), ct);
+        return (GuardResult.Ok, result);
+    }
+
     public Task<FragranceOffers?> GetOffersAsync(string fragranceId, CancellationToken ct) => sellers.GetOffersAsync(fragranceId, ct);
 
     public async Task<OfferResult> SaveOfferAsync(Guid adminId, OfferInput input, CancellationToken ct)

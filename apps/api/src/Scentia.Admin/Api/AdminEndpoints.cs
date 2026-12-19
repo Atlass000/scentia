@@ -21,6 +21,8 @@ public static class AdminEndpoints
 
     public sealed record SellerStatusRequest(string? Status, string? Password);
 
+    public sealed record FeedRequest(string? Url, bool? Enabled, string? Password);
+
     public sealed record MergeRequest(string? IntoId);
 
     public sealed record ModerationRequest(string? Reason, string? Password);
@@ -127,6 +129,17 @@ public static class AdminEndpoints
 
         group.MapPost("/sellers/{id}/status", (string id, SellerStatusRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
             Protected(user, ct, a => admin.SetSellerStatusAsync(a, id, body?.Status ?? "", body?.Password, ct)));
+
+        group.MapGet("/feeds", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListFeedsAsync(ct)));
+
+        group.MapPut("/sellers/{id}/feed", async (string id, FeedRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, result) = await admin.SaveFeedAsync(adminId, id, body?.Url, body?.Enabled ?? false, body?.Password, ct);
+            if (guard == GuardResult.WrongPassword) return Results.Problem(statusCode: 403, title: "The password is not correct.");
+            if (result.Ok) return Results.NoContent();
+            return result.Errors.Count == 0 ? Results.NotFound() : Results.ValidationProblem(result.Errors.ToDictionary(e => e, _ => new[] { "Invalid." }));
+        });
 
         group.MapGet("/fragrances/{id}/offers", async (string id, AdminService admin, CancellationToken ct) =>
             ValidId(id) && await admin.GetOffersAsync(id, ct) is { } offers ? Results.Ok(offers) : Results.NotFound());

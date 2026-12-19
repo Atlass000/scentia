@@ -32,6 +32,13 @@ public static class CatalogModule
             ? new V2OverlayCatalogStore(sp.GetRequiredService<EfCatalogStore>(), sp.GetRequiredService<CatalogDb>())
             : sp.GetRequiredService<EfCatalogStore>());
         services.AddScoped<CatalogOffers>();
+        services.AddScoped<FeedImporter>();
+        services.AddHttpClient<FeedFetcher>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ScentiaBot/1.0 (+https://github.com/Atlass000/scentia; price feed reader)");
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHostedService<FeedRunner>();
         services.AddScoped<Scentia.Contracts.ISellerAdmin>(sp => sp.GetRequiredService<CatalogOffers>());
         services.AddScoped<CatalogAdminService>();
         services.AddScoped<Scentia.Contracts.ICatalogAdmin>(sp => sp.GetRequiredService<CatalogAdminService>());
