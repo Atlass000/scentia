@@ -36,6 +36,11 @@ Logs: outside Development the API writes one JSON object per line to the console
 2. `.env`, `.env.*`, key and certificate files are git-ignored. The API serves no static files, and tests check that `/.env`, `/.git`, `appsettings*.json` and similar paths are not reachable.
 3. Browser code never receives a secret: only `NEXT_PUBLIC_*` values are exposed by Next.js and none of them is a secret.
 
+## Community moderation (F5)
+
+- `Community:AutoHideReports` (default 3, 0 switches it off): reports from this many different accounts hide a review or collection until a moderator restores it.
+- `Community:ReporterMinAgeDays` (default 7): only reporters whose account is at least this old count towards hiding.
+
 ## Closed pilot (F9)
 
 - `Pilot:InviteRequired` (default false). When true, sign-up needs a one-time invitation code made by an admin on `/admin/invitations`.

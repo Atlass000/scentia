@@ -18,4 +18,10 @@ public sealed class CommunityOptions
 
     /// <summary>New reviews one account may write in 24 hours.</summary>
     public int MaxNewReviewsPerDay { get; set; } = ReviewRules.MaxNewReviewsPerDay;
+
+    /// <summary>Reports from this many different, established accounts hide a review or collection until a moderator decides. 0 switches it off.</summary>
+    public int AutoHideReports { get; set; } = 3;
+
+    /// <summary>A report counts towards hiding only when the reporter's account is at least this many days old (brigading brake).</summary>
+    public int ReporterMinAgeDays { get; set; } = 7;
 }

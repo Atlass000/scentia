@@ -421,8 +421,8 @@ createServer((request, response) => {
       return;
     }
     if (url.pathname === '/api/v1/admin/moderation' && request.method === 'GET') {
-      const view = url.searchParams.get('view') === 'reported' ? 'reported' : 'pending';
-      const rows = community.reviews.filter((r) => (view === 'pending' ? r.status === 'pending' : r.status === 'published' && community.reports.some((x) => x.target === r.id)))
+      const view = ['reported', 'hidden'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'pending';
+      const rows = community.reviews.filter((r) => (view === 'pending' ? r.status === 'pending' : view === 'hidden' ? r.status === 'hidden' : r.status === 'published' && community.reports.some((x) => x.target === r.id)))
         .map((r) => ({ kind: 'review', id: r.id, fragranceId: r.fragranceId, nickname: nicknameOf(r.userId), stars: null, text: r.text, status: r.status, reportCount: community.reports.filter((x) => x.target === r.id).length, createdAt: r.createdAt }));
       return json(response, 200, page(rows));
     }

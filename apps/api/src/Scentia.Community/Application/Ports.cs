@@ -36,6 +36,10 @@ public interface ICommunityStore
 
     Task<Review?> GetReviewByIdAsync(Guid id, CancellationToken ct);
 
+    Task<IReadOnlyList<Guid>> GetReporterIdsAsync(string targetType, Guid targetId, CancellationToken ct);
+
+    Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListHiddenCollectionsAsync(int page, int pageSize, CancellationToken ct);
+
     /// <summary>False when the user already reported this item.</summary>
     Task<bool> AddReportAsync(Report report, CancellationToken ct);
 
