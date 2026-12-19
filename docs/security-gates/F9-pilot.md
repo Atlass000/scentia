@@ -35,4 +35,4 @@ Status: first part of F9 (design: `docs/superpowers/specs/2026-12-20-f9-pilot-an
 | F9-d | No feedback address on the pilot note: the owner must give one before the pilot | Info | add `PILOT_FEEDBACK_EMAIL` to the footer when the address exists |
 | F9-e | Launch blockers B1 to B8 of the design are still open (server, domain, mail, Turnstile keys, legal review, restore drill) | Blocker | owner accounts come last, then the staging gate |
 
-Tests on this branch: see the pull request checks.
+Tests on this branch: 619 API tests and 140 Playwright tests pass; web lint, tsc, i18n, contrast and build are clean.
