@@ -81,3 +81,16 @@ export async function getSitemapData(): Promise<{ fragrances: { id: string; upda
     return { fragrances: [], brands: [] };
   }
 }
+
+export type PublicCollection = { id: string; name: string; description: string; owner: string; items: { id: string; name: string; house: string }[] };
+
+/** Null when the collection is private, hidden or unknown (the API answers all three the same). */
+export async function getPublicCollection(id: string): Promise<PublicCollection | null> {
+  try {
+    const response = await apiGet(`/api/v1/collections/${encodeURIComponent(id)}`, 60);
+    if (!response.ok) return null;
+    return (await response.json()) as PublicCollection;
+  } catch {
+    return null;
+  }
+}
