@@ -569,10 +569,12 @@ createServer((request, response) => {
     const q = (url.searchParams.get('q') ?? '').toLowerCase();
     const understood = [];
     const unknown = [];
-    if (q.includes('oud') || q.includes('ud')) understood.push({ kind: 'note', value: 'oud', label: url.searchParams.get('lang') === 'tr' ? 'Ud' : 'Oud', negated: false });
-    if (q.includes('without vanilla') || q.includes('vanilya olmasın')) understood.push({ kind: 'note', value: 'vanilla', label: url.searchParams.get('lang') === 'tr' ? 'Vanilya' : 'Vanilla', negated: true });
-    if (q.includes('summer') || q.includes('yaz')) understood.push({ kind: 'season', value: 'summer', label: 'summer', negated: false });
+    const skipped = (url.searchParams.get('skip') ?? '').split(',');
+    if (q.includes('oud') || q.includes('ud')) understood.push({ kind: 'note', value: 'oud', label: url.searchParams.get('lang') === 'tr' ? 'Ud' : 'Oud', negated: false, key: 'note:oud' });
+    if (q.includes('without vanilla') || q.includes('vanilya olmasın')) understood.push({ kind: 'note', value: 'vanilla', label: url.searchParams.get('lang') === 'tr' ? 'Vanilya' : 'Vanilla', negated: true, key: '-note:vanilla' });
+    if (q.includes('summer') || q.includes('yaz')) understood.push({ kind: 'season', value: 'summer', label: 'summer', negated: false, key: 'season:summer' });
     if (q.includes('xyzzy')) unknown.push('xyzzy');
+    for (let i = understood.length - 1; i >= 0; i--) if (skipped.includes(understood[i].key)) understood.splice(i, 1);
     const hasNote = understood.some((p) => p.kind === 'note' && !p.negated);
     const results = hasNote ? Object.values(fragrances).filter((f) => f.id === 'tom-ford--oud-wood').map((f) => ({ score: 5, matchedNoteIds: ['oud'], intensity: null, seasonsEstimated: [], fragrance: { id: f.id, name: f.name, house: f.house } })) : [];
     const level = understood.length === 0 ? 'none' : !hasNote ? 'needs_note' : unknown.length ? 'partial' : 'all';

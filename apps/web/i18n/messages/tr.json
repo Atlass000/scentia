@@ -691,6 +691,7 @@
   "catalog.askButton": "Bul",
   "catalog.understood": "Anladığımız",
   "catalog.avoided": "{name} olmasın",
+  "catalog.removePart": "Çıkar: {name}",
   "catalog.unknownWords": "Şu sözcükleri kullanmadık: {words}",
   "catalog.needsNote": "Aramak için en az bir nota ya da koku ailesi ekle; örneğin gül, odunsu ya da ferah.",
   "catalog.askNothing": "Bundan bir şey çıkaramadık. Gül, ud ya da vanilya gibi nota adları dene.",

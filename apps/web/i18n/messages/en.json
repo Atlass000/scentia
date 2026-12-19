@@ -691,6 +691,7 @@
   "catalog.askButton": "Find",
   "catalog.understood": "We understood",
   "catalog.avoided": "without {name}",
+  "catalog.removePart": "Remove {name}",
   "catalog.unknownWords": "We did not use these words: {words}",
   "catalog.needsNote": "Add at least one note or scent family, such as rose, woody or fresh, so we can search.",
   "catalog.askNothing": "We could not read anything from that. Try note names like rose, oud or vanilla.",

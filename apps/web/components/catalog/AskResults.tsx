@@ -16,12 +16,13 @@ const kindKeys = {
 } as const;
 
 /** What the sentence parser understood, then the matches. Meaning is carried by words, never by colour alone. */
-export async function AskResults({ data, lang }: { data: AskResponse; lang: Locale }) {
+export async function AskResults({ data, lang, ask, skip }: { data: AskResponse; lang: Locale; ask: string; skip: string[] }) {
   const { t } = await getT();
   const valueLabel = (kind: string, value: string, label: string) => {
     const key = valueKeys[value.toLowerCase() as keyof typeof valueKeys];
     return kind !== 'note' && kind !== 'family' && key ? t(key) : label;
   };
+  const removeHref = (key: string) => `/${lang}/catalog?${new URLSearchParams({ ask, skip: [...skip, key].join(',') }).toString()}`;
   return (
     <section aria-label={t('catalog.understood')} className="mt-4" data-testid="ask-results">
       {data.understood.length > 0 && (
@@ -31,9 +32,18 @@ export async function AskResults({ data, lang }: { data: AskResponse; lang: Loca
             {data.understood.map((p) => {
               const name = valueLabel(p.kind, p.value, p.label);
               return (
-                <li key={`${p.kind}:${p.value}:${p.negated}`} className="rounded-control border border-line-strong px-3 py-1 text-sm">
-                  <span className="text-muted">{t(kindKeys[p.kind])}: </span>
-                  {p.negated ? t('catalog.avoided', { name }) : name}
+                <li key={p.key} className="flex items-center gap-1 rounded-control border border-line-strong pl-3 text-sm">
+                  <span>
+                    <span className="text-muted">{t(kindKeys[p.kind])}: </span>
+                    {p.negated ? t('catalog.avoided', { name }) : name}
+                  </span>
+                  <Link
+                    href={removeHref(p.key)}
+                    aria-label={t('catalog.removePart', { name: p.negated ? t('catalog.avoided', { name }) : name })}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted hover:text-fg"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </Link>
                 </li>
               );
             })}

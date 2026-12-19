@@ -6,9 +6,9 @@ namespace Scentia.Api.Tests;
 
 public sealed class NaturalLanguageSearchTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
-    private async Task<(HttpStatusCode Status, JsonElement Body)> Ask(string q, string lang = "en")
+    private async Task<(HttpStatusCode Status, JsonElement Body)> Ask(string q, string lang = "en", string? skip = null)
     {
-        var response = await TestUsers.NewClient(api).GetAsync($"/api/v1/catalog/ask?q={Uri.EscapeDataString(q)}&lang={lang}");
+        var response = await TestUsers.NewClient(api).GetAsync($"/api/v1/catalog/ask?q={Uri.EscapeDataString(q)}&lang={lang}" + (skip is null ? "" : $"&skip={Uri.EscapeDataString(skip)}"));
         var text = await response.Content.ReadAsStringAsync();
         return (response.StatusCode, string.IsNullOrEmpty(text) ? default : JsonDocument.Parse(text).RootElement);
     }
@@ -23,6 +23,17 @@ public sealed class NaturalLanguageSearchTests(ApiFixture api) : IClassFixture<A
         Assert.Equal("partial", body.GetProperty("level").GetString());
         Assert.Contains(body.GetProperty("unknown").EnumerateArray(), u => u.GetString() == "xyzzy");
         Assert.Contains(body.GetProperty("understood").EnumerateArray(), p => p.GetProperty("value").GetString() == "oud");
+    }
+
+    [Fact]
+    public async Task A_part_the_person_removed_is_left_out_of_the_reading()
+    {
+        var id = await TestUsers.SeedFragranceAsync(api, $"Ask {Guid.NewGuid():N}", "Ask House", ["Oud", "Vanilla"]);
+        var (_, before) = await Ask("oud without vanilla");
+        Assert.Contains(before.GetProperty("understood").EnumerateArray(), p => p.GetProperty("key").GetString() == "-note:vanilla");
+        var (_, after) = await Ask("oud without vanilla", skip: "-note:vanilla");
+        Assert.DoesNotContain(after.GetProperty("understood").EnumerateArray(), p => p.GetProperty("value").GetString() == "vanilla");
+        Assert.Contains(after.GetProperty("results").EnumerateArray(), r => r.GetProperty("fragrance").GetProperty("id").GetString() == id);
     }
 
     [Fact]

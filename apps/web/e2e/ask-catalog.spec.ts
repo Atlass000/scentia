@@ -38,3 +38,13 @@ test('the finder page has a sentence box that opens the catalog reading', async 
   await expect(page).toHaveURL(/\/en\/catalog\?ask=/);
   await expect(page.getByTestId('ask-results').getByText('without Vanilla')).toBeVisible();
 });
+
+test('a visitor removes one understood part and the reading is redone without it', async ({ page }) => {
+  await page.goto('/en/catalog?ask=deep%20oud%20without%20vanilla');
+  const results = page.getByTestId('ask-results');
+  await expect(results.getByText('without Vanilla')).toBeVisible();
+  await results.getByRole('link', { name: 'Remove without Vanilla' }).click();
+  await expect(page).toHaveURL(/skip=-note%3Avanilla/);
+  await expect(results.getByText('without Vanilla')).toHaveCount(0);
+  await expect(results.getByRole('listitem').filter({ hasText: 'Note: Oud' }).first()).toBeVisible();
+});
