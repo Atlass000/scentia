@@ -144,8 +144,25 @@ public static class NicknameRules
     public const int MinLength = 3;
     public const int MaxLength = 24;
 
-    private static readonly string[] Reserved = ["admin", "administrator", "moderator", "mod", "scentia", "support", "staff", "system", "root", "owner"];
-    private static readonly HashSet<string> ReservedSkeletons = Reserved.Select(Skeleton).ToHashSet();
+    // Role, staff and brand words (English and Turkish). A nickname is refused when its skeleton equals one of these.
+    private static readonly string[] Reserved =
+    [
+        "admin", "administrator", "moderator", "mod", "scentia", "support", "staff", "system", "root", "owner",
+        "official", "team", "helpdesk", "security", "verified", "bot", "anonymous", "deleted", "unknown", "everyone", "null", "undefined",
+        "superuser", "webmaster", "founder", "editor", "service", "billing", "payments", "privacy", "legal", "abuse", "noreply",
+        "yonetici", "yonetim", "destek", "kurucu", "sahip", "resmi", "guvenlik", "ekip", "moderatör", "editör", "anonim", "bilinmeyen", "herkes",
+    ];
+
+    // Words whose presence anywhere in the skeleton is refused: impersonation of the service and the clearest slurs and insults.
+    // Kept short on purpose: a substring rule also hits innocent names (Scunthorpe problem), so words that sit inside ordinary
+    // names ("dick", "cunt", "nazi" inside Nazim) are in WholeBlocked instead and only match as the whole nickname.
+    private static readonly string[] BlockedParts =
+        ["scentia", "nigger", "faggot", "whore", "bitch", "fuck", "hitler", "orospu", "pezevenk", "yarrak", "siktir", "amcik"];
+
+    private static readonly string[] WholeBlocked = ["cunt", "dick", "nazi", "rapist", "slut", "shit", "sik", "amk", "nigga", "gavat", "ibne"];
+
+    private static readonly HashSet<string> ReservedSkeletons = Reserved.Concat(WholeBlocked).Select(Skeleton).ToHashSet();
+    private static readonly string[] BlockedPartSkeletons = BlockedParts.Select(Skeleton).ToArray();
 
     /// <summary>Lower case. Used only to tell a capitalisation-only change from a real one.</summary>
     public static string Normalize(string value) => value.ToLowerInvariant();
@@ -174,7 +191,7 @@ public static class NicknameRules
         return sb.ToString().Replace("rn", "m", StringComparison.Ordinal).Replace("vv", "w", StringComparison.Ordinal);
     }
 
-    /// <summary>Latin letters (including Turkish and other European ones), digits, underscore, dot and dash; 3 to 24 characters; not a reserved word or a look-alike of one.</summary>
+    /// <summary>Latin letters (including Turkish and other European ones), digits, underscore, dot and dash; 3 to 24 characters; not a reserved word, a blocked word or a look-alike of one.</summary>
     public static bool Valid(string? value, out string nickname)
     {
         nickname = (value ?? "").Trim();
@@ -182,7 +199,8 @@ public static class NicknameRules
         // Other scripts are refused: a Cyrillic "a" looks exactly like a Latin one.
         if (!nickname.All(c => (char.IsLetter(c) && c < '\u0250') || (c is >= '0' and <= '9') || c is '_' or '.' or '-')) return false;
         if (!nickname.Any(char.IsLetter)) return false;
-        return !ReservedSkeletons.Contains(Skeleton(nickname));
+        var skeleton = Skeleton(nickname);
+        return !ReservedSkeletons.Contains(skeleton) && !BlockedPartSkeletons.Any(part => skeleton.Contains(part, StringComparison.Ordinal));
     }
 }
 

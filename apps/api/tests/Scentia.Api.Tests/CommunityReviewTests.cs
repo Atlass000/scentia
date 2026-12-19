@@ -51,6 +51,26 @@ public sealed class ReviewRulesTests
     [InlineData("\u03bf\u03bfps", false)] // Greek letters
     [InlineData("Gül_Şah", true)]
     [InlineData("çağlar.k", true)]
+    [InlineData("Official", false)]
+    [InlineData("Yönetici", false)]
+    [InlineData("y0netici", false)]
+    [InlineData("scentia_team", false)] // brand word inside
+    [InlineData("Scentia-Fan", false)]
+    [InlineData("Destek", false)]
+    [InlineData("n1gger", false)]
+    [InlineData("big_fuck", false)]
+    [InlineData("Orospu", false)]
+    [InlineData("S1ktir", false)]
+    [InlineData("Cunt", false)] // whole word only
+    [InlineData("Scunthorpe", true)]
+    [InlineData("Dickens", true)]
+    [InlineData("Dick.", false)]
+    [InlineData("Nazım", true)]
+    [InlineData("Nazi", false)]
+    [InlineData("Shitake_Fan", true)]
+    [InlineData("Badminton", true)]
+    [InlineData("Mustafa", true)]
+    [InlineData("Ayşe_Yılmaz", true)]
     public void Nicknames_follow_the_rules(string value, bool valid) => Assert.Equal(valid, NicknameRules.Valid(value, out _));
 
     [Fact]
