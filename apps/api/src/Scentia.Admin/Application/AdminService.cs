@@ -25,7 +25,7 @@ public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, st
 /// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
 public sealed class AdminService(
     ICatalogAdmin catalog, ICatalogQuality quality, ICatalogReview review, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
-    ICommunityModeration community, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
+    ICommunityModeration community, ISellerAdmin sellers, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
 {
     public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
     {
@@ -67,6 +67,40 @@ public sealed class AdminService(
         var result = await quality.MigrateToV2Async(ct);
         await Record(adminId, AdminActions.CatalogMigrateV2, "catalog", "v2", JsonSerializer.Serialize(result), ct);
         return result;
+    }
+
+    public Task<IReadOnlyList<SellerRow>> ListSellersAsync(CancellationToken ct) => sellers.ListSellersAsync(ct);
+
+    public async Task<SellerResult> CreateSellerAsync(Guid adminId, SellerInput input, CancellationToken ct)
+    {
+        var result = await sellers.CreateSellerAsync(input, ct);
+        if (result.Ok) await Record(adminId, AdminActions.SellerCreate, "seller", result.Id!, JsonSerializer.Serialize(new { input.Name, input.SiteUrl }), ct);
+        return result;
+    }
+
+    /// <summary>Pausing hides a shop's prices from every page, so it needs the admin's password again.</summary>
+    public async Task<GuardResult> SetSellerStatusAsync(Guid adminId, string id, string status, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return GuardResult.WrongPassword;
+        if (!await sellers.SetSellerStatusAsync(id, status, ct)) return GuardResult.NotFound;
+        await Record(adminId, AdminActions.SellerStatus, "seller", id, JsonSerializer.Serialize(new { status }), ct);
+        return GuardResult.Ok;
+    }
+
+    public Task<FragranceOffers?> GetOffersAsync(string fragranceId, CancellationToken ct) => sellers.GetOffersAsync(fragranceId, ct);
+
+    public async Task<OfferResult> SaveOfferAsync(Guid adminId, OfferInput input, CancellationToken ct)
+    {
+        var result = await sellers.SaveOfferAsync(input, ct);
+        if (result.Ok) await Record(adminId, AdminActions.OfferSave, "offer", result.Id!, JsonSerializer.Serialize(new { input.VariantId, input.SellerId, input.Price, input.SizeMl }), ct);
+        return result;
+    }
+
+    public async Task<bool> RemoveOfferAsync(Guid adminId, string offerId, CancellationToken ct)
+    {
+        if (!await sellers.RemoveOfferAsync(offerId, ct)) return false;
+        await Record(adminId, AdminActions.OfferRemove, "offer", offerId, null, ct);
+        return true;
     }
 
     public Task<PageOf<ReviewRow>> ListReviewAsync(string status, int page, CancellationToken ct) => review.ListAsync(status, page, 25, ct);

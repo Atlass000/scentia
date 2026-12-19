@@ -18,6 +18,7 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
     public DbSet<FragranceV2> FragrancesV2 => Set<FragranceV2>();
     public DbSet<Variant> Variants => Set<Variant>();
     public DbSet<Offer> Offers => Set<Offer>();
+    public DbSet<Seller> Sellers => Set<Seller>();
     public DbSet<Provenance> Provenances => Set<Provenance>();
     public DbSet<FragranceAlias> Aliases => Set<FragranceAlias>();
 
@@ -149,7 +150,23 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             o.Property(x => x.Url).HasMaxLength(500).IsRequired();
             o.Property(x => x.Price).HasPrecision(12, 2);
             o.Property(x => x.Currency).HasMaxLength(3);
+            o.Property(x => x.SellerId).HasMaxLength(100);
+            o.Property(x => x.Source).HasMaxLength(16).IsRequired();
+            o.HasIndex(x => new { x.VariantId, x.SellerId, x.SizeMl });
             o.HasOne<Variant>().WithMany().HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Seller>(s =>
+        {
+            s.ToTable("sellers");
+            s.HasKey(x => x.Id);
+            s.Property(x => x.Id).HasMaxLength(100);
+            s.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            s.Property(x => x.SiteUrl).HasMaxLength(200).IsRequired();
+            s.Property(x => x.Country).HasMaxLength(2).IsRequired();
+            s.Property(x => x.SourceType).HasMaxLength(16).IsRequired();
+            s.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            s.Property(x => x.Note).HasMaxLength(300);
         });
 
         builder.Entity<Provenance>(p =>

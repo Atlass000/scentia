@@ -23,6 +23,10 @@ public static class AdminActions
     public const string CatalogReviewStatus = "catalog.review_status";
     public const string CatalogMerge = "catalog.merge";
     public const string CommunityModerate = "community.moderate";
+    public const string SellerCreate = "seller.create";
+    public const string SellerStatus = "seller.status";
+    public const string OfferSave = "offer.save";
+    public const string OfferRemove = "offer.remove";
     public const string UserView = "user.view";
     public const string UserLock = "user.lock";
     public const string UserUnlock = "user.unlock";

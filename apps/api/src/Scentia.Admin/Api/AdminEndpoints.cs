@@ -19,6 +19,8 @@ public static class AdminEndpoints
 
     public sealed record StatusRequest(string? Status);
 
+    public sealed record SellerStatusRequest(string? Status, string? Password);
+
     public sealed record MergeRequest(string? IntoId);
 
     public sealed record ModerationRequest(string? Reason, string? Password);
@@ -113,6 +115,33 @@ public static class AdminEndpoints
                 _ => Results.Problem(statusCode: 409, title: "That change is not allowed for this review."),
             };
         });
+
+        group.MapGet("/sellers", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListSellersAsync(ct)));
+
+        group.MapPost("/sellers", async (SellerInput? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var result = await admin.CreateSellerAsync(adminId, body ?? new SellerInput(null, null, null), ct);
+            return result.Ok ? Results.Ok(new { id = result.Id }) : Results.ValidationProblem(result.Errors.ToDictionary(e => e, _ => new[] { "Invalid." }));
+        });
+
+        group.MapPost("/sellers/{id}/status", (string id, SellerStatusRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.SetSellerStatusAsync(a, id, body?.Status ?? "", body?.Password, ct)));
+
+        group.MapGet("/fragrances/{id}/offers", async (string id, AdminService admin, CancellationToken ct) =>
+            ValidId(id) && await admin.GetOffersAsync(id, ct) is { } offers ? Results.Ok(offers) : Results.NotFound());
+
+        group.MapPut("/offers", async (OfferInput? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var result = await admin.SaveOfferAsync(adminId, body ?? new OfferInput(null, null, null, null, null, null, null), ct);
+            if (!result.Found) return Results.NotFound();
+            return result.Ok ? Results.Ok(new { id = result.Id }) : Results.ValidationProblem(result.Errors.ToDictionary(e => e, _ => new[] { "Invalid." }));
+        });
+
+        group.MapDelete("/offers/{id}", async (string id, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            !TryAdmin(user, out var adminId) ? Results.Unauthorized()
+            : id.Length is > 0 and <= 100 && await admin.RemoveOfferAsync(adminId, id, ct) ? Results.NoContent() : Results.NotFound());
 
         group.MapGet("/audit", async (int? page, AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListAuditAsync(page ?? 1, ct)));
 
