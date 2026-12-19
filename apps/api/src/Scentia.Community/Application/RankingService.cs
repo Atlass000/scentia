@@ -23,7 +23,11 @@ public static class RankingKinds
 
 public sealed record RankingItem(int Rank, string FragranceId, string Name, string House, double? Score, string Confidence, int? Raters, int? Savers, string? Trend);
 
-public sealed record RankingPage(string Kind, int Page, int PageSize, int Total, bool EnoughData, DateTimeOffset? UpdatedAt, IReadOnlyList<RankingItem> Items);
+public sealed record BrandOption(string Slug, string Name);
+
+/// <summary>FamilyOptions and BrandOptions list only what the unfiltered list contains, so a filter never leads to an empty page by design.</summary>
+public sealed record RankingPage(string Kind, int Page, int PageSize, int Total, bool EnoughData, DateTimeOffset? UpdatedAt, IReadOnlyList<RankingItem> Items,
+    IReadOnlyList<string> FamilyOptions, IReadOnlyList<BrandOption> BrandOptions);
 
 /// <summary>Reads the nightly score table; never computes on the request. Only aggregates leave this class.</summary>
 public sealed class RankingService(ICommunityStore store, IFragranceLookup catalog)
@@ -38,6 +42,10 @@ public sealed class RankingService(ICommunityStore store, IFragranceLookup catal
             && (family is null || string.Equals(s.Family, family, StringComparison.OrdinalIgnoreCase))
             && (brand is null || string.Equals(s.HouseSlug, brand, StringComparison.OrdinalIgnoreCase))).ToList();
 
+        var familyOptions = summaries.Values.Select(v => v.Family).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f!).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Take(40).ToList();
+        var brandOptions = summaries.Values.Where(v => !string.IsNullOrWhiteSpace(v.HouseSlug)).GroupBy(v => v.HouseSlug!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new BrandOption(g.Key, g.First().House)).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).Take(100).ToList();
+
         var items = matching.Skip((page - 1) * RankingKinds.PageSize).Take(RankingKinds.PageSize)
             .Select((r, i) =>
             {
@@ -50,6 +58,6 @@ public sealed class RankingService(ICommunityStore store, IFragranceLookup catal
             }).ToList();
 
         return new RankingPage(kind, page, RankingKinds.PageSize, matching.Count, matching.Count > 0,
-            rows.Count > 0 ? rows.Max(r => r.UpdatedAt) : null, items);
+            rows.Count > 0 ? rows.Max(r => r.UpdatedAt) : null, items, familyOptions, brandOptions);
     }
 }
