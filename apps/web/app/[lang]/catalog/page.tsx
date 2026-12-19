@@ -41,10 +41,12 @@ export default async function CatalogPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const q = (first(sp.q) ?? '').slice(0, 100);
   const ask = (first(sp.ask) ?? '').slice(0, 200).trim();
+  // Parts the visitor removed from the understood list, e.g. "note:vanilla" or "-note:rose"; anything else is dropped.
+  const skip = (first(sp.skip) ?? '').split(',').filter((k) => /^-?[a-z]+:[a-z0-9_-]{1,40}$/.test(k)).slice(0, 10);
   const page = Math.min(200, Math.max(1, Number.parseInt(first(sp.page) ?? '1', 10) || 1));
   const { t } = await getT();
   const data = await searchCatalog({ q, page });
-  const asked = ask ? await askCatalog(ask, lang) : null;
+  const asked = ask ? await askCatalog(ask, lang, skip) : null;
   const href = (p: number) => `/${lang}/catalog?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) }).toString()}`;
 
   return (
@@ -66,7 +68,7 @@ export default async function CatalogPage({ params, searchParams }: Props) {
         <Button type="submit">{t('catalog.askButton')}</Button>
       </form>
       <p id="ask-hint" className="mt-1 text-xs text-muted">{t('catalog.askHint')}</p>
-      {asked && <AskResults data={asked} lang={lang} />}
+      {asked && <AskResults data={asked} lang={lang} ask={ask} skip={skip} />}
       <CatalogList data={data} lang={lang} pageHref={href} />
     </Container>
   );

@@ -30,3 +30,13 @@ test('markup in the sentence is shown as text and the page passes the accessibil
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('a visitor removes one understood part and the reading is redone without it', async ({ page }) => {
+  await page.goto('/en/catalog?ask=deep%20oud%20without%20vanilla');
+  const results = page.getByTestId('ask-results');
+  await expect(results.getByText('without Vanilla')).toBeVisible();
+  await results.getByRole('link', { name: 'Remove without Vanilla' }).click();
+  await expect(page).toHaveURL(/skip=-note%3Avanilla/);
+  await expect(results.getByText('without Vanilla')).toHaveCount(0);
+  await expect(results.getByRole('listitem').filter({ hasText: 'Note: Oud' }).first()).toBeVisible();
+});

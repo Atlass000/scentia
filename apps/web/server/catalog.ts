@@ -129,10 +129,10 @@ export async function getRanking(kind: string, page: number): Promise<RankingPag
 }
 
 /** Natural-language search (F8). Failures give an empty answer so the page still renders. */
-export async function askCatalog(text: string, lang: Locale): Promise<AskResponse> {
+export async function askCatalog(text: string, lang: Locale, skip: string[] = []): Promise<AskResponse> {
   const empty: AskResponse = { understood: [], unknown: [], level: 'none', results: [] };
   try {
-    const response = await apiGet(`/api/v1/catalog/ask?q=${encodeURIComponent(text.slice(0, 200))}&lang=${lang}`, 300);
+    const response = await apiGet(`/api/v1/catalog/ask?q=${encodeURIComponent(text.slice(0, 200))}&lang=${lang}${skip.length ? `&skip=${encodeURIComponent(skip.join(','))}` : ''}`, 300);
     if (!response.ok) return empty;
     return (await response.json()) as AskResponse;
   } catch {

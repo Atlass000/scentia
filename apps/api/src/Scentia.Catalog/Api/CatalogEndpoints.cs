@@ -37,7 +37,7 @@ public sealed record SimilarDto(double Score, IReadOnlyList<string> SharedNoteId
 
 public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? RemainingThisMonth);
 
-public sealed record AskPartDto(string Kind, string Value, string Label, bool Negated);
+public sealed record AskPartDto(string Kind, string Value, string Label, bool Negated, string Key);
 
 public sealed record AskResponse(IReadOnlyList<AskPartDto> Understood, IReadOnlyList<string> Unknown, string Level, IReadOnlyList<SearchResultDto> Results);
 
@@ -194,13 +194,15 @@ public static partial class CatalogEndpoints
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
         // F8: a sentence becomes the same structured query as the finder. Rule-based, our catalog only, nothing stored or logged.
-        group.MapGet("/catalog/ask", async (HttpContext http, string? q, string? lang, ICatalogStore store, CancellationToken ct) =>
+        group.MapGet("/catalog/ask", async (HttpContext http, string? q, string? lang, string? skip, ICatalogStore store, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(q)) return Invalid("q", "Write what you are looking for.");
             if (q.Length > QueryUnderstanding.MaxLength) return Invalid("q", $"At most {QueryUnderstanding.MaxLength} characters.");
             if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
-            var u = QueryUnderstanding.Understand(q, vocabulary);
-            var labels = u.Parts.Select(p => new AskPartDto(p.Kind, p.Value, PartLabel(p, vocabulary, language), p.Negated)).ToList();
+            // Parts the person removed from the understood list: at most 10 keys such as "note:vanilla" or "-note:rose".
+            var skipped = (skip ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(10).Where(k => k.Length <= 60).ToHashSet();
+            var u = QueryUnderstanding.Understand(q, vocabulary, skipped);
+            var labels = u.Parts.Select(p => new AskPartDto(p.Kind, p.Value, PartLabel(p, vocabulary, language), p.Negated, QueryUnderstanding.PartKey(p))).ToList();
             var wanted = u.NoteIds.ToList();
             if (wanted.Count == 0 && u.Families.Count > 0)
             {
