@@ -1,0 +1,77 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { confidenceKey } from '@/client/rankings';
+import { Container } from '@/components/ui/Container';
+import { isLocale, locales } from '@/i18n/config';
+import { getT } from '@/i18n/server';
+import { getRanking } from '@/server/catalog';
+
+const kinds = ['top', 'saved', 'rising'] as const;
+type Kind = (typeof kinds)[number];
+const isKind = (v: string | undefined): v is Kind => kinds.includes(v as Kind);
+
+type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ kind?: string; page?: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { lang } = await params;
+  if (!isLocale(lang)) return {};
+  const { t } = await getT();
+  return {
+    title: `${t('rankings.title')} | Scentia`,
+    alternates: { canonical: `/${lang}/rankings`, languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/rankings`])) },
+  };
+}
+
+export default async function RankingsPage({ params, searchParams }: Props) {
+  const { lang } = await params;
+  if (!isLocale(lang)) notFound();
+  const query = await searchParams;
+  const kind: Kind = isKind(query.kind) ? query.kind : 'top';
+  const pageNumber = Math.min(Math.max(Number.parseInt(query.page ?? '1', 10) || 1, 1), 50);
+  const { t } = await getT();
+  const ranking = await getRanking(kind, pageNumber);
+  const hasNext = ranking !== null && ranking.page * ranking.pageSize < ranking.total;
+
+  return (
+    <Container>
+      <h1 className="display-page">{t('rankings.title')}</h1>
+      <p className="mt-3 max-w-prose text-muted">{t('rankings.intro')}</p>
+      <nav aria-label={t('rankings.tabs')} className="mt-6 flex flex-wrap gap-x-5">
+        {kinds.map((k) => (
+          <Link
+            key={k}
+            href={`/${lang}/rankings?kind=${k}`}
+            aria-current={k === kind ? 'page' : undefined}
+            className={`label-caps inline-flex min-h-11 items-center underline-offset-8 hover:text-accent hover:underline ${k === kind ? 'text-accent underline' : ''}`}
+          >
+            {t(`rankings.kind.${k}`)}
+          </Link>
+        ))}
+      </nav>
+      <p className="mt-2 text-sm text-muted">{t(`rankings.about.${kind}`)}</p>
+
+      {ranking === null && <p role="status" className="mt-6">{t('rankings.unavailable')}</p>}
+      {ranking !== null && !ranking.enoughData && <p role="status" className="mt-6" data-testid="rankings-empty">{t('rankings.notEnough')}</p>}
+      {ranking !== null && ranking.enoughData && (
+        <ol className="mt-6 space-y-1" data-testid="rankings-list">
+          {ranking.items.map((i) => (
+            <li key={i.fragranceId} className="flex flex-wrap items-baseline gap-x-4 border-t border-line py-3">
+              <span className="w-8 text-muted tabular-nums">{i.rank}</span>
+              <Link href={`/${lang}/fragrance/${i.fragranceId}`} className="font-medium underline underline-offset-4">{i.name}</Link>
+              <span className="text-sm text-muted">{i.house}</span>
+              <span className="ml-auto text-sm">
+                {kind === 'top' && i.score !== null && `${i.score.toLocaleString(lang)} / 5 · ${t(confidenceKey(i.confidence))}`}
+                {kind === 'saved' && (i.savers !== null ? t('rankings.savers', { count: i.savers }) : t('rankings.fewerThanFive'))}
+                {kind === 'rising' && t('rankings.trendUp')}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {ranking?.updatedAt && <p className="mt-4 text-xs text-muted">{t('rankings.updated', { date: new Date(ranking.updatedAt).toLocaleDateString(lang) })}</p>}
+      {hasNext && <p className="mt-4"><Link href={`/${lang}/rankings?kind=${kind}&page=${pageNumber + 1}`} className="underline underline-offset-4">{t('rankings.more')}</Link></p>}
+      <p className="mt-8"><Link href={`/${lang}/rankings/method`} className="underline underline-offset-4">{t('rankings.methodLink')}</Link></p>
+    </Container>
+  );
+}
