@@ -24,6 +24,8 @@ public static class CommunityModule
         services.AddScoped<ICommunityStore, EfCommunityStore>();
         services.AddScoped<IModuleHealth, CommunityHealth>();
         services.AddScoped<CommunityService>();
+        services.AddScoped<ReviewService>();
+        services.AddScoped<Scentia.Contracts.ICommunityModeration, CommunityModeration>();
         services.AddScoped<CommunityUserData>();
         services.AddScoped<IUserDataExporter>(sp => sp.GetRequiredService<CommunityUserData>());
         services.AddScoped<IUserDataEraser>(sp => sp.GetRequiredService<CommunityUserData>());

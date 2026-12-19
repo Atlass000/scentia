@@ -137,3 +137,29 @@ public interface ICatalogReview
     /// <summary>Folds a duplicate into another record: variants and provenance move, the duplicate is hidden and its id points to the target.</summary>
     Task<ReviewOutcome> MergeAsync(string duplicateId, string targetId, CancellationToken ct);
 }
+
+public sealed record ModerationRow(Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);
+
+public enum ModerationOutcome { Ok, NotFound, InvalidTransition, InvalidReason }
+
+public static class ModerationActions
+{
+    public const string Approve = "approve";
+    public const string Reject = "reject";
+    public const string Hide = "hide";
+    public const string Restore = "restore";
+
+    public static bool Known(string? action) => action is Approve or Reject or Hide or Restore;
+
+    /// <summary>Actions that take content away from the public need the admin's password again.</summary>
+    public static bool Removes(string action) => action is Reject or Hide;
+}
+
+/// <summary>Implemented by Community: the review moderation queue (F5). "pending" are held reviews, "reported" are published ones with open reports.</summary>
+public interface ICommunityModeration
+{
+    Task<PageOf<ModerationRow>> ListAsync(string view, int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Actions: approve (pending to published), reject (pending to rejected), hide (published to hidden), restore (hidden to published). Reject and hide need a reason category.</summary>
+    Task<ModerationOutcome> DecideAsync(Guid id, string action, string? reason, CancellationToken ct);
+}

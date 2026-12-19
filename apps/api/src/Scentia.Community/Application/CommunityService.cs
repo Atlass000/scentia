@@ -50,7 +50,10 @@ public sealed class CommunityUserData(ICommunityStore store) : IUserDataExporter
 
     public async Task<object> ExportAsync(Guid userId, CancellationToken ct) => new
     {
+        nickname = (await store.GetNicknameAsync(userId, ct))?.Value,
         ratings = (await store.GetUserRatingsAsync(userId, ct)).Select(r => new { r.FragranceId, r.Stars, r.CreatedAt, r.UpdatedAt }),
+        reviews = (await store.GetUserReviewsAsync(userId, ct)).Select(r => new { r.FragranceId, r.Text, r.Chips, r.Status, r.Reason, r.CreatedAt, r.UpdatedAt }),
+        reportsFiled = (await store.GetUserReportsAsync(userId, ct)).Select(r => new { r.TargetType, r.TargetId, r.Reason, r.Note, r.CreatedAt }),
     };
 
     public Task EraseAsync(Guid userId, CancellationToken ct) => store.EraseUserAsync(userId, ct);

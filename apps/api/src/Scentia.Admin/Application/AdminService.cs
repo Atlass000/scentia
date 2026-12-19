@@ -25,7 +25,7 @@ public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, st
 /// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
 public sealed class AdminService(
     ICatalogAdmin catalog, ICatalogQuality quality, ICatalogReview review, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
-    IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
+    ICommunityModeration community, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
 {
     public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
     {
@@ -83,6 +83,17 @@ public sealed class AdminService(
         var outcome = await review.MergeAsync(duplicateId, targetId, ct);
         if (outcome == ReviewOutcome.Ok) await Record(adminId, AdminActions.CatalogMerge, "fragrance", duplicateId, JsonSerializer.Serialize(new { into = targetId }), ct);
         return outcome;
+    }
+
+    public Task<PageOf<ModerationRow>> ListModerationAsync(string view, int page, CancellationToken ct) => community.ListAsync(view, page, 25, ct);
+
+    /// <summary>Taking content away (reject, hide) asks for the admin's password again; approve and restore do not.</summary>
+    public async Task<(GuardResult Guard, ModerationOutcome Outcome)> ModerateAsync(Guid adminId, Guid id, string action, string? reason, string? password, CancellationToken ct)
+    {
+        if (ModerationActions.Removes(action) && !await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, ModerationOutcome.Ok);
+        var outcome = await community.DecideAsync(id, action, reason, ct);
+        if (outcome == ModerationOutcome.Ok) await Record(adminId, AdminActions.CommunityModerate, "review", id.ToString(), JsonSerializer.Serialize(new { action, reason }), ct);
+        return (GuardResult.Ok, outcome);
     }
 
     public Task<QualityReport> CatalogQualityAsync(CancellationToken ct) => quality.ReportAsync(ct);

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Scentia.Community.Application;
 using Scentia.Community.Domain;
 
@@ -31,8 +32,137 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
     public async Task<IReadOnlyList<Rating>> GetUserRatingsAsync(Guid userId, CancellationToken ct) =>
         await db.Ratings.AsNoTracking().Where(r => r.UserId == userId).OrderBy(r => r.CreatedAt).ToListAsync(ct);
 
-    public async Task EraseUserAsync(Guid userId, CancellationToken ct) =>
+    public async Task EraseUserAsync(Guid userId, CancellationToken ct)
+    {
         await db.Ratings.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
+        // Reports about the user's reviews go with the reviews; reports the user filed are deleted too.
+        var reviewIds = db.Reviews.Where(r => r.UserId == userId).Select(r => r.Id);
+        await db.Reports.Where(r => r.ReporterId == userId || (r.TargetType == "review" && reviewIds.Contains(r.TargetId))).ExecuteDeleteAsync(ct);
+        await db.Reviews.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.Nicknames.Where(n => n.UserId == userId).ExecuteDeleteAsync(ct);
+    }
+
+    public Task<Nickname?> GetNicknameAsync(Guid userId, CancellationToken ct) =>
+        db.Nicknames.AsNoTracking().FirstOrDefaultAsync(n => n.UserId == userId, ct);
+
+    public async Task<bool> SaveNicknameAsync(Guid userId, string value, DateTimeOffset changedAt, CancellationToken ct)
+    {
+        var normalized = NicknameRules.Normalize(value);
+        try
+        {
+            var affected = await db.Database.ExecuteSqlInterpolatedAsync($@"
+                insert into community.nicknames (""UserId"", ""Value"", ""Normalized"", ""ChangedAt"")
+                values ({userId}, {value}, {normalized}, {changedAt})
+                on conflict (""UserId"") do update set ""Value"" = excluded.""Value"", ""Normalized"" = excluded.""Normalized"", ""ChangedAt"" = excluded.""ChangedAt""", ct);
+            return affected > 0;
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return false;
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return false;
+        }
+    }
+
+    public Task<Review?> GetReviewAsync(Guid userId, string fragranceId, CancellationToken ct) =>
+        db.Reviews.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId && r.FragranceId == fragranceId, ct);
+
+    public Task<int> CountPublishedReviewsAsync(Guid userId, CancellationToken ct) =>
+        db.Reviews.CountAsync(r => r.UserId == userId && r.Status == ReviewStatus.Published, ct);
+
+    public Task<int> CountReviewsCreatedSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct) =>
+        db.Reviews.CountAsync(r => r.UserId == userId && r.CreatedAt >= since, ct);
+
+    public async Task<bool> SaveReviewAsync(Review review, CancellationToken ct)
+    {
+        try
+        {
+            if (await db.Reviews.AnyAsync(r => r.Id == review.Id, ct)) db.Reviews.Update(review);
+            else db.Reviews.Add(review);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    public async Task<bool> DeleteReviewAsync(Guid userId, string fragranceId, CancellationToken ct)
+    {
+        var id = await db.Reviews.Where(r => r.UserId == userId && r.FragranceId == fragranceId).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+        if (id is null) return false;
+        await db.Reports.Where(r => r.TargetType == "review" && r.TargetId == id).ExecuteDeleteAsync(ct);
+        return await db.Reviews.Where(r => r.Id == id).ExecuteDeleteAsync(ct) > 0;
+    }
+
+    public async Task<(IReadOnlyList<PublicReview> Items, int Total)> ListPublishedAsync(string fragranceId, int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.Reviews.AsNoTracking().Where(r => r.FragranceId == fragranceId && r.Status == ReviewStatus.Published);
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(r => r.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new
+            {
+                r.Id, r.Text, r.Chips, r.CreatedAt,
+                Nickname = db.Nicknames.Where(n => n.UserId == r.UserId).Select(n => n.Value).FirstOrDefault(),
+                Stars = db.Ratings.Where(x => x.UserId == r.UserId && x.FragranceId == r.FragranceId).Select(x => (int?)x.Stars).FirstOrDefault(),
+            }).ToListAsync(ct);
+        return (rows.Select(r => new PublicReview(r.Id, r.Nickname ?? "", r.Stars, r.Text, r.Chips, r.CreatedAt)).ToList(), total);
+    }
+
+    public Task<Review?> GetReviewByIdAsync(Guid id, CancellationToken ct) =>
+        db.Reviews.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task<bool> AddReportAsync(Report report, CancellationToken ct)
+    {
+        try
+        {
+            db.Reports.Add(report);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    public async Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListForModerationAsync(string view, int page, int pageSize, CancellationToken ct)
+    {
+        var query = view == "reported"
+            ? db.Reviews.AsNoTracking().Where(r => r.Status == ReviewStatus.Published && db.Reports.Any(x => x.TargetType == "review" && x.TargetId == r.Id))
+            : db.Reviews.AsNoTracking().Where(r => r.Status == ReviewStatus.Pending);
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(r => r.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new
+            {
+                r.Id, r.FragranceId, r.Text, r.Status, r.CreatedAt,
+                Nickname = db.Nicknames.Where(n => n.UserId == r.UserId).Select(n => n.Value).FirstOrDefault(),
+                Stars = db.Ratings.Where(x => x.UserId == r.UserId && x.FragranceId == r.FragranceId).Select(x => (int?)x.Stars).FirstOrDefault(),
+                Reports = db.Reports.Count(x => x.TargetType == "review" && x.TargetId == r.Id),
+            }).ToListAsync(ct);
+        return (rows.Select(r => new ModerationItem(r.Id, r.FragranceId, r.Nickname ?? "", r.Stars, r.Text, r.Status, r.Reports, r.CreatedAt)).ToList(), total);
+    }
+
+    public async Task<bool> SetReviewStatusAsync(Guid id, string status, string? reason, DateTimeOffset now, CancellationToken ct)
+    {
+        var changed = await db.Reviews.Where(r => r.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.Reason, reason).SetProperty(r => r.UpdatedAt, now), ct);
+        if (changed == 0) return false;
+        await db.Reports.Where(r => r.TargetType == "review" && r.TargetId == id).ExecuteDeleteAsync(ct);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<Review>> GetUserReviewsAsync(Guid userId, CancellationToken ct) =>
+        await db.Reviews.AsNoTracking().Where(r => r.UserId == userId).OrderBy(r => r.CreatedAt).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Report>> GetUserReportsAsync(Guid userId, CancellationToken ct) =>
+        await db.Reports.AsNoTracking().Where(r => r.ReporterId == userId).OrderBy(r => r.CreatedAt).ToListAsync(ct);
 }
 
 public sealed class CommunityHealth(CommunityDb db) : Scentia.Contracts.IModuleHealth
