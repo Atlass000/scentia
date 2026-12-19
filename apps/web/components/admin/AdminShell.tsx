@@ -31,6 +31,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Link href="/admin" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.dashboard')}</Link>
         <Link href="/admin/catalog" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.catalog')}</Link>
         <Link href="/admin/review" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.review')}</Link>
+        <Link href="/admin/moderation" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.moderation')}</Link>
         <Link href="/admin/users" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.users')}</Link>
         <Link href="/admin/audit" className="py-2 underline-offset-4 hover:underline">{t('admin.nav.audit')}</Link>
       </nav>

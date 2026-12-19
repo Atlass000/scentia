@@ -62,6 +62,137 @@ const json = (response, status, body, extra = {}) => {
   response.end(JSON.stringify(body));
 };
 
+
+// Community (F5): ratings, reviews, nicknames, collections, reports and the moderation queue. In memory, shared by all mock users.
+const community = { ratings: new Map(), nicknames: new Map(), reviews: [], collections: [], reports: [] };
+const ratingsOf = (fid) => [...(community.ratings.get(fid) ?? new Map()).entries()];
+const nicknameOf = (id) => community.nicknames.get(id) ?? '';
+const itemViews = (c) => c.items.filter((i) => fragrances[i]).map((i) => ({ id: i, name: fragrances[i].name, house: fragrances[i].house }));
+const problem = (response, status, title) => json(response, status, { title, status });
+const handleCommunity = (request, response, url, user, readJson) => {
+  const path = url.pathname;
+  const method = request.method;
+  const summary = (fid) => {
+    const r = ratingsOf(fid);
+    const sum = r.reduce((a, [, v]) => a + v, 0);
+    const enough = r.length >= 5;
+    return { fragranceId: fid, ratingCount: r.length, average: enough ? Math.round((sum / r.length) * 10) / 10 : null, enoughRatings: enough };
+  };
+  let m = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/community$/.exec(path);
+  if (m && method === 'GET') return fragrances[m[1]] ? (json(response, 200, summary(m[1])), true) : (problem(response, 404, 'Not Found'), true);
+  m = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/reviews$/.exec(path);
+  if (m && method === 'GET') {
+    if (!fragrances[m[1]]) return problem(response, 404, 'Not Found'), true;
+    const published = community.reviews.filter((r) => r.fragranceId === m[1] && r.status === 'published').reverse();
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const items = published.slice((page - 1) * 10, page * 10).map((r) => ({
+      id: r.id, nickname: nicknameOf(r.userId), stars: community.ratings.get(r.fragranceId)?.get(r.userId) ?? null, text: r.text, chips: r.chips, createdAt: r.createdAt,
+    }));
+    return json(response, 200, { items, page, pageSize: 10, total: published.length }), true;
+  }
+  m = /^\/api\/v1\/collections\/([0-9a-f-]{36})$/.exec(path);
+  if (m && method === 'GET') {
+    const c = community.collections.find((x) => x.id === m[1]);
+    if (!c || !c.isPublic || c.hidden) return problem(response, 404, 'Not Found'), true;
+    return json(response, 200, { id: c.id, name: c.name, description: c.description, owner: nicknameOf(c.userId), items: itemViews(c) }), true;
+  }
+  const isWrite = /^\/api\/v1\/fragrances\/[a-z0-9-]+\/(rating|review)$/.test(path) || path === '/api/v1/reports';
+  if (!(path.startsWith('/api/v1/me/nickname') || path.startsWith('/api/v1/me/collections') || /^\/api\/v1\/me\/fragrances\/[a-z0-9-]+\/(rating|review)$/.test(path) || isWrite)) return false;
+  if (!user) return problem(response, 401, 'Unauthorized'), true;
+  if (path === '/api/v1/me/nickname' && method === 'GET') return json(response, 200, { nickname: community.nicknames.get(user.id) ?? null }), true;
+  if (path === '/api/v1/me/nickname' && method === 'PUT') {
+    readJson((body) => {
+      const name = String(body.nickname ?? '').trim();
+      if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(name) || /^admin$/i.test(name)) return problem(response, 400, 'Use 3 to 24 letters, digits, dots, dashes or underscores, with at least one letter.');
+      if ([...community.nicknames].some(([id, n]) => id !== user.id && n.toLowerCase() === name.toLowerCase())) return problem(response, 409, 'That nickname is taken.');
+      if (community.nicknames.has(user.id) && community.nicknames.get(user.id).toLowerCase() !== name.toLowerCase()) return problem(response, 409, 'A nickname can be changed once a month.');
+      community.nicknames.set(user.id, name);
+      json(response, 200, { nickname: name });
+    });
+    return true;
+  }
+  m = /^\/api\/v1\/(?:me\/)?fragrances\/([a-z0-9-]+)\/rating$/.exec(path);
+  if (m) {
+    if (!fragrances[m[1]]) return problem(response, 404, 'Not Found'), true;
+    const byUser = community.ratings.get(m[1]) ?? new Map();
+    community.ratings.set(m[1], byUser);
+    if (method === 'GET') return json(response, 200, { fragranceId: m[1], stars: byUser.get(user.id) ?? null }), true;
+    if (method === 'DELETE') { byUser.delete(user.id); response.writeHead(204).end(); return true; }
+    readJson((body) => {
+      if (![1, 2, 3, 4, 5].includes(body.stars)) return problem(response, 400, 'Stars must be a whole number from 1 to 5.');
+      byUser.set(user.id, body.stars);
+      json(response, 200, summary(m[1]));
+    });
+    return true;
+  }
+  m = /^\/api\/v1\/(?:me\/)?fragrances\/([a-z0-9-]+)\/review$/.exec(path);
+  if (m) {
+    const fid = m[1];
+    const mine = community.reviews.find((r) => r.fragranceId === fid && r.userId === user.id);
+    const view = (r) => (r ? { fragranceId: fid, text: r.text, chips: r.chips, status: r.status, reason: r.reason ?? null } : null);
+    if (method === 'GET') return json(response, 200, { review: view(mine) }), true;
+    if (method === 'DELETE') { community.reviews = community.reviews.filter((r) => r !== mine); response.writeHead(204).end(); return true; }
+    readJson((body) => {
+      const text = String(body.text ?? '').trim();
+      if (text.length < 20) return problem(response, 400, 'A review needs at least 20 characters.');
+      if (/https?:|www\./i.test(text)) return problem(response, 400, 'Links and addresses are not allowed in reviews.');
+      if (!community.nicknames.has(user.id)) return problem(response, 409, 'Choose a nickname first.');
+      if (!community.ratings.get(fid)?.has(user.id)) return problem(response, 409, 'Rate the fragrance first.');
+      const status = user.id.startsWith('newbie') ? 'pending' : 'published';
+      const review = mine ?? { id: crypto.randomUUID(), userId: user.id, fragranceId: fid, createdAt: new Date().toISOString() };
+      Object.assign(review, { text, chips: body.chips ?? [], status, reason: null });
+      if (!mine) community.reviews.push(review);
+      json(response, 200, { review: view(review) });
+    });
+    return true;
+  }
+  if (path === '/api/v1/reports' && method === 'POST') {
+    readJson((body) => {
+      if (!['spam', 'abuse', 'offtopic', 'personal', 'other'].includes(body.reason)) return problem(response, 400, 'Choose a reason (spam, abuse, offtopic, personal, other); a note has at most 200 characters.');
+      if (community.reports.some((r) => r.by === user.id && r.target === body.targetId)) return problem(response, 409, 'You already reported this.');
+      community.reports.push({ by: user.id, target: body.targetId, type: body.targetType });
+      response.writeHead(204).end();
+    });
+    return true;
+  }
+  if (path === '/api/v1/me/collections' && method === 'GET') {
+    return json(response, 200, { items: community.collections.filter((c) => c.userId === user.id).map((c) => ({ id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, hidden: c.hidden, reason: null, items: c.items.length })) }), true;
+  }
+  if (path === '/api/v1/me/collections' && method === 'POST') {
+    readJson((body) => {
+      const name = String(body.name ?? '').trim();
+      if (name.length < 2 || name.length > 60) return problem(response, 400, 'A name needs 2 to 60 plain characters, without links.');
+      if (body.isPublic && !community.nicknames.has(user.id)) return problem(response, 409, 'Choose a nickname before sharing a collection.');
+      const c = { id: crypto.randomUUID(), userId: user.id, name, description: String(body.description ?? ''), isPublic: Boolean(body.isPublic), hidden: false, items: [] };
+      community.collections.push(c);
+      json(response, 200, { id: c.id });
+    });
+    return true;
+  }
+  m = /^\/api\/v1\/me\/collections\/([0-9a-f-]{36})(?:\/items\/([a-z0-9-]+))?$/.exec(path);
+  if (m) {
+    const c = community.collections.find((x) => x.id === m[1] && x.userId === user.id);
+    if (!c) return problem(response, 404, 'Not Found'), true;
+    if (m[2]) {
+      if (method === 'PUT') {
+        if (!fragrances[m[2]]) return problem(response, 404, 'Not Found'), true;
+        if (!c.items.includes(m[2])) c.items.push(m[2]);
+      } else c.items = c.items.filter((i) => i !== m[2]);
+      response.writeHead(204).end();
+      return true;
+    }
+    if (method === 'GET') return json(response, 200, { id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, hidden: c.hidden, reason: null, items: itemViews(c) }), true;
+    if (method === 'DELETE') { community.collections = community.collections.filter((x) => x !== c); response.writeHead(204).end(); return true; }
+    readJson((body) => {
+      if (body.isPublic && !community.nicknames.has(user.id)) return problem(response, 409, 'Choose a nickname before sharing a collection.');
+      Object.assign(c, { name: body.name ?? c.name, description: body.description ?? c.description, isPublic: Boolean(body.isPublic) });
+      response.writeHead(204).end();
+    });
+    return true;
+  }
+  return false;
+};
+
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const lang = url.searchParams.get('lang') === 'tr' ? 'tr' : 'en';
@@ -104,6 +235,7 @@ createServer((request, response) => {
     });
     return;
   }
+  if (handleCommunity(request, response, url, user, readJson)) return;
   if (url.pathname.startsWith('/api/v1/me')) {
     if (!user) return json(response, 401, { title: 'Unauthorized', status: 401 });
     if (url.pathname === '/api/v1/me/two-factor') return json(response, 200, { enabled: true, recoveryCodesLeft: 7 });
@@ -257,6 +389,23 @@ createServer((request, response) => {
         response.writeHead(204).end();
       });
       return;
+    }
+    if (url.pathname === '/api/v1/admin/moderation' && request.method === 'GET') {
+      const view = url.searchParams.get('view') === 'reported' ? 'reported' : 'pending';
+      const rows = community.reviews.filter((r) => (view === 'pending' ? r.status === 'pending' : r.status === 'published' && community.reports.some((x) => x.target === r.id)))
+        .map((r) => ({ kind: 'review', id: r.id, fragranceId: r.fragranceId, nickname: nicknameOf(r.userId), stars: null, text: r.text, status: r.status, reportCount: community.reports.filter((x) => x.target === r.id).length, createdAt: r.createdAt }));
+      return json(response, 200, page(rows));
+    }
+    const moderate = /^\/api\/v1\/admin\/moderation\/([0-9a-f-]{36})\/(approve|reject|hide|restore)$/.exec(url.pathname);
+    if (moderate && request.method === 'POST') {
+      return readJson((body) => {
+        const r = community.reviews.find((x) => x.id === moderate[1]);
+        if (!r) return json(response, 404, { title: 'Not Found', status: 404 });
+        if (['reject', 'hide'].includes(moderate[2]) && body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        r.status = { approve: 'published', reject: 'rejected', hide: 'hidden', restore: 'published' }[moderate[2]];
+        r.reason = body.reason ?? null;
+        response.writeHead(204).end();
+      });
     }
     if (url.pathname === '/api/v1/admin/audit') {
       return json(response, 200, page([{ id: 'a-1', at: '2026-12-10T11:00:00Z', adminId: 'admin-1', action: 'catalog.hide', targetType: 'fragrance', targetId: 'evil--xss', detail: null }]));
