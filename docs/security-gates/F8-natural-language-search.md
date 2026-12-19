@@ -1,6 +1,6 @@
 # F8 gate report: natural-language search
 
-Date: 2026-12-19. Scope: `apps/api` (`Scentia.Catalog` `QueryUnderstanding`, `GET /api/v1/catalog/ask`), `apps/web` (search box and removable chips on the catalog page and finder).
+Date: 2026-12-19. Scope: `apps/api` (`Scentia.Catalog` `QueryUnderstanding`, `GET /api/v1/catalog/ask`), `apps/web` (search box on the catalog page; the finder page does not have it yet).
 Design: `docs/superpowers/specs/2026-12-19-f8-natural-language-search-design.md` (approved: recommended settings). ADR-031 accepted. Built as one pull request.
 
 ## What was built

@@ -24,7 +24,7 @@ Only if the owner approves the cost and the privacy line later: the sentence is 
 
 ### 4. Results and quota
 - Results come from the existing ranking over our own database (same code as catalog search and the finder). Results never trigger a call to an outside source.
-- The page shows "We understood: [woody] [warm] [winter] [not: vanilla]" as removable chips. Removing or adding a chip re-runs the structured search with no parsing.
+- The page shows "We understood: [woody] [warm] [winter] [not: vanilla]" as a list. As built, the list is read-only (no removable chips yet) and the box is only on the catalog page, not the finder.
 - Anything unmatched: "We did not understand: …", with a link to the note picker.
 - Quota: decision pending in section 8; the parser itself costs nothing, so the recommendation is that the sentence box is part of the public catalog search (no quota), because it only reads our own database.
 
