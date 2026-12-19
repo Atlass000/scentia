@@ -30,7 +30,7 @@ Tests: `QueryUnderstandingTests` and `NaturalLanguageSearchTests`. Totals on thi
 ## Open findings
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
-| F8-a | Golden set has 43 sentences (design said about 100) | Low | grow it from real misses |
+| F8-a | Golden set has 87 sentences (design said about 100) | Low | partly fixed: 44 added with fixes for "nothing heavy", "ama" (Turkish "but"), "oryantal", "okyanus", "cold", plural "evenings", "nights", "days", "notes"; grow it further from real misses |
 | F8-b | Rule-based limits: no spell correction, no synonyms beyond the dictionaries, negated season, intensity, audience or house is not supported (reported as unknown) | Low | extend dictionaries; revisit a model only with owner approval |
 | F8-c | No anonymous counting of unknown words was built, so we cannot see which words visitors miss; `DATA_PRIVACY.md` needs no new row | Info | add counts only (no sentences, no user ids) if the owner wants them, with a DATA_PRIVACY row |
 | F8-d | A sentence with only season, intensity or audience gets no results and asks for a note | Info | expected; nothing is guessed |
