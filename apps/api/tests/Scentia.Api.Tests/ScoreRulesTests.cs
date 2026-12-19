@@ -194,4 +194,46 @@ public sealed class ScoreRefreshTests(ApiFixture api) : IClassFixture<ApiFixture
         Assert.Equal(2, score.Raters);
         Assert.Equal(1, score.RatersWeighted);
     }
+
+    [Fact]
+    public async Task A_run_in_small_batches_gives_the_same_scores_as_one_big_batch()
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityDb>();
+        var random = new Random(7);
+        var prefix = "batch-" + Guid.NewGuid().ToString("N")[..8] + "-";
+        var owner = Guid.NewGuid();
+        for (var f = 0; f < 7; f++)
+        {
+            var id = prefix + f;
+            for (var i = 0; i < 4 + f; i++)
+            {
+                var at = now.AddDays(-random.Next(0, 40));
+                db.Ratings.Add(new Rating { UserId = Guid.NewGuid(), FragranceId = id, Stars = random.Next(1, 6), CreatedAt = at, UpdatedAt = at });
+            }
+        }
+
+        // One fragrance that is only saved, never rated.
+        var savedOnly = prefix + "saved";
+        var collection = new Collection { Id = Guid.NewGuid(), UserId = owner, Name = "c", Description = "", IsPublic = true, CreatedAt = now, UpdatedAt = now };
+        db.Collections.Add(collection);
+        db.CollectionItems.Add(new CollectionItem { CollectionId = collection.Id, FragranceId = savedOnly, AddedAt = now });
+        await db.SaveChangesAsync();
+
+        var task = (ScoreRefreshTask)scope.ServiceProvider.GetServices<IRetentionTask>().Single(t => t.Name == "community-scores");
+        async Task<List<(string, int, int, double?, string, int, int, int)>> Snapshot() =>
+            (await db.Scores.AsNoTracking().OrderBy(s => s.FragranceId).ToListAsync())
+                .Select(s => (s.FragranceId, s.Raters, (int)Math.Round(s.RatersWeighted * 1000), s.Score is { } v ? Math.Round(v, 9) : (double?)null, s.Confidence, s.Events7d, s.EventsPrev28d, s.Savers30d)).ToList();
+
+        task.BatchSize = 500;
+        await task.RunAsync(now, CancellationToken.None);
+        var whole = await Snapshot();
+        task.BatchSize = 2;
+        await task.RunAsync(now, CancellationToken.None);
+        var batched = await Snapshot();
+
+        Assert.True(whole.Count(r => r.Item1.StartsWith(prefix)) == 8);
+        Assert.Equal(whole, batched);
+    }
 }

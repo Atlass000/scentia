@@ -18,16 +18,42 @@ public sealed class ScoreRefreshTask(CommunityDb db, IAccountAges ages, IFavorit
 
     public string Name => "community-scores";
 
+    /// <summary>How many fragrances' ratings are read at a time; memory stays bounded by this, not by the number of ratings.</summary>
+    public int BatchSize { get; set; } = 500;
+
+    private async Task<List<string>> NextFragranceIdsAsync(string? after, CancellationToken ct) =>
+        await db.Ratings.AsNoTracking()
+            .Where(r => after == null || string.Compare(r.FragranceId, after) > 0)
+            .Select(r => r.FragranceId).Distinct().OrderBy(id => id).Take(Math.Max(1, BatchSize)).ToListAsync(ct);
+
+    private async Task<List<(string FragranceId, Guid UserId, RatingInput Input)>> LoadBatchAsync(List<string> ids, CancellationToken ct)
+    {
+        var ratings = await db.Ratings.AsNoTracking().Where(r => ids.Contains(r.FragranceId))
+            .Select(r => new { r.UserId, r.FragranceId, r.Stars, r.CreatedAt }).ToListAsync(ct);
+        var created = await ages.GetCreatedAtAsync(ratings.Select(r => r.UserId).Distinct().ToList(), ct);
+        return ratings.Select(r => (r.FragranceId, r.UserId, new RatingInput(r.Stars, r.CreatedAt, created.TryGetValue(r.UserId, out var c) ? c : null))).ToList();
+    }
+
     public async Task<int> RunAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var ratings = await db.Ratings.AsNoTracking().Select(r => new { r.UserId, r.FragranceId, r.Stars, r.CreatedAt }).ToListAsync(cancellationToken);
-        var created = await ages.GetCreatedAtAsync(ratings.Select(r => r.UserId).Distinct().ToList(), cancellationToken);
-        RatingInput Input(int stars, DateTimeOffset at, Guid user) =>
-            new(stars, at, created.TryGetValue(user, out var c) ? c : null);
+        // Pass 1: the site mean, accumulated batch by batch (it only needs a weighted sum and a total weight).
+        double meanSum = 0, meanWeight = 0;
+        var ratingCount = 0;
+        for (string? after = null; ;)
+        {
+            var ids = await NextFragranceIdsAsync(after, cancellationToken);
+            if (ids.Count == 0) break;
+            after = ids[^1];
+            foreach (var (_, _, input) in await LoadBatchAsync(ids, cancellationToken))
+            {
+                var w = ScoreRules.AgeWeight(input);
+                meanSum += w * Math.Clamp(input.Stars, 1, 5);
+                meanWeight += w;
+                ratingCount++;
+            }
+        }
 
-        var inputs = ratings.Select(r => (r.FragranceId, Input: Input(r.Stars, r.CreatedAt, r.UserId))).ToList();
-        var mean = ScoreRules.SiteMean(inputs.Select(i => i.Input));
-        var byFragrance = inputs.GroupBy(i => i.FragranceId).ToDictionary(g => g.Key, g => g.Select(i => i.Input).ToList());
+        var mean = meanWeight > 0 ? meanSum / meanWeight : ScoreRules.DefaultMean;
 
         var since = now.AddDays(-(TrendRecentDays + TrendBaselineDays));
         var saves = (await favorites.GetSavesSinceAsync(since, cancellationToken)).ToList();
@@ -36,30 +62,49 @@ public sealed class ScoreRefreshTask(CommunityDb db, IAccountAges ages, IFavorit
                             where c.IsPublic && !c.Hidden && i.AddedAt >= since
                             select new SaveEvent(c.UserId, i.FragranceId, i.AddedAt)).ToListAsync(cancellationToken);
         saves.AddRange(shared);
+        // Saves are windowed to the last 35 days, so they stay in memory; ratings, the big table, do not.
+        var savesByFragrance = saves.GroupBy(s => s.FragranceId).ToDictionary(g => g.Key, g => g.ToList());
 
         var rows = new Dictionary<string, FragranceScore>();
         FragranceScore Row(string id) => rows.TryGetValue(id, out var r) ? r : rows[id] = new FragranceScore { FragranceId = id, UpdatedAt = now };
 
-        foreach (var (id, list) in byFragrance)
+        void Momentum(string fragranceId, IEnumerable<(Guid UserId, DateTimeOffset At)> ratingEvents)
         {
-            var result = ScoreRules.Compute(list, mean);
-            var row = Row(id);
-            (row.Raters, row.RatersWeighted, row.Score, row.Confidence) = (result.Raters, result.RatersWeighted, result.Score, result.Confidence);
+            // Momentum counts people, not events: one member adding a fragrance to 50 collections is one event.
+            var events = (savesByFragrance.TryGetValue(fragranceId, out var list) ? list.Select(x => (x.UserId, At: x.SavedAt)) : []).Concat(ratingEvents).ToList();
+            if (events.Count == 0) return;
+            var row = Row(fragranceId);
+            row.Events7d = events.Where(e => e.At >= now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
+            row.EventsPrev28d = events.Where(e => e.At < now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
         }
 
-        // Momentum counts people, not events: one member adding a fragrance to 50 collections is one event.
-        var events = saves.Select(x => (x.FragranceId, x.UserId, At: x.SavedAt))
-            .Concat(ratings.Where(r => r.CreatedAt >= since).Select(r => (r.FragranceId, r.UserId, At: r.CreatedAt)));
-        foreach (var group in events.GroupBy(e => e.FragranceId))
+        // Pass 2: scores and momentum, one batch of fragrances at a time.
+        var seen = new HashSet<string>();
+        for (string? after = null; ;)
         {
-            var row = Row(group.Key);
-            row.Events7d = group.Where(e => e.At >= now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
-            row.EventsPrev28d = group.Where(e => e.At < now.AddDays(-TrendRecentDays)).Select(e => e.UserId).Distinct().Count();
+            var ids = await NextFragranceIdsAsync(after, cancellationToken);
+            if (ids.Count == 0) break;
+            after = ids[^1];
+            var batch = await LoadBatchAsync(ids, cancellationToken);
+            foreach (var group in batch.GroupBy(b => b.FragranceId))
+            {
+                seen.Add(group.Key);
+                var result = ScoreRules.Compute(group.Select(g => g.Input).ToList(), mean);
+                var row = Row(group.Key);
+                (row.Raters, row.RatersWeighted, row.Score, row.Confidence) = (result.Raters, result.RatersWeighted, result.Score, result.Confidence);
+                Momentum(group.Key, group.Where(g => g.Input.RatedAt >= since).Select(g => (g.UserId, g.Input.RatedAt)));
+            }
         }
 
-        foreach (var group in saves.GroupBy(s => s.FragranceId))
+        // Fragrances that were only saved, never rated.
+        foreach (var id in savesByFragrance.Keys.Where(k => !seen.Contains(k)).ToList())
         {
-            Row(group.Key).Savers30d = group.Where(s => s.SavedAt >= now.AddDays(-SaverWindowDays)).Select(s => s.UserId).Distinct().Count();
+            Momentum(id, []);
+        }
+
+        foreach (var (id, list) in savesByFragrance)
+        {
+            Row(id).Savers30d = list.Where(s => s.SavedAt >= now.AddDays(-SaverWindowDays)).Select(s => s.UserId).Distinct().Count();
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -68,7 +113,7 @@ public sealed class ScoreRefreshTask(CommunityDb db, IAccountAges ages, IFavorit
         db.Scores.AddRange(rows.Values);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        log.LogInformation("Scores refreshed: {Fragrances} fragrances, {Ratings} ratings, {Saves} save events", rows.Count, ratings.Count, saves.Count);
+        log.LogInformation("Scores refreshed: {Fragrances} fragrances, {Ratings} ratings, {Saves} save events", rows.Count, ratingCount, saves.Count);
         return 0; // nothing is expired or erased here; the log line carries the counts
     }
 }
