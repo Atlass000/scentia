@@ -42,9 +42,32 @@ public interface ICommunityStore
     Task<IReadOnlyList<Review>> GetUserReviewsAsync(Guid userId, CancellationToken ct);
 
     Task<IReadOnlyList<Report>> GetUserReportsAsync(Guid userId, CancellationToken ct);
+
+    Task<int> CountCollectionsAsync(Guid userId, CancellationToken ct);
+
+    Task<Collection?> GetCollectionAsync(Guid id, CancellationToken ct);
+
+    Task<IReadOnlyList<(Collection Collection, int Items)>> ListCollectionsAsync(Guid userId, CancellationToken ct);
+
+    Task<bool> SaveCollectionAsync(Collection collection, bool isNew, CancellationToken ct);
+
+    Task<bool> DeleteCollectionAsync(Guid userId, Guid id, CancellationToken ct);
+
+    Task<IReadOnlyList<CollectionItem>> GetItemsAsync(Guid collectionId, CancellationToken ct);
+
+    /// <summary>False when the collection is full; adding an item twice is fine.</summary>
+    Task<bool> AddItemAsync(Guid collectionId, string fragranceId, int maxItems, DateTimeOffset now, CancellationToken ct);
+
+    Task<bool> RemoveItemAsync(Guid collectionId, string fragranceId, CancellationToken ct);
+
+    Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListReportedCollectionsAsync(int page, int pageSize, CancellationToken ct);
+
+    Task<bool> SetCollectionHiddenAsync(Guid id, bool hidden, string? reason, DateTimeOffset now, CancellationToken ct);
+
+    Task<IReadOnlyList<(Collection Collection, string[] FragranceIds)>> GetUserCollectionsWithItemsAsync(Guid userId, CancellationToken ct);
 }
 
 /// <summary>A published review as the public sees it: nickname only, never a user id.</summary>
 public sealed record PublicReview(Guid Id, string Nickname, int? Stars, string Text, string[] Chips, DateTimeOffset CreatedAt);
 
-public sealed record ModerationItem(Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);
+public sealed record ModerationItem(string Kind, Guid Id, string FragranceId, string Nickname, int? Stars, string Text, string Status, int ReportCount, DateTimeOffset CreatedAt);

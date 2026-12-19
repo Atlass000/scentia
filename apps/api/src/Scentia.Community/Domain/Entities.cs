@@ -99,17 +99,20 @@ public static class ReviewRules
     private static readonly string[] Blocked = ["viagra", "casino", "bahis", "kumar", "whatsapp", "telegram"];
 
     private static readonly System.Text.RegularExpressions.Regex Link = new(
-        @"(https?:|www\.|ftp:|@|\b[a-z0-9-]+\.(com|net|org|io|co|info|xyz|ru|tr|me|ly|shop|store|click|top)\b)",
+        @"(https?:|www\.|ftp:|javascript:|data:|vbscript:|file:|mailto:|tel:|\]\(|@|\b[a-z0-9-]+\.(com|net|org|io|co|info|xyz|ru|tr|me|ly|shop|store|click|top)\b)",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     public enum TextProblem { None, TooShort, TooLong, Markup, Link, Blocked }
 
     /// <summary>Trims the text and checks it. Rejects instead of changing it, so nothing is silently altered.</summary>
-    public static TextProblem CheckText(string? raw, out string text)
+    public static TextProblem CheckText(string? raw, out string text) => CheckPlain(raw, MinTextLength, MaxTextLength, out text);
+
+    /// <summary>The same plain-text rules for any short public text (review, collection name or description).</summary>
+    public static TextProblem CheckPlain(string? raw, int min, int max, out string text)
     {
         text = (raw ?? "").Trim();
-        if (text.Length < MinTextLength) return TextProblem.TooShort;
-        if (text.Length > MaxTextLength) return TextProblem.TooLong;
+        if (text.Length < min) return TextProblem.TooShort;
+        if (text.Length > max) return TextProblem.TooLong;
         if (text.Any(c => c is '<' or '>' || (char.IsControl(c) && c is not '\n' && c is not '\r' && c is not '\t'))) return TextProblem.Markup;
         if (Link.IsMatch(text)) return TextProblem.Link;
         var lower = text.ToLowerInvariant();
@@ -154,4 +157,41 @@ public static class NicknameRules
         if (!nickname.Any(char.IsLetter)) return false;
         return !Reserved.Contains(Normalize(nickname));
     }
+}
+
+
+/// <summary>A named list of fragrances. Private by default; public ones have a page anyone can open.</summary>
+public sealed class Collection
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public bool IsPublic { get; set; }
+
+    /// <summary>Set by a moderator after a report; the page then answers 404 and the owner can only delete.</summary>
+    public bool Hidden { get; set; }
+
+    public string? Reason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class CollectionItem
+{
+    public Guid CollectionId { get; set; }
+    public string FragranceId { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+}
+
+public static class CollectionRules
+{
+    public const int MinNameLength = 2;
+    public const int MaxNameLength = 60;
+    public const int MaxDescriptionLength = 300;
+    public const int MaxItems = 100;
+    public const int FreeLimit = 10;
+    public const int PaidLimit = 50;
+
+    public static int LimitFor(string planCode) => planCode == "free" ? FreeLimit : PaidLimit;
 }

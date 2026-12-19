@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fragranceIdPattern, safeHref, type NoteDto } from '@/client/catalog';
+import { AddToCollection } from '@/components/community/AddToCollection';
+import { CommunitySection } from '@/components/community/CommunitySection';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { Bottle } from '@/components/scene/Bottle';
 import { BottleRing } from '@/components/scene/BottleRing';
@@ -117,6 +119,7 @@ export default async function FragrancePage({ params }: Props) {
             </div>
             <div className="relative order-3 mx-auto flex max-w-sm flex-col gap-4 md:mx-0 md:justify-self-end">
               <FavoriteButton fragranceId={fragrance.id} />
+              <AddToCollection fragranceId={fragrance.id} />
               <a href="#similar" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSimilar')}</a>
               <a href="#sources" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSources')}</a>
             </div>
@@ -163,6 +166,8 @@ export default async function FragrancePage({ params }: Props) {
             <p className="mt-3 max-w-prose whitespace-pre-line">{fragrance.description}</p>
           </section>
         )}
+
+        <CommunitySection fragranceId={fragrance.id} />
 
         <section aria-labelledby="sources" className="mt-8 border-t border-line pt-6">
           <h2 id="sources" className="display-section">{t('fragrance.sources')}</h2>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AccountLibrary } from '@/components/AccountLibrary';
+import { MyCollections } from '@/components/community/MyCollections';
 import { MarketingCard } from '@/components/MarketingCard';
 import { TwoFactorCard } from '@/components/TwoFactorCard';
 import { PlanCard } from '@/components/PlanCard';
@@ -52,6 +53,7 @@ export default function AccountPage() {
       <TwoFactorCard />
       <MarketingCard />
       <AccountLibrary />
+      <MyCollections />
       <AuthForm
         headingLevel={2}
         showBackLink={false}
