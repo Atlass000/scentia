@@ -99,7 +99,7 @@ public static class ReviewRules
     private static readonly string[] Blocked = ["viagra", "casino", "bahis", "kumar", "whatsapp", "telegram"];
 
     private static readonly System.Text.RegularExpressions.Regex Link = new(
-        @"(https?:|www\.|ftp:|@|\b[a-z0-9-]+\.(com|net|org|io|co|info|xyz|ru|tr|me|ly|shop|store|click|top)\b)",
+        @"(https?:|www\.|ftp:|javascript:|data:|vbscript:|file:|mailto:|tel:|\]\(|@|\b[a-z0-9-]+\.(com|net|org|io|co|info|xyz|ru|tr|me|ly|shop|store|click|top)\b)",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     public enum TextProblem { None, TooShort, TooLong, Markup, Link, Blocked }
