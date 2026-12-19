@@ -108,5 +108,19 @@ export async function getOffers(id: string): Promise<{ offers: OfferDto[]; hasSp
     return { ...((await response.json()) as { offers: OfferDto[]; hasSponsored: boolean }), now: Date.now() };
   } catch {
     return { offers: [], hasSponsored: false, now: Date.now() };
+export type RankingItem = {
+  rank: number; fragranceId: string; name: string; house: string; score: number | null;
+  confidence: string; raters: number | null; savers: number | null; trend: string | null;
+};
+export type RankingPage = { kind: string; page: number; pageSize: number; total: number; enoughData: boolean; updatedAt: string | null; items: RankingItem[] };
+
+/** Null when the ranking cannot be read; the page then says so instead of showing an empty list as if it were real. */
+export async function getRanking(kind: string, page: number): Promise<RankingPage | null> {
+  try {
+    const response = await apiGet(`/api/v1/rankings?kind=${encodeURIComponent(kind)}&page=${page}`, 300);
+    if (!response.ok) return null;
+    return (await response.json()) as RankingPage;
+  } catch {
+    return null;
   }
 }

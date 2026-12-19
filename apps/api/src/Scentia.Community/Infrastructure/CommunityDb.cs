@@ -14,6 +14,7 @@ public sealed class CommunityDb(DbContextOptions<CommunityDb> options) : DbConte
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<CollectionItem> CollectionItems => Set<CollectionItem>();
+    public DbSet<FragranceScore> Scores => Set<FragranceScore>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -76,6 +77,14 @@ public sealed class CommunityDb(DbContextOptions<CommunityDb> options) : DbConte
             i.HasKey(x => new { x.CollectionId, x.FragranceId });
             i.Property(x => x.FragranceId).HasMaxLength(200).IsRequired();
             i.HasIndex(x => x.FragranceId);
+        });
+
+        builder.Entity<FragranceScore>(f =>
+        {
+            f.ToTable("fragrance_scores");
+            f.HasKey(x => x.FragranceId);
+            f.Property(x => x.FragranceId).HasMaxLength(200);
+            f.Property(x => x.Confidence).HasMaxLength(8).IsRequired();
         });
     }
 }

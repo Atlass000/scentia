@@ -83,8 +83,16 @@ const handleCommunity = (request, response, url, user, readJson) => {
     const r = ratingsOf(fid);
     const sum = r.reduce((a, [, v]) => a + v, 0);
     const enough = r.length >= 5;
-    return { fragranceId: fid, ratingCount: r.length, average: enough ? Math.round((sum / r.length) * 10) / 10 : null, enoughRatings: enough };
+    return { fragranceId: fid, ratingCount: r.length, average: enough ? Math.round((sum / r.length) * 10) / 10 : null, enoughRatings: enough, score: null, confidence: 'none', savers: null, scoreUpdatedAt: null };
   };
+  if (path === '/api/v1/rankings' && method === 'GET') {
+    const kind = url.searchParams.get('kind');
+    if (!['top', 'saved', 'rising'].includes(kind ?? '')) return problem(response, 400, 'Unknown ranking or filter.'), true;
+    const empty = { kind, page: 1, pageSize: 20, total: 0, enoughData: false, updatedAt: null, items: [] };
+    if (kind !== 'top') return json(response, 200, empty), true;
+    const items = [{ rank: 1, fragranceId: 'tom-ford--oud-wood', name: 'Oud Wood', house: 'Tom Ford', score: 4.5, confidence: 'fair', raters: 24, savers: null, trend: null }];
+    return json(response, 200, { ...empty, total: 1, enoughData: true, updatedAt: '2026-12-19T03:00:00Z', items }), true;
+  }
   let m = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/community$/.exec(path);
   if (m && method === 'GET') return fragrances[m[1]] ? (json(response, 200, summary(m[1])), true) : (problem(response, 404, 'Not Found'), true);
   m = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/reviews$/.exec(path);

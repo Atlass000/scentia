@@ -29,6 +29,28 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
         return row is null ? new RatingTotals(0, 0) : new RatingTotals(row.Count, row.Sum);
     }
 
+    public Task<FragranceScore?> GetScoreAsync(string fragranceId, CancellationToken ct) =>
+        db.Scores.AsNoTracking().FirstOrDefaultAsync(s => s.FragranceId == fragranceId, ct);
+
+    public async Task<IReadOnlyList<FragranceScore>> ListScoresAsync(string kind, int take, CancellationToken ct)
+    {
+        var scores = db.Scores.AsNoTracking();
+        switch (kind)
+        {
+            case RankingKinds.Top:
+                return await scores.Where(s => s.Score != null && s.RatersWeighted >= RankingKinds.MinEntries)
+                    .OrderByDescending(s => s.Score).ThenByDescending(s => s.RatersWeighted).ThenBy(s => s.FragranceId).Take(take).ToListAsync(ct);
+            case RankingKinds.Saved:
+                return await scores.Where(s => s.Savers30d >= RankingKinds.MinEntries)
+                    .OrderByDescending(s => s.Savers30d).ThenBy(s => s.FragranceId).Take(take).ToListAsync(ct);
+            default:
+                // Rising: the last 7 days run faster than the 28 days before (per day), with enough events to mean something.
+                return await scores.Where(s => s.Events7d + s.EventsPrev28d >= RankingKinds.MinEntries && s.Events7d * 4.0 > s.EventsPrev28d * 1.25)
+                    .OrderByDescending(s => s.Events7d * 4.0 / (s.EventsPrev28d < 4 ? 4 : s.EventsPrev28d)).ThenByDescending(s => s.Events7d).ThenBy(s => s.FragranceId)
+                    .Take(take).ToListAsync(ct);
+        }
+    }
+
     public async Task<IReadOnlyList<Rating>> GetUserRatingsAsync(Guid userId, CancellationToken ct) =>
         await db.Ratings.AsNoTracking().Where(r => r.UserId == userId).OrderBy(r => r.CreatedAt).ToListAsync(ct);
 
