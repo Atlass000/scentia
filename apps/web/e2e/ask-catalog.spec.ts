@@ -30,3 +30,11 @@ test('markup in the sentence is shown as text and the page passes the accessibil
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('the finder page has a sentence box that opens the catalog reading', async ({ page }) => {
+  await page.goto('/en/finder');
+  await page.getByLabel('Or describe a scent in a sentence').fill('deep oud without vanilla');
+  await page.getByRole('button', { name: 'Search the catalog' }).click();
+  await expect(page).toHaveURL(/\/en\/catalog\?ask=/);
+  await expect(page.getByTestId('ask-results').getByText('without Vanilla')).toBeVisible();
+});
