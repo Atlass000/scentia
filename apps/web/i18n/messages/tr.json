@@ -888,5 +888,6 @@
   "admin.staging.import.reason.licence": "lisans yok",
   "admin.staging.import.reason.year": "yıl bir sayı değil",
   "admin.staging.import.reason.columns": "sütun sayısı ilk satırla uyuşmuyor",
+  "fragrance.photoAlt": "{house} {name} fotoğrafı",
   "fragrance.photoCredit": "Fotoğraf: {author}, {licence}"
 }

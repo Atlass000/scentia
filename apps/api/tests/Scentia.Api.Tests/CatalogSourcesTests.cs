@@ -321,7 +321,7 @@ public sealed class CatalogStagingTests(ApiFixture api) : IClassFixture<ApiFixtu
     }
 }
 
-public sealed class CatalogStagingAdminTests(ApiFixture api) : IClassFixture<ApiFixture>
+public sealed class CatalogStagingAdminTests(PhotoFixture api) : IClassFixture<PhotoFixture>
 {
     private async Task<(TestUser Admin, Guid Id, string Brand, string Name)> QueuedAsync(CandidatePhoto? photo = null)
     {
@@ -404,7 +404,14 @@ public sealed class CatalogStagingAdminTests(ApiFixture api) : IClassFixture<Api
         Assert.Equal("Jane Doe", shown.GetProperty("author").GetString());
         Assert.Equal("CC BY-SA", shown.GetProperty("licence").GetString());
         Assert.Equal("https://commons.wikimedia.org/wiki/File:Q.jpg", shown.GetProperty("sourceUrl").GetString());
-        Assert.Equal("https://upload.wikimedia.org/thumb/a/800px-Q.jpg", shown.GetProperty("url").GetString());
+        // Never the Wikimedia address: our own endpoint, which serves the stored copy.
+        Assert.Equal($"/api/v1/fragrances/{fragranceId}/photo", shown.GetProperty("url").GetString());
+        var file = await TestUsers.NewClient(api).GetAsync($"/api/v1/fragrances/{fragranceId}/photo");
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal("image/jpeg", file.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", file.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Contains("max-age=31536000", file.Headers.CacheControl!.ToString());
+        Assert.Equal(PhotoFixture.Jpeg, await file.Content.ReadAsByteArrayAsync());
         var source = dto.GetProperty("sources").EnumerateArray().Single();
         Assert.Equal(("wikidata", "CC0"), (source.GetProperty("source").GetString(), source.GetProperty("license").GetString()));
 
@@ -423,6 +430,37 @@ public sealed class CatalogStagingAdminTests(ApiFixture api) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.Conflict, (await AdminHelpers.Post(admin, $"/api/v1/admin/catalog-staging/{id}/reject", new { password = admin.Password })).StatusCode);
         var audit = (await AdminHelpers.Json(await admin.Client.GetAsync("/api/v1/admin/audit"))).GetProperty("items").EnumerateArray();
         Assert.Contains(audit, a => a.GetProperty("action").GetString() == "staging.approve" && a.GetProperty("targetId").GetString() == id.ToString());
+    }
+
+    [Theory]
+    [InlineData("https://upload.wikimedia.org/bad-type.jpg")]
+    [InlineData("https://upload.wikimedia.org/too-big.jpg")]
+    [InlineData("https://upload.wikimedia.org/not-an-image.jpg")]
+    [InlineData("https://upload.wikimedia.org/redirect-away.jpg")]
+    [InlineData("https://upload.wikimedia.org/missing.jpg")]
+    public async Task When_the_download_fails_the_approval_still_succeeds_without_a_photo_url(string url)
+    {
+        var photo = new CandidatePhoto(url, "CC0", null, "https://commons.wikimedia.org/wiki/File:X.jpg");
+        var (admin, id, brand, name) = await QueuedAsync(photo);
+        var fragranceId = FragranceFactory.IdFor(brand, name);
+        Assert.Equal(HttpStatusCode.OK, (await AdminHelpers.Post(admin, $"/api/v1/admin/catalog-staging/{id}/approve", new { password = admin.Password })).StatusCode);
+        var dto = await AdminHelpers.Json(await TestUsers.NewClient(api).GetAsync($"/api/v1/fragrances/{fragranceId}"));
+        Assert.True(!dto.TryGetProperty("photo", out var shown) || shown.ValueKind == JsonValueKind.Null);
+        Assert.Equal(HttpStatusCode.NotFound, (await TestUsers.NewClient(api).GetAsync($"/api/v1/fragrances/{fragranceId}/photo")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_photo_endpoint_is_public_but_refuses_unknown_unpublished_and_unsafe_ids()
+    {
+        var anon = TestUsers.NewClient(api);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/v1/fragrances/does-not-exist/photo")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/v1/fragrances/..%2f..%2fetc%2fpasswd/photo")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/v1/fragrances/UPPER/photo")).StatusCode);
+
+        // A file on disk for an id that is not a published fragrance is never served.
+        var orphan = "orphan-" + CatalogStagingTests.Suffix().ToLowerInvariant();
+        await api.Factory.Services.GetRequiredService<PhotoStore>().SaveAsync(orphan, ".jpg", PhotoFixture.Jpeg, default);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/v1/fragrances/{orphan}/photo")).StatusCode);
     }
 
     [Fact]
@@ -469,5 +507,147 @@ public sealed class CatalogStagingAdminTests(ApiFixture api) : IClassFixture<Api
         }
 
         Assert.Equal(HttpStatusCode.Conflict, (await AdminHelpers.Post(admin, $"/api/v1/admin/catalog-staging/{id}/approve", new { password = admin.Password })).StatusCode);
+    }
+}
+
+/// <summary>A fixture whose photo downloads answer from memory (the only allowed host) and whose photo folder is a temp directory.</summary>
+public sealed class PhotoFixture : ApiFixture
+{
+    public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8];
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "scentia-photos-" + Guid.NewGuid().ToString("N"));
+
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration => new Dictionary<string, string?> { ["Catalog:Photos:Directory"] = _dir };
+
+    protected override void ConfigureTestServices(IServiceCollection services) =>
+        services.AddHttpClient<PhotoDownloader>().ConfigurePrimaryHttpMessageHandler(() => new Answer());
+
+    private sealed class Answer : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host != PhotoDownloader.AllowedHost) throw new InvalidOperationException("Unexpected host " + uri.Host);
+            HttpResponseMessage Ok(byte[] bytes, string type) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { { "Content-Type", type } } } };
+            return Task.FromResult(uri.AbsolutePath switch
+            {
+                "/bad-type.jpg" => Ok(Jpeg, "text/html"),
+                "/too-big.jpg" => Ok(new byte[9 * 1024 * 1024].Select((_, i) => i < 3 ? (byte)(i == 0 ? 0xFF : i == 1 ? 0xD8 : 0xFF) : (byte)0).ToArray(), "image/jpeg"),
+                "/not-an-image.jpg" => Ok("<html>nope</html>"u8.ToArray(), "image/jpeg"),
+                "/redirect-away.jpg" => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("https://evil.example/x.jpg") } },
+                "/missing.jpg" => new HttpResponseMessage(HttpStatusCode.NotFound),
+                _ => Ok(Jpeg, "image/jpeg"),
+            });
+        }
+    }
+}
+
+public sealed class PhotoDownloaderTests
+{
+    private static PhotoDownloader Make(Func<HttpRequestMessage, HttpResponseMessage> respond, out PhotoStore store, int max = 1024)
+    {
+        var options = Options.Create(new PhotoOptions { Directory = Path.Combine(Path.GetTempPath(), "scentia-pd-" + Guid.NewGuid().ToString("N")), MaxBytes = max });
+        store = new PhotoStore(options);
+        return new PhotoDownloader(new HttpClient(new Fake(respond)), store, options, NullLogger<PhotoDownloader>.Instance);
+    }
+
+    private sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(respond(request));
+        }
+    }
+
+    private static HttpResponseMessage Image(byte[] bytes, string type = "image/jpeg") => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { { "Content-Type", type } } } };
+
+    [Theory]
+    [InlineData("http://upload.wikimedia.org/a.jpg")]
+    [InlineData("https://upload.wikimedia.org.evil.example/a.jpg")]
+    [InlineData("https://evil.example/upload.wikimedia.org/a.jpg")]
+    [InlineData("https://user@upload.wikimedia.org/a.jpg")]
+    [InlineData("https://upload.wikimedia.org:8443/a.jpg")]
+    [InlineData("https://commons.wikimedia.org/a.jpg")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("not a url")]
+    public async Task Only_https_upload_wikimedia_org_is_ever_requested(string url)
+    {
+        var downloader = Make(_ => throw new InvalidOperationException("network"), out var store);
+        Assert.False(await downloader.DownloadAsync("safe-id", url, default));
+        Assert.False(store.Exists("safe-id"));
+    }
+
+    [Fact]
+    public async Task A_good_jpeg_png_or_webp_is_stored_and_found_again()
+    {
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0 };
+        var downloader = Make(_ => Image(png, "image/png"), out var store);
+        Assert.True(await downloader.DownloadAsync("a-b", "https://upload.wikimedia.org/x.png", default));
+        Assert.Equal("image/png", store.Find("a-b")!.Value.ContentType);
+        Assert.Equal(png, await File.ReadAllBytesAsync(store.Find("a-b")!.Value.Path));
+    }
+
+    [Theory]
+    [InlineData("image/svg+xml")]
+    [InlineData("text/html")]
+    [InlineData("image/gif")]
+    [InlineData("application/octet-stream")]
+    public async Task Other_content_types_are_refused(string type)
+    {
+        var downloader = Make(_ => Image([0xFF, 0xD8, 0xFF, 1], type), out var store);
+        Assert.False(await downloader.DownloadAsync("id1", "https://upload.wikimedia.org/x.jpg", default));
+        Assert.False(store.Exists("id1"));
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_what_its_type_says_is_refused()
+    {
+        var downloader = Make(_ => Image("<svg onload=alert(1)>"u8.ToArray()), out var store);
+        Assert.False(await downloader.DownloadAsync("id2", "https://upload.wikimedia.org/x.jpg", default));
+        Assert.False(store.Exists("id2"));
+    }
+
+    [Fact]
+    public async Task The_size_cap_holds_with_and_without_a_length_header()
+    {
+        var big = new byte[2000]; big[0] = 0xFF; big[1] = 0xD8; big[2] = 0xFF;
+        Assert.False(await Make(_ => Image(big), out _).DownloadAsync("id3", "https://upload.wikimedia.org/x.jpg", default));
+        var chunked = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(big)) { Headers = { { "Content-Type", "image/jpeg" } } } };
+        Assert.False(await Make(_ => chunked, out _).DownloadAsync("id3", "https://upload.wikimedia.org/x.jpg", default));
+    }
+
+    [Fact]
+    public async Task Redirects_stay_on_the_allowed_host_and_are_limited()
+    {
+        HttpResponseMessage Redirect(string to) => new(HttpStatusCode.Found) { Headers = { Location = new Uri(to) } };
+        var away = Make(_ => Redirect("https://evil.example/x.jpg"), out _);
+        Assert.False(await away.DownloadAsync("id4", "https://upload.wikimedia.org/x.jpg", default));
+        var loop = Make(_ => Redirect("https://upload.wikimedia.org/again.jpg"), out _);
+        Assert.False(await loop.DownloadAsync("id4", "https://upload.wikimedia.org/x.jpg", default));
+        var inside = Make(r => r.RequestUri!.AbsolutePath == "/x.jpg" ? new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("/y.jpg", UriKind.Relative) } } : Image([0xFF, 0xD8, 0xFF, 9]), out var store);
+        Assert.True(await inside.DownloadAsync("id5", "https://upload.wikimedia.org/x.jpg", default));
+        Assert.True(store.Exists("id5"));
+    }
+
+    [Fact]
+    public async Task A_network_error_is_a_false_not_an_exception_and_the_agent_has_no_personal_data()
+    {
+        var downloader = Make(_ => throw new HttpRequestException("down"), out _);
+        Assert.False(await downloader.DownloadAsync("id6", "https://upload.wikimedia.org/x.jpg", default));
+        Assert.DoesNotContain("@", OpenSourceHttp.UserAgent.Replace("+https://github.com/Atlass000/scentia", ""));
+    }
+
+    [Theory]
+    [InlineData("../evil")]
+    [InlineData("a/b")]
+    [InlineData("UPPER")]
+    [InlineData("")]
+    public async Task Unsafe_ids_never_touch_the_disk(string id)
+    {
+        var downloader = Make(_ => Image([0xFF, 0xD8, 0xFF, 1]), out var store);
+        Assert.False(await downloader.DownloadAsync(id, "https://upload.wikimedia.org/x.jpg", default));
+        Assert.Null(store.Find(id));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(id, ".jpg", [1], default));
     }
 }

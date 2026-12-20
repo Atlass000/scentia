@@ -26,7 +26,7 @@ const fragrances = {
     id: 'demo--photo', name: 'Photo Study', house: 'Demo House', year: 2021, concentration: 'Eau de Parfum', gender: 'unisex', category: 'niche', family: 'Woody',
     description: 'Fixture with an open-licence photo.', perfumers: [], notes: pyramid(['Lemon'], ['Cedar'], ['Musk'], []), accords: [{ name: 'woody', strength: 80 }],
     sources: [{ source: 'wikidata', url: 'https://www.wikidata.org/wiki/Q1', attribution: 'Data: Wikidata (CC0)', license: 'CC0' }],
-    photo: { url: '/photos/q1.jpg', licence: 'CC BY-SA 4.0', author: 'Jane Photographer', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Q1.jpg' },
+    photo: { url: '/api/v1/fragrances/demo--photo/photo', licence: 'CC BY-SA 4.0', author: 'Jane Photographer', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Q1.jpg' },
   },
   ...Object.fromEntries([
     ['demo--rose', 'Rose Study', 'Floral', ['Bergamot'], ['Rose', 'Jasmine'], ['Musk']],
@@ -281,6 +281,11 @@ createServer((request, response) => {
     return;
   }
   // F7: public offers of one fragrance (the same shape the API sends) and the admin lists below.
+  // Our own copy of an approved photo (a 16x16 PNG), served like the real endpoint: long cache, nosniff.
+  if (url.pathname === '/api/v1/fragrances/demo--photo/photo') {
+    response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    return response.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4sSCKJMQwqmFUw/DVAACpb8IQU8Yr0gAAAABJRU5ErkJggg==', 'base64'));
+  }
   const publicOffers = /^\/api\/v1\/fragrances\/([a-z0-9-]+)\/offers$/.exec(url.pathname);
   if (publicOffers && request.method === 'GET') {
     if (!fragrances[publicOffers[1]]) return problem(response, 404, 'Not Found');

@@ -117,6 +117,21 @@ test('the fragrance page credits the photo author and licence, and only when a p
   const credit = page.getByTestId('photo-credit').getByRole('link', { name: 'Photo: Jane Photographer, CC BY-SA 4.0' });
   await expect(credit).toHaveAttribute('href', 'https://commons.wikimedia.org/wiki/File:Q1.jpg');
   await expect(credit).toHaveAttribute('rel', /noopener/);
+  // The picture is our own copy (same origin), above the credit line, with a real alt text and no inline style.
+  const photo = page.getByTestId('fragrance-photo');
+  await expect(photo).toHaveAttribute('src', '/api/v1/fragrances/demo--photo/photo');
+  await expect(photo).toHaveAttribute('alt', 'Photo of Photo Study by Demo House');
+  await expect(photo).toHaveAttribute('width', '480');
+  expect(await photo.getAttribute('style')).toBeNull();
+  expect(await photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await photo.evaluate((img) => new URL((img as HTMLImageElement).src).origin === location.origin)).toBe(true);
+  const imageBeforeCredit = await page.evaluate(() => {
+    const img = document.querySelector('[data-testid="fragrance-photo"]');
+    const credit = document.querySelector('[data-testid="photo-credit"]');
+    return !!img && !!credit && !!(img.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(imageBeforeCredit).toBe(true);
   await page.goto('/en/fragrance/demo--rose');
   await expect(page.getByTestId('photo-credit')).toHaveCount(0);
+  await expect(page.getByTestId('fragrance-photo')).toHaveCount(0);
 });

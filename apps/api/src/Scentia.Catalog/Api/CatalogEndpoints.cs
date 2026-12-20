@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Scentia.Catalog.Application;
 using System.Security.Claims;
 using Scentia.Catalog.Infrastructure;
+using Scentia.Catalog.Infrastructure.Sources;
 using Scentia.Catalog.Domain;
 using Scentia.Contracts;
 
@@ -256,14 +257,24 @@ public static partial class CatalogEndpoints
             return Results.Ok(new { brand = b, fragrances = items });
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
-        group.MapGet("/fragrances/{id}", async (HttpContext http, string id, string? lang, ICatalogStore store, CancellationToken ct) =>
+        group.MapGet("/fragrances/{id}", async (HttpContext http, string id, string? lang, ICatalogStore store, PhotoStore photos, CancellationToken ct) =>
         {
             if (!TryLang(lang, out var language)) return Invalid("lang", "Use en or tr.");
             if (!IdPattern().IsMatch(id)) return Results.NotFound();
             var f = await store.GetPublishedAsync(id, ct);
             if (f is null) return Results.NotFound();
             Cache(http, 300);
-            return Results.Ok(ToDto(f, vocabulary, language));
+            return Results.Ok(ToDto(f, vocabulary, language, photos));
+        }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
+
+        // Our own copy of the approved photo. Served only for a published fragrance; the type comes from the file we stored, never from the request.
+        group.MapGet("/fragrances/{id}/photo", async (HttpContext http, string id, ICatalogStore store, PhotoStore photos, CancellationToken ct) =>
+        {
+            if (!IdPattern().IsMatch(id)) return Results.NotFound();
+            if (await store.GetPublishedAsync(id, ct) is null || photos.Find(id) is not var (path, contentType)) return Results.NotFound();
+            http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan), contentType);
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
         // Where to buy (F7): our own database only; prices older than 72 hours are hidden, never shown as current.
@@ -362,7 +373,7 @@ public static partial class CatalogEndpoints
         };
     }
 
-    private static FragranceDto ToDto(Fragrance f, NoteVocabulary vocabulary, string lang)
+    private static FragranceDto ToDto(Fragrance f, NoteVocabulary vocabulary, string lang, PhotoStore? photos = null)
     {
         List<NoteDto> Tier(Tier tier) => f.NotesOf(tier).Select(id => new NoteDto(id, vocabulary.NameOf(id, lang))).ToList();
         var other = Tier(Domain.Tier.Untiered)
@@ -374,12 +385,13 @@ public static partial class CatalogEndpoints
             new PyramidDto(Tier(Domain.Tier.Top), Tier(Domain.Tier.Heart), Tier(Domain.Tier.Base), other),
             f.Accords.OrderByDescending(a => a.Strength ?? 0).Select(a => new AccordDto(a.Name, a.Strength)).ToList(),
             f.Sources.Select(s => new SourceDto(s.Source, s.Url, s.Attribution, s.License)).ToList(),
-            PhotoOf(f));
+            PhotoOf(f, photos));
     }
 
     /// <summary>Only a photo with all its licence facts is shown. A missing author (only allowed for CC0 and public domain) is shown as "unknown author" by the web app, never invented.</summary>
-    private static PhotoDto? PhotoOf(Fragrance f) =>
-        f.PhotoUrl is { } url && f.PhotoLicence is { } licence && f.PhotoSourceUrl is { } page
-            ? new PhotoDto(url, f.PhotoAuthor ?? "", licence, page)
+    /// <summary>The address is always our own endpoint, and only once the file is stored: nothing is hot-linked.</summary>
+    private static PhotoDto? PhotoOf(Fragrance f, PhotoStore? photos) =>
+        photos is not null && f.PhotoLicence is { } licence && f.PhotoSourceUrl is { } page && f.PhotoUrl is not null && photos.Exists(f.Id)
+            ? new PhotoDto($"/api/v1/fragrances/{f.Id}/photo", f.PhotoAuthor ?? "", licence, page)
             : null;
 }

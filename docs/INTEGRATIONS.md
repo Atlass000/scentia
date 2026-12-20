@@ -95,7 +95,8 @@ Web: the form at the top of `/admin/catalog-staging`. Columns, first line requir
 
 Brand or shop feeds and prices stay under F7 (permitted feeds only).
 Open items: the Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) must be checked on wikidata.org before the first run;
-photos are linked from Commons for now, copying them to our own storage (design point 4) is a later slice.
+photos are no longer hot-linked: when an admin approves a record, the API downloads the photo once (`PhotoDownloader`) and serves it from `GET /api/v1/fragrances/{id}/photo`.
+Photo download rules: https on `upload.wikimedia.org` only (port 443, no user info), redirects only inside that host (at most 3), jpeg, png or webp whose first bytes match the type, 8 MB cap (`Catalog:Photos:MaxBytes`), 30-second limit, the same descriptive agent as the sync, no personal data. Files live in `Catalog:Photos:Directory` (production: the `catalog_photos` volume at `/data/catalog-photos`); the endpoint sends `Cache-Control: public, max-age=31536000, immutable` and `X-Content-Type-Options: nosniff`. If the download fails, the approval still succeeds, the failure is logged and the page keeps the drawn scene; the API only shows `photo` once the stored file exists, and its `url` is always our own endpoint.
 
 ## Price sources (F7)
 

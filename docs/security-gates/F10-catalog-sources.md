@@ -35,7 +35,7 @@ No new package, cookie, header or anonymous endpoint (the anonymous allow list i
 | Id | Finding | Severity | Plan |
 |---|---|---|---|
 | F10-a | The Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) and the licences must be checked on wikidata.org and Commons before the job is switched on | Medium | owner or next session checks, then sets `Catalog:SourceSync:Enabled` |
-| F10-b | Photos are linked from Commons (a scaled copy), not yet copied to our own storage as design point 4 asks | Medium | next slice; until then the web CSP must allow `upload.wikimedia.org` images or the photo stays unshown |
+| F10-b | ~~Photos are linked from Commons, not copied~~ | Medium | Closed by the photo storage slice (below): approved photos are downloaded once and served from our own endpoint; the CSP is unchanged (`img-src 'self'`) |
 | F10-c | No web screen for the queue yet; no takedown action that removes a photo and blocks re-import beyond reject and the existing hide | Medium | web slice and a small follow-up |
 | F10-d | Open Beauty Facts adapter and admin CSV import | Closed | built in the follow-up slice below |
 | F10-e | The Open Beauty Facts query parameters (`sort_by=last_modified_t`, `last_modified_t=>`) and the barcode and image fields are written from the public docs, not tried live | Medium | check once on the live API before listing `obf` in `Catalog:SourceSync:Sources`; the adapter filters by date itself and the staging dedup absorbs repeats |
@@ -74,3 +74,20 @@ No new package or cookie. One new admin route under the existing admin policy, a
 ### Checks
 API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 792 passed (30 new). Web: lint, typecheck, `check:i18n`, `check:contrast`, `build` pass; Playwright `catalog-staging` and `admin` specs pass (import form, wrong password, bad file, formula rows, Turkish, axe).
 Not run here: a live call to Open Beauty Facts (none by design, see F10-e).
+
+## Photo storage slice (2026-12-20)
+Approving a record now copies its photo once to `Catalog:Photos:Directory` and the public answer links to `GET /api/v1/fragrances/{id}/photo` (anonymous, rate limited, long cache, `nosniff`), never to Wikimedia. Web: the fragrance page shows the picture above the credit line (plain `img` with width, height, alt text; no inline style; CSP unchanged).
+
+| Id | Attack or abuse tried | Result |
+|---|---|---|
+| RT-F10-p1 | Download address on another host, `http`, another port, user info, look-alike host (`upload.wikimedia.org.evil.example`), `file:` | refused before any request; table test |
+| RT-F10-p2 | Redirect to another host, redirect loop | refused; at most 3 redirects, only inside `upload.wikimedia.org`; tested |
+| RT-F10-p3 | Wrong content type (html, svg, gif, octet-stream), or a body that is not the claimed image (script in svg-like text) | refused; the first bytes must match jpeg, png or webp; tested |
+| RT-F10-p4 | Oversized file, with and without a length header | refused at the cap; tested with 2 KB limit and with 9 MB through the admin route |
+| RT-F10-p5 | Path traversal or upper-case ids reaching the disk (`../evil`, `a/b`, `UPPER`, empty) | only `[a-z0-9-]` ids touch the disk; the endpoint pattern rejects the rest with 404; tested |
+| RT-F10-p6 | Serving a stray file for an id that is not a published fragrance | 404; tested |
+| RT-F10-p7 | Download fails (404, network error, bad type) during approve | approve still returns 200, no photo field, endpoint 404, failure logged; tested with five failure cases |
+| RT-F10-p8 | Tests reaching the network | none: the downloader client is replaced by an in-memory handler that throws on any other host |
+
+Blue team: one new anonymous route (added to the allow list, rate limited like the other public routes); outbound calls only on admin approve, only to `upload.wikimedia.org`; the production api container keeps its read-only root file system, with one named volume (`catalog_photos`) mounted at `/data/catalog-photos` and owned by the unprivileged user. Backup note: the photos are re-downloadable from the stored source address, but include the volume in the VM snapshot.
+Open: no takedown action yet that deletes the stored file (`PhotoStore.Delete` exists for it); the search and list answers do not carry the photo.

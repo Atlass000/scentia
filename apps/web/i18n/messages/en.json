@@ -888,5 +888,6 @@
   "admin.staging.import.reason.licence": "no licence",
   "admin.staging.import.reason.year": "the year is not a number",
   "admin.staging.import.reason.columns": "the number of columns does not match the first line",
+  "fragrance.photoAlt": "Photo of {name} by {house}",
   "fragrance.photoCredit": "Photo: {author}, {licence}"
 }
