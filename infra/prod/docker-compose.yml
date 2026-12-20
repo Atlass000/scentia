@@ -69,6 +69,8 @@ services:
       Billing__Prices__PremiumYearly: ${BILLING_PRICE_PREMIUM_YEARLY:-}
     volumes:
       - ./secrets/dp.pfx:/run/keys/dp.pfx:ro
+      # Approved catalog photos (our own copies, Catalog:Photos:Directory). The root file system stays read-only; only this folder is writable.
+      - catalog_photos:/data/catalog-photos
     # "egress" gives the api outbound access (mail, Stripe, catalog sources); nothing publishes a port on it.
     networks: [internal, db, egress]
     read_only: true
@@ -128,3 +130,4 @@ networks:
 volumes:
   pgdata:
   caddy_data:
+  catalog_photos:

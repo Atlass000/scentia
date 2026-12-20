@@ -870,5 +870,6 @@
   "admin.staging.confirmReject": "Reddi tamamla",
   "admin.staging.approved": "Onaylandı. Parfüm artık katalogda.",
   "admin.staging.rejected": "Reddedildi. Bir daha içe aktarılmayacak.",
+  "fragrance.photoAlt": "{house} {name} fotoğrafı",
   "fragrance.photoCredit": "Fotoğraf: {author}, {licence}"
 }
