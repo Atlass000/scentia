@@ -30,8 +30,8 @@ export default function RegisterPage() {
           type: 'checkbox',
           label: (
             <>
-              {t('register.termsPrefix')} <Link href="/terms" className="underline">{t('footer.terms')}</Link>{' '}
-              {t('register.termsAnd')} <Link href="/privacy" className="underline">{t('footer.privacy')}</Link>
+              {t('register.termsPrefix')} <Link href="/terms" className="inline-block py-3 underline">{t('footer.terms')}</Link>{' '}
+              {t('register.termsAnd')} <Link href="/privacy" className="inline-block py-3 underline">{t('footer.privacy')}</Link>
             </>
           ),
         },

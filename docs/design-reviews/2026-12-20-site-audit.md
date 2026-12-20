@@ -15,22 +15,22 @@ Scentia's own identity wins over any skill advice: dark editorial look, Bodoni M
 
 ## P2: should fix soon
 
-| # | Page | What | Why | Fix |
-|---|---|---|---|---|
-| 5 | Finder | The new sentence box sits above the main task (pick notes), so the first screen on a phone shows a second search before the finder | Two searches compete; the finder is the main action and the sentence box searches a different thing (the catalog) | Move the box under the note picker, or turn it into one link line ("Prefer to describe it? Search the catalog") |
-| 6 | Catalog (and any list) with little data | With 8 items the page is a plain list with a bare "8 fragrances"; no "why is it small" explanation | Looks unfinished to pilot users | One honest sentence under the count while the catalog is small: "The catalog is growing; we only list fragrances we can describe from open sources" (wording for the owner) |
-| 7 | Register (mobile and desktop) | Field labels are small uppercase ("NAME", "E-MAIL", "DATE OF BIRTH"), all other forms use sentence case; the legal links in the checkbox text are 17 px tall | Inconsistent forms; inline links are allowed by WCAG 2.2 but hard to tap | Use the same label style as the catalog form; give the two legal links `py-3` or move them to their own line |
-| 8 | Fragrance page (mobile) | Title block starts 47 px from the edge while the rest of the site starts at 20 px | Looks misaligned next to the header | Use the page gutter (`px-5`) for the scene text on small screens |
-| 9 | Fragrance page | The three actions on the right are one filled-outline button and two underlined text lines with the same weight as the caption | Hierarchy of actions is unclear | Keep one outlined primary action, style the other two as the same text link style used elsewhere |
-| 10 | Mobile navigation | "Plans" link is 43 px wide; the menu is two wrapped rows of links | Touch width 1 px under the rule; the second row holds one item only | `min-w-11` on header links; consider a menu button for narrow screens when more items arrive |
+| # | Page | What | Why | Fix | Status |
+|---|---|---|---|---|---|
+| 5 | Finder | The new sentence box sits above the main task (pick notes), so the first screen on a phone shows a second search before the finder | Two searches compete; the finder is the main action and the sentence box searches a different thing (the catalog) | Move the box under the note picker, or turn it into one link line ("Prefer to describe it? Search the catalog") | **Fixed** (finder now has one link line to the catalog sentence search; `e2e/ask-catalog.spec.ts`, `e2e/layout.spec.ts`) |
+| 6 | Catalog (and any list) with little data | With 8 items the page is a plain list with a bare "8 fragrances"; no "why is it small" explanation | Looks unfinished to pilot users | One honest sentence under the count while the catalog is small: "The catalog is growing; we only list fragrances we can describe from open sources" (wording for the owner) | **Open, needs Atlas** (the sentence is factual wording about our sources) |
+| 7 | Register (mobile and desktop) | Field labels are small uppercase ("NAME", "E-MAIL", "DATE OF BIRTH"), all other forms use sentence case; the legal links in the checkbox text are 17 px tall | Inconsistent forms; inline links are allowed by WCAG 2.2 but hard to tap | Use the same label style as the catalog form; give the two legal links `py-3` or move them to their own line | **Fixed** (form labels are sentence case, legal links have 44 px of height; `e2e/layout.spec.ts`) |
+| 8 | Fragrance page (mobile) | Title block starts 47 px from the edge while the rest of the site starts at 20 px | Looks misaligned next to the header | Use the page gutter (`px-5`) for the scene text on small screens | **Fixed** (text columns use the page gutter; `e2e/layout.spec.ts`) |
+| 9 | Fragrance page | The three actions on the right are one filled-outline button and two underlined text lines with the same weight as the caption | Hierarchy of actions is unclear | Keep one outlined primary action, style the other two as the same text link style used elsewhere | **Fixed** (the two anchors use the plain underlined link style) |
+| 10 | Mobile navigation | "Plans" link is 43 px wide; the menu is two wrapped rows of links | Touch width 1 px under the rule; the second row holds one item only | `min-w-11` on header links; consider a menu button for narrow screens when more items arrive | **Fixed** (`min-w-11` on header links; `e2e/layout.spec.ts`). A menu button stays a later idea |
 
 ## P3: polish
 
-- Footer container (max-w-5xl, 976 px) is wider than the page container (880 px), so "© 2026 Scentia" does not line up with page text. Use the same container.
+- **Fixed:** footer container now uses the page gutters. (Was: footer container (max-w-5xl, 976 px) wider than the page container (880 px), so "© 2026 Scentia" does not line up with page text. Use the same container.)
 - Home hero shows a small uppercase line "NICHE FRAGRANCE GUIDE" above the headline. It is part of the editorial identity, so it stays, but it adds nothing the headline does not say; consider dropping it (the impeccable skill bans such eyebrows; identity decides).
 - Bottle drawing text is 6.5 to 8 px. It is decorative SVG art, but make sure it stays `aria-hidden` and is not announced.
 - The rankings table has no header row semantics on small screens (rank, name, house, score are spans); fine for now, revisit when lists reach 20 rows.
-- Date format on the rankings page follows the browser locale (12/19/2026 in English); consider a long format ("19 Dec 2026") so day and month are never ambiguous.
+- **Fixed:** the rankings date uses a long format (day, month name, year).
 - Checkbox inputs are 20 px; their labels are larger, so the tap area is fine. Keep.
 
 ## What works well
