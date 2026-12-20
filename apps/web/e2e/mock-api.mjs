@@ -475,6 +475,27 @@ createServer((request, response) => {
       const status = ['approved', 'rejected'].includes(url.searchParams.get('status')) ? url.searchParams.get('status') : 'pending';
       return json(response, 200, page(staging.filter((r) => r.status === status)));
     }
+    if (url.pathname === '/api/v1/admin/catalog-staging/import' && request.method === 'POST') {
+      const chunks = [];
+      request.on('data', (c) => chunks.push(c));
+      return request.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        if (!raw.includes('name="password"\r\n\r\ncorrect horse battery staple')) return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        if (!/name="label"\r\n\r\n[a-z0-9][a-z0-9-]{0,27}\r\n/.test(raw)) return json(response, 400, { title: 'One or more validation errors occurred.', status: 400, errors: { file: ['The label needs 1 to 28 lowercase letters, digits or dashes.'] } });
+        const lines = (/filename="[^"]*"\r\nContent-Type: [^\r\n]*\r\n\r\n([\s\S]*?)\r\n--/.exec(raw)?.[1] ?? '').split(/\r?\n/).filter(Boolean);
+        const header = (lines[0] ?? '').split(',');
+        if (!header.includes('name') || !header.includes('brand')) return json(response, 400, { title: 'One or more validation errors occurred.', status: 400, errors: { file: ['The first line must name the columns: name and brand, and optionally year, licence, author, sourceUrl, photoUrl.'] } });
+        const issues = [];
+        let added = 0;
+        lines.slice(1).forEach((line, i) => {
+          const cells = line.split(',');
+          if (/^\s*[=+\-@]/.test(cells[0])) return issues.push({ line: i + 2, reason: 'formula' });
+          added += 1;
+          staging.push({ id: `st-csv-${staging.length}`, name: cells[0], brand: cells[1], year: null, source: 'csv:shop-one', sourceId: `c${staging.length}`, licence: cells[2] || 'CC0', author: '', retrievedAt: '2026-12-20T03:00:00Z', status: 'pending', photo: null });
+        });
+        json(response, 200, { accepted: true, rows: lines.length - 1, added, duplicates: 0, blocked: 0, invalid: issues.length, issues });
+      });
+    }
     const stagingAction = /^\/api\/v1\/admin\/catalog-staging\/([\w-]+)\/(approve|reject)$/.exec(url.pathname);
     if (stagingAction && request.method === 'POST') {
       return readJson((body) => {

@@ -24,7 +24,7 @@ public sealed class CatalogSourceSync(
         if (!options.Value.Enabled) return 0;
         var limit = Math.Clamp(options.Value.MaxPerSource, 1, 1000);
         var added = 0;
-        foreach (var source in sources)
+        foreach (var source in sources.Where(s => options.Value.IsListed(s.Id)))
         {
             try
             {

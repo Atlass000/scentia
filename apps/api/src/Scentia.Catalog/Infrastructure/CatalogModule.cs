@@ -42,6 +42,9 @@ public static class CatalogModule
         services.AddHttpClient<WikidataSource>(OpenSourceHttp.Configure)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<WikidataSource>());
+        services.AddHttpClient<OpenBeautyFactsSource>(OpenSourceHttp.Configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<OpenBeautyFactsSource>());
         services.AddScoped<CatalogStaging>();
         services.AddScoped<Scentia.Contracts.ICatalogStaging>(sp => sp.GetRequiredService<CatalogStaging>());
         services.AddScoped<Scentia.Contracts.IRetentionTask, CatalogSourceSync>();

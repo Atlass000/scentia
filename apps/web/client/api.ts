@@ -19,6 +19,18 @@ export async function callApi(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: s
   return { ok: response.ok, status: response.status, data };
 }
 
+// Same as callApi, for a multipart form (file upload). The browser sets the Content-Type with its boundary.
+export async function callApiForm(path: string, form: FormData): Promise<ApiResult> {
+  const response = await fetch(path, { method: 'POST', credentials: 'same-origin', body: form });
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    // empty answers
+  }
+  return { ok: response.ok, status: response.status, data };
+}
+
 // Known API answers (English titles) mapped to translated text. Unknown text falls back to what the API said.
 const knownTitles: Record<string, MessageKey> = {
   'Invalid e-mail or password, or the account is temporarily locked.': 'errors.invalidLogin',

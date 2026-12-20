@@ -268,7 +268,7 @@ public sealed class CatalogStagingTests(ApiFixture api) : IClassFixture<ApiFixtu
     }
 
     private Task<int> RunJobAsync(bool enabled, ICatalogSource[] sources) => WithAsync(async (staging, db) =>
-        await new CatalogSourceSync(db, staging, sources, Options.Create(new SourceSyncOptions { Enabled = enabled }), NullLogger<CatalogSourceSync>.Instance)
+        await new CatalogSourceSync(db, staging, sources, Options.Create(new SourceSyncOptions { Enabled = enabled, Sources = sources.Select(x => x.Id).ToArray() }), NullLogger<CatalogSourceSync>.Instance)
             .RunAsync(DateTimeOffset.UtcNow, default));
 
     [Fact]

@@ -22,6 +22,14 @@ public sealed class SourceSyncOptions
 
     /// <summary>Wikidata class whose items are perfumes. Check the id on wikidata.org before the first run.</summary>
     public string PerfumeClass { get; set; } = "Q131746";
+
+    /// <summary>
+    /// Ids of the sources the nightly job may ask (<c>Catalog:SourceSync:Sources</c>). Not set means Wikidata only; every other source,
+    /// such as <c>obf</c> (Open Beauty Facts), stays off until it is listed here.
+    /// </summary>
+    public string[]? Sources { get; set; }
+
+    public bool IsListed(string sourceId) => (Sources ?? [WikidataSource.SourceId]).Contains(sourceId, StringComparer.Ordinal);
 }
 
 /// <summary>Keeps requests to the open services slow and bounded: one at a time, a pause between them.</summary>

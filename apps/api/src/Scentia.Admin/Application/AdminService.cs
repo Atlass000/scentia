@@ -108,6 +108,19 @@ public sealed class AdminService(
         return (GuardResult.Ok, decision);
     }
 
+    /// <summary>
+    /// Brings a CSV file into the intake queue. Needs the admin's password again. The audit trail keeps the label and the counts, never the file or the password.
+    /// <paramref name="permissionConfirmed"/>: the admin states the sender gave written permission for rows marked <c>permission</c>.
+    /// </summary>
+    public async Task<(GuardResult Guard, CsvImportResult Result)> ImportStagingAsync(Guid adminId, string? label, string? csv, bool permissionConfirmed, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, new CsvImportResult(false, null, 0, 0, 0, 0, 0, []));
+        var result = await staging.ImportCsvAsync(label ?? "", csv ?? "", permissionConfirmed, ct);
+        if (result.Accepted)
+            await Record(adminId, AdminActions.StagingImport, "staging", "csv:" + label, JsonSerializer.Serialize(new { label, permissionConfirmed, result.Rows, result.Added, result.Duplicates, result.Blocked, result.Invalid }), ct);
+        return (GuardResult.Ok, result);
+    }
+
     public async Task<(GuardResult Guard, StagingDecision Decision)> RejectStagingAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
     {
         if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, new StagingDecision(StagingOutcome.Ok, null));

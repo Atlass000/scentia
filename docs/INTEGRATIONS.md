@@ -65,7 +65,35 @@ before it becomes a catalogue fragrance, and it is created unreviewed (a draft i
 | Attribution shown | the fragrance page lists the source ("Data: Wikidata (wikidata.org)", CC0) | "Photo: author, licence" with a link to the Commons file page (API fields `photo.author`, `photo.licence`, `photo.sourceUrl`) |
 
 Allowed licences (`LicenceRules`): CC0, CC BY, CC BY-SA, public domain, ODbL. NC and ND variants and anything unknown are refused.
-Open Beauty Facts (ODbL data, CC BY-SA images) is the next source; brand or shop feeds and admin CSV import wait for written permission.
+Allowed licences are listed above; sources with their own rules follow.
+
+### Open Beauty Facts (adapter built, off by default)
+
+| | |
+|---|---|
+| What | products in the perfume category: barcode, product name, first brand, front image and its uploader |
+| Endpoint | `https://world.openbeautyfacts.org/api/v2/search` (`categories_tags_en=perfumes`, `fields=...`, `page_size` at most 1000, `last_modified_t=>cursor`) |
+| Adapter | `Scentia.Catalog/Infrastructure/Sources/OpenBeautyFacts.cs` (`OpenBeautyFactsSource`, `ObfParser`); source id `obf` |
+| Licence | data ODbL (stored as "ODbL"); images CC BY-SA (stored as "CC BY-SA", author "Open Beauty Facts contributor <uploader>", page `https://world.openbeautyfacts.org/product/<barcode>`). A photo without an uploader, or not on `images.`/`static.openbeautyfacts.org` over https, is dropped; the record stays |
+| What we store | name, brand, barcode as source id, product address; no year, **no notes** |
+| How we comply | same gate as Wikidata: 1 request per second, one request per run, no redirects, 8 MB and 45-second limits, same agent string (no personal data); share-alike and attribution are met by the credit line next to the photo and the ODbL source line |
+| Switch on | not by default. List it: `Catalog:SourceSync:Sources` = `["wikidata","obf"]` (unset means Wikidata only), plus `Catalog:SourceSync:Enabled` = true |
+| Before first run | check on the live API that `sort_by=last_modified_t` and `last_modified_t=>` behave as the adapter assumes (the adapter also filters by date itself); until then treat as unverified |
+
+### CSV import by an admin (permitted feeds only)
+
+`POST /api/v1/admin/catalog-staging/import` (multipart form: `file`, `label`, `password`, optional `permission=true`), admin policy and admin rate limit, 1 MB file, 2000 rows, UTF-8.
+Web: the form at the top of `/admin/catalog-staging`. Columns, first line required: `name`, `brand`, optional `year`, `licence`, `author`, `sourceUrl`, `photoUrl`.
+- **Licence rule:** every row needs a `licence`: an allowed licence from the list below, or the word `permission`. `permission` is accepted only when the admin ticks the confirmation
+  "the sender gave me written permission" for that upload, and only for `csv:` sources. It is stored as "Permission". Keep the sender's written permission outside the repository
+  (the audit log records label, counts and who confirmed, never the file). Without the tick, `permission` rows are refused. NC, ND and unknown licences are refused as everywhere else.
+- **Photos:** `photoUrl` (https) is kept only with `sourceUrl` (the page it came from), the row's licence and, for CC BY and CC BY-SA, an author.
+- **Rows land as pending** under source `csv:<label>` (label: 1 to 28 lowercase letters, digits or dashes). A stable source id is derived from brand and name. The same duplicate,
+  catalogue and rejection-memory rules as every other source apply. The audit action is `staging.import`.
+- **Safety:** the whole file is refused for control characters (tabs and Unicode format characters included), an open quote, a bad header, too many rows or bytes. A row is refused
+  (and reported with its line) when any cell starts with `=`, `+`, `-` or `@`, so nothing we store can run as a spreadsheet formula. Password re-entry is required.
+
+Brand or shop feeds and prices stay under F7 (permitted feeds only).
 Open items: the Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) must be checked on wikidata.org before the first run;
 photos are linked from Commons for now, copying them to our own storage (design point 4) is a later slice.
 
