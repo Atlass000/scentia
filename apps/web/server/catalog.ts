@@ -98,6 +98,8 @@ export async function getPublicCollection(id: string): Promise<PublicCollection 
 export type OfferDto = {
   sellerId: string; seller: string; url: string; price: number | null; currency: string | null; sizeMl: number | null;
   variant: string | null; freshness: 'fresh' | 'stale' | 'hidden'; checkedAt: string; inStock: boolean | null; sponsored: boolean;
+  /** Only present while the API's price-history switch is on, the shop allowed it and the price is shown. */
+  history?: { building: boolean; windows: { days: number; min: number; max: number; points: number }[] };
 };
 
 /** Offers for the fragrance page. Any failure gives an empty list, so a broken price service never breaks the page. */

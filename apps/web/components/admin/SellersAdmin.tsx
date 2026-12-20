@@ -5,9 +5,10 @@ import { callApi, problemText } from '@/client/api';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
+import { MatchesAdmin } from '@/components/admin/MatchesAdmin';
 import { useI18n } from '@/i18n/client';
 
-type Seller = { id: string; name: string; siteUrl: string; status: string; offers: number };
+type Seller = { id: string; name: string; siteUrl: string; status: string; offers: number; note: string | null; keepHistory: boolean };
 type Variant = { id: string; concentration: string | null; edition: string | null };
 type Offer = { id: string; variantId: string; sellerId: string; seller: string; url: string; price: number | null; sizeMl: number | null; freshness: string; checkedAt: string };
 type FeedRun = { at: string; status: string; rows: number; updated: number; unmatched: number; rejected: number; held: number; removed: number };
@@ -21,6 +22,10 @@ export function SellersAdmin() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [name, setName] = useState('');
   const [site, setSite] = useState('');
+  const [note, setNote] = useState('');
+  const [tab, setTab] = useState<'shops' | 'matches'>('shops');
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [historyPassword, setHistoryPassword] = useState('');
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [feedFor, setFeedFor] = useState<string | null>(null);
   const [feedForm, setFeedForm] = useState({ url: '', enabled: true, password: '' });
@@ -56,11 +61,12 @@ export function SellersAdmin() {
 
   async function createSeller(e: React.FormEvent) {
     e.preventDefault();
-    const r = await callApi('POST', '/api/v1/admin/sellers', { name, siteUrl: site });
+    const r = await callApi('POST', '/api/v1/admin/sellers', { name, siteUrl: site, note: note || null });
     if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
     setMsg({ kind: 'success', text: t('admin.sellers.created') });
     setName('');
     setSite('');
+    setNote('');
     void loadSellers();
   }
 
@@ -70,6 +76,15 @@ export function SellersAdmin() {
     setMsg({ kind: 'success', text: t('admin.sellers.statusDone') });
     setPausing(null);
     setPassword('');
+    void loadSellers();
+  }
+
+  async function setHistory(id: string, keep: boolean) {
+    const r = await callApi('PUT', `/api/v1/admin/sellers/${id}/history`, { keep, password: historyPassword });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.historySaved') });
+    setHistoryFor(null);
+    setHistoryPassword('');
     void loadSellers();
   }
 
@@ -104,6 +119,12 @@ export function SellersAdmin() {
     <div>
       <h1 className="display-page">{t('admin.sellers.title')}</h1>
       <p className="mt-2 max-w-prose text-sm text-muted">{t('admin.sellers.intro')}</p>
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t('admin.sellers.title')}>
+        <Button type="button" variant={tab === 'shops' ? 'primary' : 'secondary'} aria-pressed={tab === 'shops'} onClick={() => setTab('shops')}>{t('admin.sellers.tabShops')}</Button>
+        <Button type="button" variant={tab === 'matches' ? 'primary' : 'secondary'} aria-pressed={tab === 'matches'} onClick={() => setTab('matches')}>{t('admin.sellers.tabMatches')}</Button>
+      </div>
+      {tab === 'matches' ? <div className="mt-6"><MatchesAdmin /></div> : (
+    <>
       {msg && <div className="mt-4"><Alert kind={msg.kind}>{msg.text}</Alert></div>}
 
       <h2 className="display-section mt-8">{t('admin.sellers.shops')}</h2>
@@ -123,6 +144,18 @@ export function SellersAdmin() {
                 <Button type="submit">{t('admin.sellers.feedSave')}</Button>
               </form>
             )}
+            <div className="mt-2 text-sm" data-testid="history-block">
+              {t('admin.sellers.keepHistory', { state: t(s.keepHistory ? 'admin.sellers.historyOn' : 'admin.sellers.historyOff') })}{' '}
+              {s.keepHistory || s.note ? (
+                <Button type="button" variant="secondary" onClick={() => setHistoryFor(s.id)}>{t(s.keepHistory ? 'admin.sellers.historyStop' : 'admin.sellers.historyAllow')}</Button>
+              ) : <span className="text-muted">{t('admin.sellers.historyNeedsNote')}</span>}
+            </div>
+            {historyFor === s.id && (
+              <form className="mt-3 max-w-sm space-y-3" onSubmit={(e) => { e.preventDefault(); void setHistory(s.id, !s.keepHistory); }}>
+                <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={historyPassword} onChange={(e) => setHistoryPassword(e.target.value)} required />
+                <Button type="submit">{t('admin.moderation.confirm')}</Button>
+              </form>
+            )}
             {pausing === s.id && (
               <form className="mt-3 max-w-sm space-y-3" onSubmit={(e) => { e.preventDefault(); void setStatus(s.id, s.status === 'active' ? 'paused' : 'active'); }}>
                 <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -137,6 +170,7 @@ export function SellersAdmin() {
         <h3 className="label-caps text-muted">{t('admin.sellers.add')}</h3>
         <TextField label={t('admin.sellers.name')} value={name} onChange={(e) => setName(e.target.value)} required />
         <TextField label={t('admin.sellers.site')} type="url" value={site} onChange={(e) => setSite(e.target.value)} required />
+        <TextField label={t('admin.sellers.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
         <Button type="submit">{t('admin.sellers.create')}</Button>
       </form>
 
@@ -176,6 +210,8 @@ export function SellersAdmin() {
             <Button type="submit">{t('admin.sellers.savePrice')}</Button>
           </form>
         </>
+      )}
+    </>
       )}
     </div>
   );

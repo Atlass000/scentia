@@ -23,6 +23,20 @@ test('a visitor sees fresh prices, and a price older than 72 hours is not shown 
   await expect(box).toContainText('does not sell perfume');
 });
 
+test('price history is worded as prices we saw, shows nothing more while it is still building, and never promises a deal', async ({ page }) => {
+  await page.goto('/en/fragrance/tom-ford--oud-wood');
+  const history = page.getByTestId('offers').getByTestId('price-history');
+  await expect(history.first()).toContainText('Lowest in the last 30 days among prices we saw: TRY 8,200.00');
+  await expect(history.first()).toContainText('Highest in the last 90 days among prices we saw: TRY 8,900.00');
+  await expect(history.nth(1)).toHaveText('Price history is still building.');
+  // The shop whose price is hidden shows no history at all.
+  await expect(history).toHaveCount(2);
+  const text = (await page.getByTestId('offers').innerText()).toLowerCase();
+  for (const word of ['discount', 'lowest ever', 'deal', 'you save', 'was ']) expect(text).not.toContain(word);
+  const results = await new AxeBuilder({ page }).withTags(axeRules).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+});
+
 test('a fragrance without prices has no where-to-buy box, and the how-prices-work page explains the rules', async ({ page }) => {
   await page.goto('/en/fragrance/demo--jasmine');
   await expect(page.getByTestId('offers')).toHaveCount(0);
@@ -86,5 +100,61 @@ test('an admin adds a shop and a price, and pausing a shop needs the password', 
   await page.getByLabel('Your password').fill('correct horse battery staple');
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Shop status changed.')).toBeVisible();
+  await admin.close();
+});
+
+test("an admin reviews a close match with the password, revokes a rule, and switches a shop's price history on only with a note", async ({ browser, baseURL }) => {
+  const admin = await signedIn(browser, baseURL!, 'admin-1');
+  await admin.addCookies([{ name: 'scentia-consent', value: 'all', url: baseURL! }]);
+  const page = await admin.newPage();
+  await page.goto('/admin/sellers');
+
+  // History: Parfum Evi has a recorded answer and is kept; Koku Dukkani has no note, so it cannot be switched on.
+  const evi = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Parfum Evi' });
+  await expect(evi.getByTestId('history-block')).toContainText('Price history: kept');
+  const koku = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Koku Dukkani' });
+  await expect(koku.getByTestId('history-block')).toContainText('Add the shop with a note');
+  await expect(koku.getByRole('button', { name: 'Keep price history' })).toHaveCount(0);
+  await page.getByLabel('Shop name').fill('Nota Parfum');
+  await page.getByLabel('Shop website (https)').fill('https://nota.example');
+  await page.getByLabel(/^Note: where the shop/).fill('Written yes: docs/INTEGRATIONS.md');
+  await page.getByRole('button', { name: 'Add shop' }).click();
+  const nota = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Nota Parfum' });
+  await nota.getByRole('button', { name: 'Keep price history' }).click();
+  await nota.getByLabel('Your password').fill('wrong');
+  await nota.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('password');
+  await nota.getByLabel('Your password').fill('correct horse battery staple');
+  await nota.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Price history setting saved.')).toBeVisible();
+  await expect(nota.getByTestId('history-block')).toContainText('Price history: kept');
+
+  // The review queue.
+  await page.getByRole('button', { name: 'Matches to review' }).click();
+  await expect(page.getByRole('heading', { name: 'Matches to review' })).toBeVisible();
+  const row = page.getByTestId('matches-list').getByRole('listitem').first();
+  await expect(row).toContainText('Tom Ford Oud Wood EDT');
+  await expect(row).toContainText('confidence 0.75');
+  await expect(row).toContainText('concentration differs');
+  const results = await new AxeBuilder({ page }).withTags(axeRules).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+
+  await row.getByRole('button', { name: 'Link to the chosen fragrance' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('Choose one of the options first.');
+  await row.getByLabel(/Tom Ford Oud Wood EDP/).check();
+  await page.getByLabel('Your password').fill('wrong');
+  await row.getByRole('button', { name: 'Link to the chosen fragrance' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('password');
+  await page.getByLabel('Your password').fill('correct horse battery staple');
+  await row.getByRole('button', { name: 'Link to the chosen fragrance' }).click();
+  await expect(page.getByText('Linked. The next feed run uses this rule.')).toBeVisible();
+  await expect(page.getByTestId('matches-list')).toContainText('Nothing to review.');
+  await expect(page.getByTestId('rules-list')).toContainText('Tom Ford Oud Wood EDT · 50 ml → Tom Ford Oud Wood EDP');
+
+  const rule = page.getByTestId('rules-list').getByRole('listitem').filter({ hasText: 'Dior Sauvage' });
+  await page.getByLabel('Your password').fill('correct horse battery staple');
+  await rule.getByRole('button', { name: 'Revoke' }).click();
+  await expect(page.getByText('Rule revoked and its price removed.')).toBeVisible();
+  await expect(page.getByTestId('rules-list')).not.toContainText('Dior Sauvage');
   await admin.close();
 });

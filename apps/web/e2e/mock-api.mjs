@@ -67,12 +67,19 @@ const json = (response, status, body, extra = {}) => {
 // F7 shops and prices (in memory). One fragrance has prices so the e2e can read them.
 const invites = [];
 let pilotOn = false;
-const shops = [{ id: 'parfum-evi', name: 'Parfum Evi', siteUrl: 'https://parfum-evi.example', status: 'active' }, { id: 'koku-dukkani', name: 'Koku Dukkani', siteUrl: 'https://koku.example', status: 'active' }];
+const shops = [{ id: 'parfum-evi', name: 'Parfum Evi', siteUrl: 'https://parfum-evi.example', status: 'active', note: 'Written yes: docs/INTEGRATIONS.md', keepHistory: true }, { id: 'koku-dukkani', name: 'Koku Dukkani', siteUrl: 'https://koku.example', status: 'active', note: null, keepHistory: false }, { id: 'esans-atolyesi', name: 'Esans Atolyesi', siteUrl: 'https://esans.example', status: 'active', note: 'Written yes: docs/INTEGRATIONS.md', keepHistory: true }];
 const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
 const priceRows = [
   { id: 'o1', fragranceId: 'tom-ford--oud-wood', sellerId: 'parfum-evi', url: 'https://parfum-evi.example/oud', price: 8450, sizeMl: 50, fresh: 'fresh', checkedAt: hoursAgo(2), sponsored: false },
   { id: 'o2', fragranceId: 'tom-ford--oud-wood', sellerId: 'koku-dukkani', url: 'https://koku.example/oud', price: 7900, sizeMl: 50, fresh: 'hidden', checkedAt: hoursAgo(90), sponsored: false },
+  { id: 'o3', fragranceId: 'tom-ford--oud-wood', sellerId: 'esans-atolyesi', url: 'https://esans.example/oud-100', price: 14900, sizeMl: 100, fresh: 'fresh', checkedAt: hoursAgo(3), sponsored: false, history: { building: true, windows: [] } },
 ];
+// F7 follow-up: rows waiting for a human, and the rules an admin confirmed.
+const matchQueue = [
+  { id: '11111111-1111-4111-8111-111111111111', sellerId: 'parfum-evi', feedBrand: 'Tom Ford', feedName: 'Oud Wood EDT', sizeMl: 50, url: 'https://parfum-evi.example/oud-edt', price: 8300, status: 'pending', createdAt: '2026-12-20T08:00:00Z', lastSeenAt: '2026-12-20T08:00:00Z',
+    candidates: [{ variantId: 'tom-ford--oud-wood--edp', label: 'Tom Ford Oud Wood EDP', confidence: 0.75, reasons: ['same_brand', 'same_name', 'concentration_differs'] }, { variantId: 'tom-ford--oud-wood--parfum', label: 'Tom Ford Oud Wood Parfum', confidence: 0.64, reasons: ['same_brand', 'name_close'] }] },
+];
+const matchRules = [{ id: '22222222-2222-4222-8222-222222222222', sellerId: 'koku-dukkani', feedBrand: 'Dior', feedName: 'Sauvage', sizeMl: 100, variantId: 'dior--sauvage--edt', label: 'Dior Sauvage EDT', createdAt: '2026-12-19T09:00:00Z' }];
 const community = { ratings: new Map(), nicknames: new Map(), reviews: [], collections: [], reports: [] };
 const ratingsOf = (fid) => [...(community.ratings.get(fid) ?? new Map()).entries()];
 const nicknameOf = (id) => community.nicknames.get(id) ?? '';
@@ -265,6 +272,7 @@ createServer((request, response) => {
     const rows = priceRows.filter((o) => o.fragranceId === publicOffers[1] && live.some((s) => s.id === o.sellerId)).map((o) => ({
       sellerId: o.sellerId, seller: live.find((s) => s.id === o.sellerId).name, url: o.url, price: o.fresh === 'hidden' ? null : o.price, currency: o.fresh === 'hidden' ? null : 'TRY',
       sizeMl: o.sizeMl, variant: 'Eau de Parfum', freshness: o.fresh, checkedAt: o.checkedAt, inStock: null, sponsored: o.sponsored,
+      ...(o.fresh === 'hidden' ? {} : { history: o.history ?? { building: false, windows: [{ days: 30, min: 8200, minSince: '2026-12-01T09:00:00Z', max: 8600, maxSince: '2026-11-25T09:00:00Z', points: 4 }, { days: 90, min: 8050, minSince: '2026-10-20T09:00:00Z', max: 8900, maxSince: '2026-10-01T09:00:00Z', points: 7 }] } }),
     })).sort((a, b) => (a.price === null) - (b.price === null) || (a.price ?? 0) - (b.price ?? 0));
     return json(response, 200, { fragranceId: publicOffers[1], offers: rows, hasSponsored: rows.some((r) => r.sponsored) });
   }
@@ -448,12 +456,12 @@ createServer((request, response) => {
       });
     }
     if (url.pathname === '/api/v1/admin/sellers' && request.method === 'GET') {
-      return json(response, 200, shops.map((s) => ({ ...s, sourceType: 'admin', note: null, offers: priceRows.filter((o) => o.sellerId === s.id).length, createdAt: '2026-12-19T09:00:00Z' })));
+      return json(response, 200, shops.map((s) => ({ ...s, sourceType: 'admin', note: s.note ?? null, keepHistory: s.keepHistory ?? false, offers: priceRows.filter((o) => o.sellerId === s.id).length, createdAt: '2026-12-19T09:00:00Z' })));
     }
     if (url.pathname === '/api/v1/admin/sellers' && request.method === 'POST') {
       return readJson((body) => {
         if (!/^https:\/\//.test(body.siteUrl ?? '') || !body.name) return json(response, 400, { title: 'Invalid.', status: 400 });
-        shops.push({ id: String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: body.name, siteUrl: body.siteUrl, status: 'active' });
+        shops.push({ id: String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: body.name, siteUrl: body.siteUrl, status: 'active', note: body.note ?? null, keepHistory: false });
         json(response, 200, { id: shops.at(-1).id });
       });
     }
@@ -479,6 +487,47 @@ createServer((request, response) => {
         const codes = Array.from({ length: body.count }, (_, i) => `ABCDE-FGHJ${i % 10}`);
         for (const c of codes) invites.push({ id: c, note: body.note ?? null, createdAt: '2026-12-20T09:00:00Z', expiresAt: '2027-01-20T09:00:00Z', usedAt: null });
         json(response, 200, { codes, expiresAt: '2027-01-20T09:00:00Z' });
+      });
+    }
+    if (url.pathname === '/api/v1/admin/matches' && request.method === 'GET') {
+      const status = url.searchParams.get('status');
+      return json(response, 200, matchQueue.filter((m) => !status || m.status === status));
+    }
+    const matchAct = /^\/api\/v1\/admin\/matches\/([0-9a-f-]{36})\/(confirm|reject|reopen)$/.exec(url.pathname);
+    if (matchAct && request.method === 'POST') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const row = matchQueue.find((m) => m.id === matchAct[1]);
+        if (!row) return json(response, 404, { title: 'Not Found', status: 404 });
+        if (row.status !== 'pending') return json(response, 409, { title: 'That change is not allowed for this row.', status: 409 });
+        if (matchAct[2] === 'confirm') {
+          if (!row.candidates.some((c) => c.variantId === body.variantId)) return json(response, 400, { title: 'That choice is not valid for this row.', status: 400 });
+          matchRules.push({ id: `rule-${matchRules.length + 1}`.padEnd(36, '0').replace(/[^0-9a-f-]/g, '0'), sellerId: row.sellerId, feedBrand: row.feedBrand, feedName: row.feedName, sizeMl: row.sizeMl, variantId: body.variantId, label: row.candidates.find((c) => c.variantId === body.variantId).label, createdAt: new Date().toISOString() });
+          row.status = 'confirmed';
+        } else row.status = 'rejected';
+        response.writeHead(204).end();
+      });
+    }
+    if (url.pathname === '/api/v1/admin/feed-matches' && request.method === 'GET') return json(response, 200, matchRules);
+    const ruleRevoke = /^\/api\/v1\/admin\/feed-matches\/([\w-]+)$/.exec(url.pathname);
+    if (ruleRevoke && request.method === 'DELETE') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const i = matchRules.findIndex((r) => r.id === ruleRevoke[1]);
+        if (i < 0) return json(response, 404, { title: 'Not Found', status: 404 });
+        matchRules.splice(i, 1);
+        response.writeHead(204).end();
+      });
+    }
+    const shopHistory = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/history$/.exec(url.pathname);
+    if (shopHistory && request.method === 'PUT') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const shop = shops.find((s) => s.id === shopHistory[1]);
+        if (!shop) return json(response, 404, { title: 'Not Found', status: 404 });
+        if (body.keep && !shop.note) return json(response, 400, { title: 'Invalid.', status: 400 });
+        shop.keepHistory = body.keep;
+        response.writeHead(204).end();
       });
     }
     const shopStatus = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/status$/.exec(url.pathname);
