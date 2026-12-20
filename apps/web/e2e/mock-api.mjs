@@ -111,7 +111,7 @@ const handleCommunity = (request, response, url, user, readJson) => {
   m = /^\/api\/v1\/collections\/([0-9a-f-]{36})$/.exec(path);
   if (m && method === 'GET') {
     const c = community.collections.find((x) => x.id === m[1]);
-    if (!c || !c.isPublic || c.hidden) return problem(response, 404, 'Not Found'), true;
+    if (!c || !c.isPublic || c.hidden || c.held) return problem(response, 404, 'Not Found'), true;
     return json(response, 200, { id: c.id, name: c.name, description: c.description, owner: nicknameOf(c.userId), items: itemViews(c) }), true;
   }
   const isWrite = /^\/api\/v1\/fragrances\/[a-z0-9-]+\/(rating|review)$/.test(path) || path === '/api/v1/reports';
@@ -174,7 +174,7 @@ const handleCommunity = (request, response, url, user, readJson) => {
     return true;
   }
   if (path === '/api/v1/me/collections' && method === 'GET') {
-    return json(response, 200, { items: community.collections.filter((c) => c.userId === user.id).map((c) => ({ id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, hidden: c.hidden, reason: null, items: c.items.length })) }), true;
+    return json(response, 200, { items: community.collections.filter((c) => c.userId === user.id).map((c) => ({ id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, held: Boolean(c.held), hidden: c.hidden, reason: c.reason ?? null, items: c.items.length })) }), true;
   }
   if (path === '/api/v1/me/collections' && method === 'POST') {
     readJson((body) => {
@@ -182,6 +182,8 @@ const handleCommunity = (request, response, url, user, readJson) => {
       if (name.length < 2 || name.length > 60) return problem(response, 400, 'A name needs 2 to 60 plain characters, without links.');
       if (body.isPublic && !community.nicknames.has(user.id)) return problem(response, 409, 'Choose a nickname before sharing a collection.');
       const c = { id: crypto.randomUUID(), userId: user.id, name, description: String(body.description ?? ''), isPublic: Boolean(body.isPublic), hidden: false, items: [] };
+      // Like the API, the first public collections of an account wait for a moderator; in the mock only users named held-* are held.
+      c.held = c.isPublic && user.id.startsWith('held-');
       community.collections.push(c);
       json(response, 200, { id: c.id });
     });
@@ -199,7 +201,7 @@ const handleCommunity = (request, response, url, user, readJson) => {
       response.writeHead(204).end();
       return true;
     }
-    if (method === 'GET') return json(response, 200, { id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, hidden: c.hidden, reason: null, items: itemViews(c) }), true;
+    if (method === 'GET') return json(response, 200, { id: c.id, name: c.name, description: c.description, isPublic: c.isPublic, held: Boolean(c.held), hidden: c.hidden, reason: c.reason ?? null, items: itemViews(c) }), true;
     if (method === 'DELETE') { community.collections = community.collections.filter((x) => x !== c); response.writeHead(204).end(); return true; }
     readJson((body) => {
       if (body.isPublic && !community.nicknames.has(user.id)) return problem(response, 409, 'Choose a nickname before sharing a collection.');
@@ -425,11 +427,18 @@ createServer((request, response) => {
       const view = ['reported', 'hidden'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'pending';
       const rows = community.reviews.filter((r) => (view === 'pending' ? r.status === 'pending' : view === 'hidden' ? r.status === 'hidden' : r.status === 'published' && community.reports.some((x) => x.target === r.id)))
         .map((r) => ({ kind: 'review', id: r.id, fragranceId: r.fragranceId, nickname: nicknameOf(r.userId), stars: null, text: r.text, status: r.status, reportCount: community.reports.filter((x) => x.target === r.id).length, createdAt: r.createdAt }));
-      return json(response, 200, page(rows));
+      const held = view === 'pending' ? community.collections.filter((c) => c.held).map((c) => ({ kind: 'collection', id: c.id, fragranceId: '', nickname: nicknameOf(c.userId), stars: null, text: c.name, status: 'pending', reportCount: 0, createdAt: '2026-12-20T08:00:00Z' })) : [];
+      return json(response, 200, page([...rows, ...held]));
     }
     const moderate = /^\/api\/v1\/admin\/moderation\/([0-9a-f-]{36})\/(approve|reject|hide|restore)$/.exec(url.pathname);
     if (moderate && request.method === 'POST') {
       return readJson((body) => {
+        const held = community.collections.find((x) => x.id === moderate[1] && x.held);
+        if (held) {
+          held.held = false;
+          if (moderate[2] === 'reject') { held.isPublic = false; held.reason = body.reason ?? null; }
+          return response.writeHead(204).end();
+        }
         const r = community.reviews.find((x) => x.id === moderate[1]);
         if (!r) return json(response, 404, { title: 'Not Found', status: 404 });
         if (['reject', 'hide'].includes(moderate[2]) && body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });

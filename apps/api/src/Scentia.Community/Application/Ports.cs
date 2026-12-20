@@ -71,6 +71,14 @@ public interface ICommunityStore
 
     Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListReportedCollectionsAsync(int page, int pageSize, CancellationToken ct);
 
+    /// <summary>Approved public collections of the owner (public, not held, not hidden), leaving out <paramref name="exceptId"/>.</summary>
+    Task<int> CountApprovedPublicCollectionsAsync(Guid userId, Guid? exceptId, CancellationToken ct);
+
+    Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListHeldCollectionsAsync(int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Approve: the collection goes live. Reject: it goes back to private with the reason shown to the owner.</summary>
+    Task<bool> ResolveHeldCollectionAsync(Guid id, bool approve, string? reason, DateTimeOffset now, CancellationToken ct);
+
     Task<bool> SetCollectionHiddenAsync(Guid id, bool hidden, string? reason, DateTimeOffset now, CancellationToken ct);
 
     Task<IReadOnlyList<(Collection Collection, string[] FragranceIds)>> GetUserCollectionsWithItemsAsync(Guid userId, CancellationToken ct);

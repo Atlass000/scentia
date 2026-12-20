@@ -217,6 +217,9 @@ public sealed class Collection
     /// <summary>Set by a moderator after a report; the page then answers 404 and the owner can only delete.</summary>
     public bool Hidden { get; set; }
 
+    /// <summary>A public collection waits for a moderator (same rule as reviews); its page answers 404 and only the owner sees it.</summary>
+    public bool Held { get; set; }
+
     public string? Reason { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

@@ -59,7 +59,7 @@ public sealed class ScoreRefreshTask(CommunityDb db, IAccountAges ages, IFavorit
         var saves = (await favorites.GetSavesSinceAsync(since, cancellationToken)).ToList();
         var shared = await (from i in db.CollectionItems.AsNoTracking()
                             join c in db.Collections.AsNoTracking() on i.CollectionId equals c.Id
-                            where c.IsPublic && !c.Hidden && i.AddedAt >= since
+                            where c.IsPublic && !c.Held && !c.Hidden && i.AddedAt >= since
                             select new SaveEvent(c.UserId, i.FragranceId, i.AddedAt)).ToListAsync(cancellationToken);
         saves.AddRange(shared);
         // Saves are windowed to the last 35 days, so they stay in memory; ratings, the big table, do not.

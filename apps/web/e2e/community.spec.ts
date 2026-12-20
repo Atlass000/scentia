@@ -162,3 +162,30 @@ test('a held review waits for a moderator, who needs the password to reject', as
   await writer.close();
   await admin.close();
 });
+
+test('a new public collection waits for a moderator and has no public page until it is approved', async ({ browser, baseURL }) => {
+  const owner = await signedInContext(browser, baseURL!, 'held-1');
+  const page = await owner.newPage();
+  await page.goto('/account');
+  const section = page.getByRole('region', { name: 'My collections' });
+  await setNickname(page, 'held_curator');
+  await section.getByLabel('Name', { exact: true }).fill('Held picks');
+  await section.getByLabel('Share on a public page').check();
+  await section.getByRole('button', { name: 'Create collection' }).click();
+  await expect(section.getByText('Held picks')).toBeVisible();
+  await expect(section.getByText('Waiting for a moderator')).toBeVisible();
+  await expect(section.getByText('Until then only you can see it.')).toBeVisible();
+  await expect(section.getByRole('link', { name: 'Open public page' })).toHaveCount(0);
+
+  const admin = await signedInContext(browser, baseURL!, 'admin-1');
+  const adminPage = await admin.newPage();
+  await adminPage.goto('/admin/moderation');
+  await expect(adminPage.getByText('Held picks')).toBeVisible();
+  await adminPage.getByRole('button', { name: 'Approve' }).click();
+  await expect(adminPage.getByText('Nothing to look at.')).toBeVisible();
+
+  await page.reload();
+  await expect(section.getByRole('link', { name: 'Open public page' })).toBeVisible();
+  await owner.close();
+  await admin.close();
+});
