@@ -9,5 +9,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function CookiesPage() {
-  return <LegalPage titleKey="cookies.title" paragraphKeys={['cookies.p1', 'cookies.p2']} />;
+  return (
+    <LegalPage
+      titleKey="cookies.title"
+      sections={[
+        { headingKey: 'cookies.h.cookies', paragraphKeys: ['cookies.p1'] },
+        { headingKey: 'cookies.h.storage', paragraphKeys: ['cookies.s1'] },
+        { headingKey: 'cookies.h.others', paragraphKeys: ['cookies.o1'] },
+        { headingKey: 'cookies.h.choice', paragraphKeys: ['cookies.p2'] },
+      ]}
+    />
+  );
 }
