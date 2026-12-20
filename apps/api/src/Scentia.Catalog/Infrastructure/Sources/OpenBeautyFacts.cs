@@ -32,7 +32,7 @@ public static partial class ObfParser
                 if (p.ValueKind != JsonValueKind.Object) continue;
                 var code = Str(p, "code");
                 if (code is null || !Barcode().IsMatch(code) || !seen.Add(code)) continue;
-                var name = TextNormalizer.Clean(Str(p, "product_name"), CandidateRules.MaxName);
+                var name = TextNormalizer.Clean(PerfumeNameCleaner.Clean(TextNormalizer.Clean(Str(p, "product_name"), CandidateRules.MaxName)), CandidateRules.MaxName);
                 // "brands" is a comma separated list; the first one is the maker.
                 var brand = TextNormalizer.Clean(Str(p, "brands")?.Split(',')[0], CandidateRules.MaxBrand);
                 if (name is null || brand is null) continue;

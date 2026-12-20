@@ -93,6 +93,18 @@ Web: the form at the top of `/admin/catalog-staging`. Columns, first line requir
 - **Safety:** the whole file is refused for control characters (tabs and Unicode format characters included), an open quote, a bad header, too many rows or bytes. A row is refused
   (and reported with its line) when any cell starts with `=`, `+`, `-` or `@`, so nothing we store can run as a spreadsheet formula. Password re-entry is required.
 
+### Name cleaning (Open Beauty Facts and CSV import)
+
+`PerfumeNameCleaner` (Catalog Application, pure) runs on the product name from Open Beauty Facts and on the CSV `name` cell, before deduplication and staging. The brand is never touched or merged.
+Rules, in order (case-insensitive unless noted; the offline Python tool mirrors exactly these):
+1. Size tokens are deleted anywhere: a number (`50`, `3.4`, `3,4`) plus `ml`, `cl`, `l`, `oz` or `fl oz` / `fl. oz.`, with optional space. A bare `l` counts only when no letter follows it (so `No 5 L'Eau` stays); a unit followed by a letter, digit or apostrophe is not a size (`4mlx`).
+2. Packaging words are deleted as whole words: `spray`, `vaporisateur`, `vapo`, and `natural` only when next to one of those three (`Natural Instinct` stays).
+3. The concentration is kept, because EDT and EDP are different products. `eau de parfum|toilette|cologne` in any case becomes `Eau de Parfum|Toilette|Cologne`; `EDP`, `EDT`, `EDC` become upper case and are not expanded (the output may never be longer than the input). Only the first occurrence of each kind is kept (`Eau de Parfum ... EDP` keeps the first). The word is not moved. A bare `Parfum` is left alone except that `Parfum Parfum` becomes `Parfum`.
+4. Letter runs of 4 or more capitals (a word, or a part like `HOMME` in `L'HOMME`) become Title Case, unless the run is a valid Roman numeral (`XIII`). Other casing is kept.
+5. Empty `()` and `[]` are deleted, runs of lone `-`, `/`, `,`, `+` separators collapse to the first, whitespace collapses, and `-`, `/`, `,`, `+` and spaces are trimmed from both ends. Repeated until nothing changes.
+6. If the result is under 2 characters or longer than the input, the trimmed original is kept.
+The cleaner only deletes, re-cases or collapses; it adds no characters except the fixed `Eau de ...` spelling. The CSV formula rule runs on the original cell and again on the cleaned name, so cleaning cannot hide or create a leading `=`, `+`, `-` or `@`. The stable CSV id is derived from the cleaned name, so `Yara Eau de Parfum` and `100 ml Yara EAU DE PARFUM Spray` are one record.
+
 Brand or shop feeds and prices stay under F7 (permitted feeds only).
 Open items: the Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) must be checked on wikidata.org before the first run;
 photos are no longer hot-linked: when an admin approves a record, the API downloads the photo once (`PhotoDownloader`) and serves it from `GET /api/v1/fragrances/{id}/photo`.
