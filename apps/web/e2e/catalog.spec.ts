@@ -305,3 +305,8 @@ test('a visitor who used this month\'s free searches is asked to sign up and get
   await page.reload();
   await expect(page.getByText('Your earlier selection is back.')).toHaveCount(0);
 });
+
+test('a small catalog shows the short invitation line', async ({ page }) => {
+  await page.goto('/en/catalog');
+  await expect(page.getByText('Start exploring', { exact: true })).toBeVisible();
+});

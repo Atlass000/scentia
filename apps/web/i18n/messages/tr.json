@@ -432,6 +432,7 @@
   "catalog.search": "Ad veya marka",
   "catalog.none": "Sonuç bulunamadı.",
   "catalog.count": "{total} parfüm",
+  "catalog.small": "Keşfetmeye başla",
   "catalog.unreviewed": "Henüz incelenmedi",
   "catalog.paging": "Sayfalar",
   "brands.title": "Markalar",

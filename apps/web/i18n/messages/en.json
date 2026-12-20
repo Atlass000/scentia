@@ -432,6 +432,7 @@
   "catalog.search": "Name or brand",
   "catalog.none": "Nothing found.",
   "catalog.count": "{total} fragrances",
+  "catalog.small": "Start exploring",
   "catalog.unreviewed": "Not reviewed yet",
   "catalog.paging": "Pages",
   "brands.title": "Brands",

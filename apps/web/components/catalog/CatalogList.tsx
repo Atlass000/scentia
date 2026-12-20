@@ -3,6 +3,9 @@ import type { CatalogPage } from '@/client/browse';
 import type { Locale } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 
+/** Below this many results the list shows a short invitation line instead of looking unfinished. */
+const SMALL_CATALOG = 20;
+
 /** Server-rendered list of catalog results with plain links for paging, so it works without JavaScript. */
 export async function CatalogList({ data, lang, pageHref }: { data: CatalogPage; lang: Locale; pageHref: (page: number) => string }) {
   const { t } = await getT();
@@ -11,6 +14,7 @@ export async function CatalogList({ data, lang, pageHref }: { data: CatalogPage;
   return (
     <>
       <p className="mt-4 text-sm text-muted">{t('catalog.count', { total: data.total })}</p>
+      {data.total < SMALL_CATALOG && <p className="mt-1 text-sm">{t('catalog.small')}</p>}
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {data.items.map((f) => (
           <li key={f.id} className="border-t border-line py-4">
