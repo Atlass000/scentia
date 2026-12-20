@@ -34,6 +34,7 @@ public static class AdminActions
     public const string MatchReopen = "match.reopen";
     public const string MatchRevoke = "match.revoke";
     public const string SellerHistory = "seller.history";
+    public const string SellerNote = "seller.note";
     public const string PointRetract = "price_point.retract";
     public const string UserView = "user.view";
     public const string UserLock = "user.lock";

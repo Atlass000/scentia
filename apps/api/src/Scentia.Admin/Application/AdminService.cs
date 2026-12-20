@@ -155,6 +155,15 @@ public sealed class AdminService(
         return (GuardResult.Ok, outcome);
     }
 
+    public async Task<(GuardResult Guard, MatchOutcome Outcome)> SetSellerNoteAsync(Guid adminId, string id, string? note, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, MatchOutcome.Ok);
+        var outcome = await sellers.SetSellerNoteAsync(id, note, ct);
+        // The audit entry says that the note changed and how long it is, not what it says.
+        if (outcome == MatchOutcome.Ok) await Record(adminId, AdminActions.SellerNote, "seller", id, JsonSerializer.Serialize(new { length = note?.Trim().Length ?? 0 }), ct);
+        return (GuardResult.Ok, outcome);
+    }
+
     public async Task<GuardResult> RetractPricePointAsync(Guid adminId, long id, string? password, CancellationToken ct)
     {
         if (!await users.VerifyPasswordAsync(adminId, password, ct)) return GuardResult.WrongPassword;

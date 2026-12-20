@@ -84,6 +84,9 @@ public interface ISellerAdmin
     /// <summary>Allows (or stops) keeping a shop's price history; allowing needs a saved note that says where the shop's written answer is (else <c>Invalid</c>). Stopping deletes the points already stored.</summary>
     Task<MatchOutcome> SetSellerHistoryAsync(string id, bool keep, CancellationToken ct);
 
+    /// <summary>Saves the note that says where the shop's written answer is. Too long or with control characters is <c>Invalid</c>; clearing it while history is kept is <c>Conflict</c> (stop history first).</summary>
+    Task<MatchOutcome> SetSellerNoteAsync(string id, string? note, CancellationToken ct);
+
     Task<IReadOnlyList<AdminPricePoint>> ListPricePointsAsync(string fragranceId, CancellationToken ct);
 
     /// <summary>Flags a point as wrong; the public display ignores it.</summary>

@@ -94,6 +94,23 @@ public sealed partial class CatalogOffers
         return MatchOutcome.Ok;
     }
 
+    public async Task<MatchOutcome> SetSellerNoteAsync(string id, string? note, CancellationToken ct)
+    {
+        var seller = await db.Sellers.FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (seller is null) return MatchOutcome.NotFound;
+        var clean = note?.Trim();
+        if (clean is { Length: > 300 } || clean?.Any(c => char.IsControl(c) && c is not '\n') == true) return MatchOutcome.Invalid;
+        if (string.IsNullOrEmpty(clean))
+        {
+            // History stays off by default and may only run while a written answer is on record.
+            if (seller.KeepHistory) return MatchOutcome.Conflict;
+            clean = null;
+        }
+        seller.Note = clean;
+        await db.SaveChangesAsync(ct);
+        return MatchOutcome.Ok;
+    }
+
     public async Task<IReadOnlyList<AdminPricePoint>> ListPricePointsAsync(string fragranceId, CancellationToken ct) =>
         await (from p in db.PricePoints.AsNoTracking()
                join v in db.Variants.AsNoTracking() on p.VariantId equals v.Id

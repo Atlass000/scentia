@@ -246,11 +246,11 @@ public sealed class FeedMatchingAdminTests(AdminFixture api) : IClassFixture<Adm
         [
             (HttpMethod.Get, "/api/v1/admin/matches"), (HttpMethod.Post, $"/api/v1/admin/matches/{match}/confirm"), (HttpMethod.Post, $"/api/v1/admin/matches/{match}/reject"),
             (HttpMethod.Post, $"/api/v1/admin/matches/{match}/reopen"), (HttpMethod.Get, "/api/v1/admin/feed-matches"), (HttpMethod.Delete, $"/api/v1/admin/feed-matches/{Guid.NewGuid()}"),
-            (HttpMethod.Put, $"/api/v1/admin/sellers/{seller}/history"), (HttpMethod.Get, "/api/v1/admin/fragrances/x/price-points"), (HttpMethod.Post, "/api/v1/admin/offers/points/1/retract"),
+            (HttpMethod.Put, $"/api/v1/admin/sellers/{seller}/history"), (HttpMethod.Put, $"/api/v1/admin/sellers/{seller}/note"), (HttpMethod.Get, "/api/v1/admin/fragrances/x/price-points"), (HttpMethod.Post, "/api/v1/admin/offers/points/1/retract"),
         ];
         foreach (var (method, url) in routes)
         {
-            HttpRequestMessage Request() => new(method, url) { Content = method == HttpMethod.Get ? null : JsonContent.Create(new { password = "x", variantId = night, keep = true }) };
+            HttpRequestMessage Request() => new(method, url) { Content = method == HttpMethod.Get ? null : JsonContent.Create(new { password = "x", variantId = night, keep = true, note = "x" }) };
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SendAsync(Request())).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await user.Client.SendAsync(Request())).StatusCode);
         }
@@ -259,6 +259,7 @@ public sealed class FeedMatchingAdminTests(AdminFixture api) : IClassFixture<Adm
         Assert.Equal(HttpStatusCode.Forbidden, (await AdminHelpers.Post(admin, $"/api/v1/admin/matches/{match}/reject", new { password = "wrong" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PutAsJsonAsync($"/api/v1/admin/sellers/{seller}/history", new { keep = true, password = "wrong" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PostAsJsonAsync("/api/v1/admin/offers/points/1/retract", new { password = "wrong" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PutAsJsonAsync($"/api/v1/admin/sellers/{seller}/note", new { note = "x", password = "wrong" })).StatusCode);
         using var revoke = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/admin/feed-matches/{Guid.NewGuid()}") { Content = JsonContent.Create(new { password = "wrong" }) };
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.SendAsync(revoke)).StatusCode);
     }
@@ -321,5 +322,35 @@ public sealed class FeedMatchingAdminTests(AdminFixture api) : IClassFixture<Adm
         var audit = (await AdminHelpers.Json(await admin.Client.GetAsync("/api/v1/admin/audit"))).ToString();
         Assert.Contains("seller.history", audit);
         Assert.Contains("price_point.retract", audit);
+    }
+
+    [Fact]
+    public async Task The_permission_note_can_be_edited_with_the_password_and_history_stays_off_until_it_exists()
+    {
+        var (admin, seller, _, _) = await QueuedAsync();
+        var url = $"/api/v1/admin/sellers/{seller}/note";
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.Client.PutAsJsonAsync("/api/v1/admin/sellers/no-such/note", new { note = "x", password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PutAsJsonAsync(url, new { note = new string('a', 301), password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PutAsJsonAsync(url, new { note = "bad\u0007note", password = admin.Password })).StatusCode);
+
+        // No note yet: history cannot be switched on.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PutAsJsonAsync($"/api/v1/admin/sellers/{seller}/history", new { keep = true, password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PutAsJsonAsync(url, new { note = "  Written yes, see docs/INTEGRATIONS.md  ", password = admin.Password })).StatusCode);
+        var row = (await AdminHelpers.Json(await admin.Client.GetAsync("/api/v1/admin/sellers"))).EnumerateArray().Single(r => r.GetProperty("id").GetString() == seller);
+        Assert.Equal("Written yes, see docs/INTEGRATIONS.md", row.GetProperty("note").GetString());
+        Assert.False(row.GetProperty("keepHistory").GetBoolean()); // saving a note never switches history on
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PutAsJsonAsync($"/api/v1/admin/sellers/{seller}/history", new { keep = true, password = admin.Password })).StatusCode);
+
+        // The note cannot be removed while history is kept; stop history first.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.Client.PutAsJsonAsync(url, new { note = "", password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PutAsJsonAsync(url, new { note = "Written yes, new thread", password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PutAsJsonAsync($"/api/v1/admin/sellers/{seller}/history", new { keep = false, password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.PutAsJsonAsync(url, new { password = admin.Password })).StatusCode);
+        row = (await AdminHelpers.Json(await admin.Client.GetAsync("/api/v1/admin/sellers"))).EnumerateArray().Single(r => r.GetProperty("id").GetString() == seller);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("note").ValueKind);
+
+        var audit = (await AdminHelpers.Json(await admin.Client.GetAsync("/api/v1/admin/audit"))).ToString();
+        Assert.Contains("seller.note", audit);
+        Assert.DoesNotContain("new thread", audit);
     }
 }

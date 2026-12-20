@@ -158,3 +158,51 @@ test("an admin reviews a close match with the password, revokes a rule, and swit
   await expect(page.getByTestId('rules-list')).not.toContainText('Dior Sauvage');
   await admin.close();
 });
+
+test("an admin edits a shop's permission note and retracts a wrong price point, both with the password", async ({ browser, baseURL }) => {
+  const admin = await signedIn(browser, baseURL!, 'admin-1');
+  await admin.addCookies([{ name: 'scentia-consent', value: 'all', url: baseURL! }]);
+  const page = await admin.newPage();
+  await page.goto('/admin/sellers');
+
+  // Koku Dukkani has no note, so history cannot be switched on; a saved note makes the switch appear, and history stays off.
+  const koku = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Koku Dukkani' });
+  await expect(koku.getByTestId('note-block')).toContainText('No note yet');
+  await koku.getByRole('button', { name: 'Edit note' }).click();
+  await koku.getByLabel(/^Note: where the shop/).fill('Written yes: docs/INTEGRATIONS.md');
+  await koku.getByLabel('Your password').fill('wrong');
+  await koku.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('password');
+  await koku.getByLabel('Your password').fill('correct horse battery staple');
+  await koku.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByText('Note saved. Price history was not changed.')).toBeVisible();
+  await expect(koku.getByTestId('note-block')).toContainText('Written yes: docs/INTEGRATIONS.md');
+  await expect(koku.getByTestId('history-block')).toContainText('Price history: not kept');
+  await expect(koku.getByRole('button', { name: 'Keep price history' })).toBeVisible();
+
+  // A note cannot be removed while history is kept.
+  const evi = page.getByTestId('sellers-list').getByRole('listitem').filter({ hasText: 'Parfum Evi' });
+  await evi.getByRole('button', { name: 'Edit note' }).click();
+  await evi.getByLabel(/^Note: where the shop/).fill('');
+  await evi.getByLabel('Your password').fill('correct horse battery staple');
+  await evi.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('Stop keeping price history first');
+
+  // Retract a wrong point.
+  await page.getByLabel('Fragrance id').fill('tom-ford--oud-wood');
+  await page.getByRole('button', { name: 'Load' }).click();
+  const points = page.getByTestId('points-list');
+  const wrong = points.getByRole('listitem').filter({ hasText: '· 50 TRY' });
+  await wrong.getByRole('button', { name: 'Retract point' }).click();
+  await wrong.getByLabel('Your password').fill('wrong');
+  await wrong.getByRole('button', { name: 'Confirm retract' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('password');
+  await wrong.getByLabel('Your password').fill('correct horse battery staple');
+  await wrong.getByRole('button', { name: 'Confirm retract' }).click();
+  await expect(page.getByText('Price point retracted.')).toBeVisible();
+  await expect(points.getByRole('listitem').filter({ hasText: '· 50 TRY' })).toContainText('retracted');
+  await expect(points.getByRole('listitem').filter({ hasText: '· 50 TRY' }).getByRole('button')).toHaveCount(0);
+  const results = await new AxeBuilder({ page }).withTags(axeRules).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+  await admin.close();
+});
