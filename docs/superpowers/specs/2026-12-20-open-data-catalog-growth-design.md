@@ -1,6 +1,6 @@
 # Growing the catalog from open data, with a daily update agent
 
-Status: proposal, waiting for owner approval. No code is built from this until Atlas approves it.
+Status: approved by Atlas on 2026-12-20 with the recommended answers (Wikidata + Commons first, admin approval for every batch, attribution on the page). Build in slices.
 
 ## Decision that led here
 
