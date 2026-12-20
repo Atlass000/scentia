@@ -35,7 +35,7 @@ export default async function CollectionPage({ params }: Props) {
       <ul className="mt-6 space-y-1">
         {collection.items.map((i) => (
           <li key={i.id} className="border-t border-line py-3">
-            <Link href={`/${lang}/fragrance/${i.id}`} className="font-medium underline underline-offset-4">{i.name}</Link>
+            <Link href={`/${lang}/fragrance/${i.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{i.name}</Link>
             <span className="ml-3 text-sm text-muted">{i.house}</span>
           </li>
         ))}

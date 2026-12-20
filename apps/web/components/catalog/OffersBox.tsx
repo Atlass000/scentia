@@ -24,7 +24,7 @@ export async function OffersBox({ lang, offers, hasSponsored, now }: { lang: Loc
               href={o.url}
               rel={o.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer'}
               target="_blank"
-              className="font-medium underline underline-offset-4"
+              className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
             >
               {o.seller}
               <span className="sr-only"> ({t('offers.opensSite')})</span>
@@ -43,7 +43,7 @@ export async function OffersBox({ lang, offers, hasSponsored, now }: { lang: Loc
       </ul>
       {hasSponsored && <p className="mt-2 text-sm text-muted">{t('offers.sponsored')}</p>}
       <p className="mt-2 text-xs text-muted">
-        {t('offers.disclaimer')} <Link href={`/${lang}/prices`} className="underline underline-offset-4">{t('offers.howLink')}</Link>
+        {t('offers.disclaimer')} <Link href={`/${lang}/prices`} className="inline-flex min-h-11 items-center underline underline-offset-4">{t('offers.howLink')}</Link>
       </p>
     </section>
   );

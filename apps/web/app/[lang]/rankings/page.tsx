@@ -82,7 +82,7 @@ export default async function RankingsPage({ params, searchParams }: Props) {
           {ranking.items.map((i) => (
             <li key={i.fragranceId} className="flex flex-wrap items-baseline gap-x-4 border-t border-line py-3">
               <span className="w-8 text-muted tabular-nums">{i.rank}</span>
-              <Link href={`/${lang}/fragrance/${i.fragranceId}`} className="font-medium underline underline-offset-4">{i.name}</Link>
+              <Link href={`/${lang}/fragrance/${i.fragranceId}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{i.name}</Link>
               <span className="text-sm text-muted">{i.house}</span>
               <span className="ml-auto text-sm">
                 {kind === 'top' && i.score !== null && `${i.score.toLocaleString(lang)} / 5 · ${t(confidenceKey(i.confidence))}`}
@@ -95,7 +95,7 @@ export default async function RankingsPage({ params, searchParams }: Props) {
       )}
       {ranking?.updatedAt && <p className="mt-4 text-xs text-muted">{t('rankings.updated', { date: new Date(ranking.updatedAt).toLocaleDateString(lang) })}</p>}
       {hasNext && <p className="mt-4"><Link href={`/${lang}/rankings?kind=${kind}&page=${pageNumber + 1}${filterQuery}`} className="underline underline-offset-4">{t('rankings.more')}</Link></p>}
-      <p className="mt-8"><Link href={`/${lang}/rankings/method`} className="underline underline-offset-4">{t('rankings.methodLink')}</Link></p>
+      <p className="mt-8"><Link href={`/${lang}/rankings/method`} className="inline-flex min-h-11 items-center underline underline-offset-4">{t('rankings.methodLink')}</Link></p>
     </Container>
   );
 }

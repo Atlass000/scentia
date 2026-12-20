@@ -10,7 +10,7 @@ export async function SiteHeader() {
         <Link href="/" className="inline-flex min-h-11 items-center font-[family-name:var(--font-display)] text-3xl font-medium italic tracking-tight">
           Scentia
         </Link>
-        <nav aria-label="Main" className="order-3 flex w-full flex-wrap items-center gap-x-3 gap-y-0 max-md:[&_a]:text-[11px] max-md:[&_a]:tracking-[0.08em] md:order-2 md:w-auto md:gap-x-5">
+        <nav aria-label="Main" className="order-3 flex w-full flex-wrap items-center gap-x-3 gap-y-0 max-md:[&_a]:text-xs max-md:[&_a]:tracking-[0.06em] md:order-2 md:w-auto md:gap-x-5">
           <Link href={`/${locale}/finder`} className="label-caps inline-flex min-h-11 items-center underline-offset-8 hover:text-accent hover:underline">{t('nav.finder')}</Link>
           <Link href={`/${locale}/catalog`} className="label-caps inline-flex min-h-11 items-center underline-offset-8 hover:text-accent hover:underline">{t('nav.catalog')}</Link>
           <Link href={`/${locale}/rankings`} className="label-caps inline-flex min-h-11 items-center underline-offset-8 hover:text-accent hover:underline">{t('nav.rankings')}</Link>

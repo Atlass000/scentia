@@ -77,7 +77,7 @@ export async function AskResults({ data, lang, ask, skip }: { data: AskResponse;
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {data.results.map((r) => (
               <li key={r.fragrance.id} className="border-t border-line py-4">
-                <Link href={`/${lang}/fragrance/${r.fragrance.id}`} className="inline-flex min-h-8 items-center font-medium underline-offset-4 hover:underline">{r.fragrance.name}</Link>
+                <Link href={`/${lang}/fragrance/${r.fragrance.id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{r.fragrance.name}</Link>
                 <p className="text-sm text-muted">{r.fragrance.house}</p>
               </li>
             ))}
