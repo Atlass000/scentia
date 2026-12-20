@@ -1,0 +1,7 @@
+# ZAP baseline rules for Scentia (passive scan only). Format: <rule id><TAB>IGNORE|WARN|FAIL<TAB>(name)
+# Default for every rule is WARN. A FAIL line makes the workflow fail; keep FAIL for things the app must always send.
+10020	FAIL	(Anti-clickjacking header missing)
+10021	FAIL	(X-Content-Type-Options header missing)
+10038	FAIL	(Content Security Policy header not set)
+# HSTS is only meaningful over HTTPS; the local scan runs over plain http, so it stays a warning.
+10035	WARN	(Strict-Transport-Security header)

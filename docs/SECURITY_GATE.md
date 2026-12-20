@@ -61,6 +61,20 @@ environment only**.
 | Architecture tests | NetArchTest (layer and module boundaries) | from M2, yes |
 | Authorization test | every endpoint must declare a policy; tests for IDOR on every resource route | from M2, yes |
 
+## ZAP baseline scan (on demand, passive)
+
+`.github/workflows/zap-baseline.yml` runs the OWASP ZAP baseline (passive checks only: headers, cookies, information leaks; it sends
+no attack payloads) and uploads `report.html` and `report.json` as the artifact `zap-baseline-report` (kept 14 days).
+
+- Run it: GitHub → Actions → "ZAP baseline" → Run workflow. With the `target` field empty it builds this repository's web app, starts it
+  with the mock API on the runner and scans that; no staging is needed. To scan staging, give its https URL (no path).
+- Run it before every milestone gate and once against staging before the pilot (F9 section 5).
+- It fails only for rules set to `FAIL` in `.zap/rules.tsv` (missing CSP, `X-Content-Type-Options`, anti-clickjacking header). Every other
+  finding is a warning to read in the report; add a line with a reason to the rules file when a finding is known and accepted.
+- Scope rule: only ever point it at our own localhost or our own staging. The workflow refuses anything that is not a plain https host name;
+  that check does not prove ownership, so the person who starts the run is responsible for the target.
+- The scan uses the image `ghcr.io/zaproxy/zaproxy:stable` (a moving tag, not pinned by digest); pin it to a digest when the workflow is first run.
+
 GitHub settings the owner should turn on (repository Settings → Code security): secret scanning with push
 protection, Dependabot alerts, private vulnerability reporting, branch protection on `main` requiring the CI checks.
 

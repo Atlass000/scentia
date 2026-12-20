@@ -1,0 +1,72 @@
+name: ZAP baseline
+# On demand only. Passive scan (no attacks) of our own app: either the app built from this repository and run on
+# the runner (default), or our own staging when a target URL is given. Never point it at a site that is not ours.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Our own staging URL (https://...). Leave empty to scan this repository's app on the runner."
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: read
+jobs:
+  scan:
+    name: ZAP · passive baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the target
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [ -n "$TARGET" ] && ! printf '%s' "$TARGET" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$'; then
+            echo "The target must be an https URL of our own staging, without a path." >&2
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        if: ${{ inputs.target == '' }}
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Build and start the app with the mock API
+        if: ${{ inputs.target == '' }}
+        run: |
+          npm ci
+          npm run build
+          # The standalone server needs the static files next to it, as in the Docker image.
+          cp -r .next/static .next/standalone/.next/static
+          node e2e/mock-api.mjs &
+          PORT=3100 HOSTNAME=127.0.0.1 node .next/standalone/server.js &
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health >/dev/null && break; sleep 1; done
+      - name: ZAP baseline (passive)
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          [ -n "$TARGET" ] || TARGET=http://127.0.0.1:3100
+          mkdir -p ../../zap-out
+          cp ../../.zap/rules.tsv ../../zap-out/rules.tsv
+          chmod 777 ../../zap-out
+          # -I: warnings do not fail the run; only rules set to FAIL in .zap/rules.tsv do. -m: spider minutes.
+          set +e
+          docker run --rm --network host -v "$GITHUB_WORKSPACE/zap-out:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET" -c rules.tsv -r report.html -J report.json -m 3 -I
+          code=$?
+          echo "zap-baseline exit code: $code"
+          exit "$code"
+      - name: Upload the report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: zap-out/
+          if-no-files-found: ignore
+          retention-days: 14
