@@ -5,6 +5,8 @@ F9 adds almost no new features. It proves that everything built in F1-F8 works f
 
 ## 1. What must be true before real users arrive (launch blockers)
 
+How the owner opens the accounts for B1 to B3 (free tiers, what to copy where): `docs/ACCOUNT_SETUP_GUIDE.md`.
+
 | # | Blocker | Who | Notes |
 |---|---|---|---|
 | B1 | Server running (Oracle Always Free), domain, HTTPS | owner opens accounts, Claude prepares scripts | M6 checks marked "pending" in `docs/security-gates/M6-infra.md` run here for the first time |

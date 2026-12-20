@@ -48,3 +48,11 @@ test('a visitor removes one understood part and the reading is redone without it
   await expect(results.getByText('without Vanilla')).toHaveCount(0);
   await expect(results.getByRole('listitem').filter({ hasText: 'Note: Oud' }).first()).toBeVisible();
 });
+
+test('a sentence with only a season suggests notes and a click adds the note to the sentence', async ({ page }) => {
+  await page.goto('/en/catalog?ask=something%20for%20summer');
+  const box = page.getByTestId('ask-suggestions');
+  await expect(box.getByRole('heading', { name: 'Try adding a note' })).toBeVisible();
+  await box.getByRole('link', { name: 'Bergamot' }).click();
+  await expect(page).toHaveURL(/ask=something\+for\+summer\+Bergamot/);
+});

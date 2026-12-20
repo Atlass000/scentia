@@ -4,6 +4,7 @@ Target (owner decision 2026-12-11): an Oracle Cloud Always Free VM, Docker, Cadd
 Nothing here costs money except the domain name. Real values live only in `infra/prod/.env` and `infra/prod/secrets/` on the server.
 
 ## First setup
+Opening the accounts (domain, Oracle, Turnstile, Brevo, Stripe test) step by step: `docs/ACCOUNT_SETUP_GUIDE.md`.
 1. Create the VM (Ubuntu, Arm), open only ports 80 and 443 (and SSH from your own address) in the cloud firewall and the OS firewall.
 2. Point the domain's A record (and `www`) at the VM. Install Docker and git, clone the repo.
 3. `infra/prod/init.sh` creates the database TLS certificate, the key-encryption certificate `secrets/dp.pfx` and `.env` with random passwords.

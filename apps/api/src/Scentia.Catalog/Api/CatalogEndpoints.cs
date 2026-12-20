@@ -39,7 +39,10 @@ public sealed record QuotaDto(bool Anonymous, int RemainingToday, int? Remaining
 
 public sealed record AskPartDto(string Kind, string Value, string Label, bool Negated, string Key);
 
-public sealed record AskResponse(IReadOnlyList<AskPartDto> Understood, IReadOnlyList<string> Unknown, string Level, IReadOnlyList<SearchResultDto> Results);
+public sealed record AskSuggestionDto(string Id, string Name);
+
+/// <summary>Suggestions are only filled when the sentence has season, intensity or gender words but no note: the most common notes among matching published fragrances.</summary>
+public sealed record AskResponse(IReadOnlyList<AskPartDto> Understood, IReadOnlyList<string> Unknown, string Level, IReadOnlyList<SearchResultDto> Results, IReadOnlyList<AskSuggestionDto> Suggestions);
 
 public sealed record SearchResponse(IReadOnlyList<SearchResultDto> Results, bool Enriched, QuotaDto Quota);
 
@@ -223,8 +226,9 @@ public static partial class CatalogEndpoints
             }
 
             var level = !u.HasCriteria ? "none" : (wanted.Count == 0 ? "needs_note" : (u.Unknown.Count > 0 ? "partial" : "all"));
+            var suggestions = level == "needs_note" && u.Families.Count == 0 ? await SuggestNotesAsync(store, u, vocabulary, language, ct) : [];
             Cache(http, 300);
-            return Results.Ok(new AskResponse(labels, u.Unknown, level, results));
+            return Results.Ok(new AskResponse(labels, u.Unknown, level, results, suggestions));
         }).AllowAnonymous().RequireRateLimiting(PublicPolicy);
 
         group.MapGet("/catalog/sitemap", async (HttpContext http, ICatalogBrowse browse, CancellationToken ct) =>
@@ -299,6 +303,26 @@ public static partial class CatalogEndpoints
         }).RequireRateLimiting(MePolicy);
 
         return app;
+    }
+
+    /// <summary>
+    /// For a sentence with only season, intensity or gender words: the notes that occur most often in published fragrances that match those words
+    /// (seasons and intensity are estimates, see Estimates). Nothing is invented; with no matching fragrance the list is empty.
+    /// </summary>
+    private static async Task<IReadOnlyList<AskSuggestionDto>> SuggestNotesAsync(ICatalogStore store, UnderstoodQuery u, NoteVocabulary vocabulary, string lang, CancellationToken ct)
+    {
+        const int Max = 6;
+        var ids = await store.ListPublishedIdsAsync(500, ct);
+        if (ids.Count == 0) return [];
+        var found = (await store.GetManyAsync(ids.ToList(), ct)).Values.Where(f => f.Status == FragranceStatus.Published);
+        var matching = found.Where(f =>
+            (u.Season is not { } season || Estimates.SeasonsOf(f, vocabulary).Contains(season))
+            && (u.Intensity is not { } intensity || Estimates.IntensityOf(f) == intensity)
+            && (u.Gender is not { } gender || f.Gender == gender || f.Gender == Gender.Unisex));
+        return matching.SelectMany(f => f.NoteIds.Distinct())
+            .Where(id => vocabulary.Contains(id) && !u.AvoidNoteIds.Contains(id))
+            .GroupBy(id => id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Take(Max).Select(g => new AskSuggestionDto(g.Key, vocabulary.NameOf(g.Key, lang))).ToList();
     }
 
     private static IReadOnlyList<string> SeasonNames(Fragrance f, NoteVocabulary vocabulary) =>

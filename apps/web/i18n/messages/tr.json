@@ -702,6 +702,8 @@
   "catalog.removePart": "Çıkar: {name}",
   "catalog.unknownWords": "Şu sözcükleri kullanmadık: {words}",
   "catalog.needsNote": "Aramak için en az bir nota ya da koku ailesi ekle; örneğin gül, odunsu ya da ferah.",
+  "catalog.suggestHeading": "Bir nota eklemeyi dene",
+  "catalog.suggestNote": "Sözlerine uyan yayındaki parfümlerde sık geçen notalar. Bir parfümün mevsimi ve yoğunluğu tahmindir.",
   "catalog.askNothing": "Bundan bir şey çıkaramadık. Gül, ud ya da vanilya gibi nota adları dene.",
   "catalog.askResults": "{count} eşleşme",
   "catalog.kind.note": "Nota",

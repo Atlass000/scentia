@@ -702,6 +702,8 @@
   "catalog.removePart": "Remove {name}",
   "catalog.unknownWords": "We did not use these words: {words}",
   "catalog.needsNote": "Add at least one note or scent family, such as rose, woody or fresh, so we can search.",
+  "catalog.suggestHeading": "Try adding a note",
+  "catalog.suggestNote": "Common in published fragrances that fit your words. The season and strength of a fragrance are estimates.",
   "catalog.askNothing": "We could not read anything from that. Try note names like rose, oud or vanilla.",
   "catalog.askResults": "{count} matches",
   "catalog.kind.note": "Note",
