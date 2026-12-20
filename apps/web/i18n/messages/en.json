@@ -836,5 +836,18 @@
   "admin.matches.rulesEmpty": "No confirmed rules yet.",
   "admin.matches.rule": "{brand} {name} · {size} ml → {variant}",
   "admin.matches.revoke": "Revoke",
-  "admin.matches.revoked": "Rule revoked and its price removed."
+  "admin.matches.revoked": "Rule revoked and its price removed.",
+  "admin.sellers.noteLabel": "Permission note",
+  "admin.sellers.noteNone": "No note yet",
+  "admin.sellers.noteEdit": "Edit note",
+  "admin.sellers.noteSave": "Save note",
+  "admin.sellers.noteSaved": "Note saved. Price history was not changed.",
+  "admin.sellers.noteKeepConflict": "Stop keeping price history first; history cannot run without a note.",
+  "admin.sellers.points": "Stored price points",
+  "admin.sellers.pointsHelp": "A wrong point can be retracted. It stays in the audit trail but is no longer used for the history.",
+  "admin.sellers.noPoints": "No price points stored for this fragrance.",
+  "admin.sellers.retract": "Retract point",
+  "admin.sellers.retractConfirm": "Confirm retract",
+  "admin.sellers.pointRetracted": "retracted",
+  "admin.sellers.retracted": "Price point retracted."
 }

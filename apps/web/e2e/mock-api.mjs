@@ -74,6 +74,10 @@ const priceRows = [
   { id: 'o2', fragranceId: 'tom-ford--oud-wood', sellerId: 'koku-dukkani', url: 'https://koku.example/oud', price: 7900, sizeMl: 50, fresh: 'hidden', checkedAt: hoursAgo(90), sponsored: false },
   { id: 'o3', fragranceId: 'tom-ford--oud-wood', sellerId: 'esans-atolyesi', url: 'https://esans.example/oud-100', price: 14900, sizeMl: 100, fresh: 'fresh', checkedAt: hoursAgo(3), sponsored: false, history: { building: true, windows: [] } },
 ];
+const pricePoints = [
+  { id: 1, fragranceId: 'tom-ford--oud-wood', variantId: 'tom-ford--oud-wood--edp', sellerId: 'parfum-evi', sizeMl: 50, price: 50, seenAt: '2026-12-10T09:00:00Z', source: 'feed', retracted: false },
+  { id: 2, fragranceId: 'tom-ford--oud-wood', variantId: 'tom-ford--oud-wood--edp', sellerId: 'parfum-evi', sizeMl: 50, price: 8450, seenAt: '2026-12-11T09:00:00Z', source: 'feed', retracted: false },
+];
 // F7 follow-up: rows waiting for a human, and the rules an admin confirmed.
 const matchQueue = [
   { id: '11111111-1111-4111-8111-111111111111', sellerId: 'parfum-evi', feedBrand: 'Tom Ford', feedName: 'Oud Wood EDT', sizeMl: 50, url: 'https://parfum-evi.example/oud-edt', price: 8300, status: 'pending', createdAt: '2026-12-20T08:00:00Z', lastSeenAt: '2026-12-20T08:00:00Z',
@@ -527,6 +531,31 @@ createServer((request, response) => {
         if (!shop) return json(response, 404, { title: 'Not Found', status: 404 });
         if (body.keep && !shop.note) return json(response, 400, { title: 'Invalid.', status: 400 });
         shop.keepHistory = body.keep;
+        response.writeHead(204).end();
+      });
+    }
+    const shopNote = /^\/api\/v1\/admin\/sellers\/([a-z0-9-]+)\/note$/.exec(url.pathname);
+    if (shopNote && request.method === 'PUT') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const shop = shops.find((s) => s.id === shopNote[1]);
+        if (!shop) return json(response, 404, { title: 'Not Found', status: 404 });
+        const note = (body.note ?? '').trim();
+        if (note.length > 300) return json(response, 400, { title: 'Invalid.', status: 400 });
+        if (!note && shop.keepHistory) return json(response, 409, { title: 'That change is not allowed for this row.', status: 409 });
+        shop.note = note || null;
+        response.writeHead(204).end();
+      });
+    }
+    const pointList = /^\/api\/v1\/admin\/fragrances\/([a-z0-9-]+)\/price-points$/.exec(url.pathname);
+    if (pointList && request.method === 'GET') return json(response, 200, pricePoints.filter((p) => p.fragranceId === pointList[1]));
+    const pointRetract = /^\/api\/v1\/admin\/offers\/points\/(\d+)\/retract$/.exec(url.pathname);
+    if (pointRetract && request.method === 'POST') {
+      return readJson((body) => {
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        const point = pricePoints.find((p) => p.id === Number(pointRetract[1]));
+        if (!point) return json(response, 404, { title: 'Not Found', status: 404 });
+        point.retracted = true;
         response.writeHead(204).end();
       });
     }

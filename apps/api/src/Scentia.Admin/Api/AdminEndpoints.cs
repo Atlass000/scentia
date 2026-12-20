@@ -29,6 +29,8 @@ public static class AdminEndpoints
 
     public sealed record HistoryRequest(bool? Keep, string? Password);
 
+    public sealed record NoteRequest(string? Note, string? Password);
+
     public sealed record MergeRequest(string? IntoId);
 
     public sealed record ModerationRequest(string? Reason, string? Password);
@@ -193,6 +195,14 @@ public static class AdminEndpoints
             if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
             if (body?.Keep is null || id.Length is 0 or > 100) return Results.ValidationProblem(new Dictionary<string, string[]> { ["keep"] = ["Use true or false."] });
             var (guard, outcome) = await admin.SetSellerHistoryAsync(adminId, id, body.Keep.Value, body.Password, ct);
+            return MatchResult(guard, outcome);
+        });
+
+        group.MapPut("/sellers/{id}/note", async (string id, NoteRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            if (id.Length is 0 or > 100) return Results.NotFound();
+            var (guard, outcome) = await admin.SetSellerNoteAsync(adminId, id, body?.Note, body?.Password, ct);
             return MatchResult(guard, outcome);
         });
 

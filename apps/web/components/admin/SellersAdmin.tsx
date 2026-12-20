@@ -14,6 +14,7 @@ type Offer = { id: string; variantId: string; sellerId: string; seller: string; 
 type FeedRun = { at: string; status: string; rows: number; updated: number; unmatched: number; rejected: number; held: number; removed: number };
 type Feed = { id: string; sellerId: string; url: string; enabled: boolean; lastRunAt: string | null; lastStatus: string | null; runs: FeedRun[] };
 type Offers = { variants: Variant[]; offers: Offer[] };
+type Point = { id: number; variantId: string; sellerId: string; sizeMl: number; price: number; seenAt: string; source: string; retracted: boolean };
 
 // Shops and their prices, typed by hand while no permitted feed exists. Pausing a shop needs the admin's password.
 export function SellersAdmin() {
@@ -26,6 +27,11 @@ export function SellersAdmin() {
   const [tab, setTab] = useState<'shops' | 'matches'>('shops');
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [historyPassword, setHistoryPassword] = useState('');
+  const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [noteForm, setNoteForm] = useState({ note: '', password: '' });
+  const [points, setPoints] = useState<Point[]>([]);
+  const [retractFor, setRetractFor] = useState<number | null>(null);
+  const [retractPassword, setRetractPassword] = useState('');
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [feedFor, setFeedFor] = useState<string | null>(null);
   const [feedForm, setFeedForm] = useState({ url: '', enabled: true, password: '' });
@@ -56,6 +62,8 @@ export function SellersAdmin() {
     }
     const d = r.data as Offers;
     setData(d);
+    const p = await callApi('GET', `/api/v1/admin/fragrances/${encodeURIComponent(id)}/price-points`);
+    setPoints(p.ok ? (p.data as Point[]) : []);
     setForm((f) => ({ ...f, variantId: d.variants[0]?.id ?? '' }));
   }
 
@@ -86,6 +94,25 @@ export function SellersAdmin() {
     setHistoryFor(null);
     setHistoryPassword('');
     void loadSellers();
+  }
+
+  async function saveNote(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    const r = await callApi('PUT', `/api/v1/admin/sellers/${id}/note`, { note: noteForm.note.trim() || null, password: noteForm.password });
+    if (!r.ok) return setMsg({ kind: 'error', text: r.status === 409 ? t('admin.sellers.noteKeepConflict') : problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.noteSaved') });
+    setNoteFor(null);
+    setNoteForm({ note: '', password: '' });
+    void loadSellers();
+  }
+
+  async function retract(id: number) {
+    const r = await callApi('POST', `/api/v1/admin/offers/points/${id}/retract`, { password: retractPassword });
+    if (!r.ok) return setMsg({ kind: 'error', text: problemText(r, t) });
+    setMsg({ kind: 'success', text: t('admin.sellers.retracted') });
+    setRetractFor(null);
+    setRetractPassword('');
+    void loadOffers(fragranceId);
   }
 
   async function saveFeed(e: React.FormEvent, sellerId: string) {
@@ -144,6 +171,18 @@ export function SellersAdmin() {
                 <Button type="submit">{t('admin.sellers.feedSave')}</Button>
               </form>
             )}
+            <div className="mt-2 text-sm" data-testid="note-block">
+              <span className="label-caps text-muted">{t('admin.sellers.noteLabel')}: </span>
+              {s.note ?? t('admin.sellers.noteNone')}{' '}
+              <Button type="button" variant="secondary" onClick={() => { setNoteForm({ note: s.note ?? '', password: '' }); setNoteFor(s.id); }}>{t('admin.sellers.noteEdit')}</Button>
+            </div>
+            {noteFor === s.id && (
+              <form className="mt-3 max-w-md space-y-3" onSubmit={(e) => void saveNote(e, s.id)}>
+                <TextField label={t('admin.sellers.note')} value={noteForm.note} onChange={(e) => setNoteForm({ ...noteForm, note: e.target.value })} maxLength={300} />
+                <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={noteForm.password} onChange={(e) => setNoteForm({ ...noteForm, password: e.target.value })} required />
+                <Button type="submit">{t('admin.sellers.noteSave')}</Button>
+              </form>
+            )}
             <div className="mt-2 text-sm" data-testid="history-block">
               {t('admin.sellers.keepHistory', { state: t(s.keepHistory ? 'admin.sellers.historyOn' : 'admin.sellers.historyOff') })}{' '}
               {s.keepHistory || s.note ? (
@@ -189,6 +228,27 @@ export function SellersAdmin() {
               </li>
             ))}
             {data.offers.length === 0 && <li className="text-muted">{t('admin.sellers.noOffers')}</li>}
+          </ul>
+          <h3 className="label-caps mt-6 text-muted">{t('admin.sellers.points')}</h3>
+          <p className="mt-1 max-w-prose text-sm text-muted">{t('admin.sellers.pointsHelp')}</p>
+          <ul className="mt-2 space-y-2" data-testid="points-list">
+            {points.map((p) => (
+              <li key={p.id} className="border-t border-line py-2 text-sm">
+                {sellers.find((x) => x.id === p.sellerId)?.name ?? p.sellerId} · {p.price} TRY · {p.sizeMl} ml · {new Date(p.seenAt).toLocaleDateString()} · {p.source}
+                {p.retracted ? (
+                  <> · <span className="text-muted">{t('admin.sellers.pointRetracted')}</span></>
+                ) : (
+                  <>{' '}<Button type="button" variant="secondary" onClick={() => setRetractFor(p.id)}>{t('admin.sellers.retract')}</Button></>
+                )}
+                {retractFor === p.id && (
+                  <form className="mt-2 max-w-sm space-y-3" onSubmit={(e) => { e.preventDefault(); void retract(p.id); }}>
+                    <TextField label={t('admin.moderation.password')} type="password" autoComplete="current-password" value={retractPassword} onChange={(e) => setRetractPassword(e.target.value)} required />
+                    <Button type="submit">{t('admin.sellers.retractConfirm')}</Button>
+                  </form>
+                )}
+              </li>
+            ))}
+            {points.length === 0 && <li className="text-muted">{t('admin.sellers.noPoints')}</li>}
           </ul>
           <form className="mt-6 max-w-md space-y-3" onSubmit={saveOffer}>
             <label className="flex flex-col gap-1 text-sm">

@@ -836,5 +836,18 @@
   "admin.matches.rulesEmpty": "Henüz onaylı kural yok.",
   "admin.matches.rule": "{brand} {name} · {size} ml → {variant}",
   "admin.matches.revoke": "Geri al",
-  "admin.matches.revoked": "Kural geri alındı, fiyatı kaldırıldı."
+  "admin.matches.revoked": "Kural geri alındı, fiyatı kaldırıldı.",
+  "admin.sellers.noteLabel": "İzin notu",
+  "admin.sellers.noteNone": "Henüz not yok",
+  "admin.sellers.noteEdit": "Notu düzenle",
+  "admin.sellers.noteSave": "Notu kaydet",
+  "admin.sellers.noteSaved": "Not kaydedildi. Fiyat geçmişi ayarı değişmedi.",
+  "admin.sellers.noteKeepConflict": "Önce fiyat geçmişini tutmayı durdur; not olmadan geçmiş çalışamaz.",
+  "admin.sellers.points": "Kayıtlı fiyat noktaları",
+  "admin.sellers.pointsHelp": "Yanlış bir nokta geri çekilebilir. Denetim kaydında kalır ama geçmişte artık kullanılmaz.",
+  "admin.sellers.noPoints": "Bu koku için kayıtlı fiyat noktası yok.",
+  "admin.sellers.retract": "Noktayı geri çek",
+  "admin.sellers.retractConfirm": "Geri çekmeyi onayla",
+  "admin.sellers.pointRetracted": "geri çekildi",
+  "admin.sellers.retracted": "Fiyat noktası geri çekildi."
 }
