@@ -5,6 +5,7 @@ import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { getBrands } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 export const dynamicParams = false;
 
@@ -16,10 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const { t } = await getT();
-  return {
-    title: `${t('brands.title')} | Scentia`,
-    alternates: { canonical: `/${lang}/brands`, languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/brands`])) },
-  };
+  return pageMetadata({ lang, path: '/brands', title: `${t('brands.title')} | Scentia`, description: t('meta.brands') });
 }
 
 export default async function BrandsPage({ params }: { params: Promise<{ lang: string }> }) {

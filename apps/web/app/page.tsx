@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Bottle } from '@/components/scene/Bottle';
 import { Branches } from '@/components/scene/Branches';
@@ -5,6 +6,12 @@ import { Dahlia } from '@/components/scene/Dahlia';
 import { Intro } from '@/components/scene/Intro';
 import { ButtonLink } from '@/components/ui/Button';
 import { getT } from '@/i18n/server';
+import { pageMetadata } from '@/server/seo';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return pageMetadata({ path: '/', title: `Scentia: ${t('home.kicker')}`, description: t('meta.home') });
+}
 
 export default async function Home() {
   const { t, locale } = await getT();

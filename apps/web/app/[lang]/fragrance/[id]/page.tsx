@@ -13,9 +13,10 @@ import { Dahlia } from '@/components/scene/Dahlia';
 import { dominantFlower } from '@/components/scene/flowerNote';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { isLocale, locales } from '@/i18n/config';
+import { isLocale } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { getFragrance, getOffers, getSimilar } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -25,21 +26,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const fragrance = await getFragrance(id, lang);
   if (!fragrance) return {};
   const { t } = await getT();
-  return {
+  return pageMetadata({
+    lang,
+    path: `/fragrance/${id}`,
     title: `${t('fragrance.metaTitle', { name: fragrance.name, house: fragrance.house })} | Scentia`,
     description: t('fragrance.metaDescription', { name: fragrance.name, house: fragrance.house }),
-    openGraph: {
-      type: 'website',
-      title: t('fragrance.metaTitle', { name: fragrance.name, house: fragrance.house }),
-      description: t('fragrance.metaDescription', { name: fragrance.name, house: fragrance.house }),
-      url: `/${lang}/fragrance/${id}`,
-      siteName: 'Scentia',
-    },
-    alternates: {
-      canonical: `/${lang}/fragrance/${id}`,
-      languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/fragrance/${id}`])),
-    },
-  };
+  });
 }
 
 // One dominant colour per scene. The family text comes from the source, so unknown values fall back to night blue.
