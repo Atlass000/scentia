@@ -91,3 +91,15 @@ Approving a record now copies its photo once to `Catalog:Photos:Directory` and t
 
 Blue team: one new anonymous route (added to the allow list, rate limited like the other public routes); outbound calls only on admin approve, only to `upload.wikimedia.org`; the production api container keeps its read-only root file system, with one named volume (`catalog_photos`) mounted at `/data/catalog-photos` and owned by the unprivileged user. Backup note: the photos are re-downloadable from the stored source address, but include the volume in the VM snapshot.
 Open: no takedown action yet that deletes the stored file (`PhotoStore.Delete` exists for it); the search and list answers do not carry the photo.
+
+## Name cleaning slice (2026-12-20)
+`PerfumeNameCleaner` now tidies names from Open Beauty Facts and the admin CSV before dedup and staging (rules in `docs/INTEGRATIONS.md`, "Name cleaning"). It is pure, deletes or re-cases only, never lengthens a name, never touches the brand and keeps EDT/EDP apart.
+
+| Id | Attack or abuse tried | Result |
+|---|---|---|
+| RT-F10-n1 | Name that hides a formula behind a size or word (`100 ml =cmd`, `- +1+1`) | the formula rule checks the original cell and the cleaned name; a row that would start with `=`, `+`, `-` or `@` after cleaning is refused; tested |
+| RT-F10-n2 | Name made only of sizes or packaging words (`100 ml`, `Spray`, `()`) | the trimmed original is kept, never an empty name; tested |
+| RT-F10-n3 | Very long or repeated tokens to make the output bigger than the input, or a second pass changing the result | output is never longer; idempotence tested; regexes are linear (no nested quantifiers) |
+| RT-F10-n4 | Cleaning merging different products (EDT vs EDP, `Parfum Extreme`) | concentration kept; only the first of each kind kept; tested |
+
+Blue team: no new package, route, setting or personal data. Checks: API build 0 warnings, 889 tests pass (new `PerfumeNameCleanerTests`, 70 cases).

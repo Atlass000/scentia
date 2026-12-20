@@ -82,7 +82,9 @@ public static partial class CsvCatalogImport
 
             var photoUrl = Get("photourl");
             var photoOk = !string.IsNullOrEmpty(photoUrl);
-            var name = Get("name");
+            // The formula rule ran on the original cell above; the cleaned name must pass it too.
+            var name = PerfumeNameCleaner.Clean(Get("name"));
+            if (IsFormula(name)) { Issue(row.Line, "formula"); continue; }
             var brand = Get("brand");
             records.Add(new CandidateRecord(
                 name ?? "", brand ?? "", year, source, IdFor(brand, name), licence, string.IsNullOrEmpty(Get("author")) ? null : Get("author"), now,
