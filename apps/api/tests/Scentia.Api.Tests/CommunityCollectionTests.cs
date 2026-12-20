@@ -68,7 +68,8 @@ public sealed class HeldCollectionTests(HeldCollectionFixture api) : IClassFixtu
         var queue = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1/admin/moderation?view=pending");
         Assert.Contains(queue.GetProperty("items").EnumerateArray(), r => r.GetProperty("id").GetGuid() == id && r.GetProperty("kind").GetString() == "collection");
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/approve", new { password = "not the password" })).StatusCode);
+        // Approving needs no password (it is not destructive); rejecting does.
+        Assert.Equal(HttpStatusCode.Forbidden, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/reject", new { reason = "spam", password = "not the password" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/approve", new { password = admin.Password })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/api/v1/collections/{id}")).StatusCode);
         Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
@@ -112,7 +113,7 @@ public sealed class HeldCollectionTests(HeldCollectionFixture api) : IClassFixtu
 
         // A private collection made public later goes through the same rule; for a trusted owner it is live at once.
         var priv = await Create(owner, "Starts private", false);
-        Assert.Equal(HttpStatusCode.OK, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{priv}", new { name = "Starts private", description = "Warm things", isPublic = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{priv}", new { name = "Starts private", description = "Warm things", isPublic = true })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await TestUsers.NewClient(api).GetAsync($"/api/v1/collections/{priv}")).StatusCode);
     }
 
@@ -125,7 +126,7 @@ public sealed class HeldCollectionTests(HeldCollectionFixture api) : IClassFixtu
 
         var id = await Create(owner, "Changed my mind", true);
         Assert.True((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
-        Assert.Equal(HttpStatusCode.OK, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{id}", new { name = "Changed my mind", description = "Warm things", isPublic = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{id}", new { name = "Changed my mind", description = "Warm things", isPublic = false })).StatusCode);
         Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
     }
 }
