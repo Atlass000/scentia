@@ -46,3 +46,5 @@ Logs: outside Development the API writes one JSON object per line to the console
 - `Pilot:InviteRequired` (default false). When true, sign-up needs a one-time invitation code made by an admin on `/admin/invitations`.
   Switch it off to open sign-up again; no code change is needed. `GET /api/v1/auth/pilot` tells the web app whether to ask for a code.
 - `Pilot__FeedbackEmail` (default empty). One e-mail address; when set, the pilot note in the footer shows a "Send feedback" mailto link. `GET /api/v1/auth/pilot` returns it as `feedbackEmail`; a value that is not a single plain address is ignored. Keep the address in the server environment, never in git.
+
+On the production server (`infra/prod`) these come from `.env`: `PILOT_INVITE_REQUIRED`, `PILOT_FEEDBACK_EMAIL`, `ADMIN_EMAIL_0..2` (see `infra/prod/.env.example`). `docker-compose.yml` passes them to the API as `Pilot__InviteRequired`, `Pilot__FeedbackEmail` and `Admin__Emails__0..2`; empty values are ignored.

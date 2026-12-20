@@ -55,6 +55,13 @@ services:
       # Requests reach the API from the web container, which got them from Caddy: believe X-Forwarded-For from this network only.
       Proxy__KnownNetworks__0: 172.16.0.0/12
       Security__HumanCheck__SecretKey: ${TURNSTILE_SECRET_KEY:?set TURNSTILE_SECRET_KEY}
+      # Closed pilot (F9): sign-up needs an invitation code while this is true. Blank values are ignored by the API.
+      Pilot__InviteRequired: ${PILOT_INVITE_REQUIRED:-false}
+      Pilot__FeedbackEmail: ${PILOT_FEEDBACK_EMAIL:-}
+      # Admin accounts (confirmed e-mail, two-step sign-in first). Up to three; an empty one is ignored.
+      Admin__Emails__0: ${ADMIN_EMAIL_0:-}
+      Admin__Emails__1: ${ADMIN_EMAIL_1:-}
+      Admin__Emails__2: ${ADMIN_EMAIL_2:-}
       Billing__SecretKey: ${BILLING_SECRET_KEY:-}
       Billing__WebhookSecret: ${BILLING_WEBHOOK_SECRET:-}
       Billing__Prices__Essential: ${BILLING_PRICE_ESSENTIAL:-}
