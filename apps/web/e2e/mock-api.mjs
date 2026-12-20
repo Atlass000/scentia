@@ -579,7 +579,8 @@ createServer((request, response) => {
     const hasNote = understood.some((p) => p.kind === 'note' && !p.negated);
     const results = hasNote ? Object.values(fragrances).filter((f) => f.id === 'tom-ford--oud-wood').map((f) => ({ score: 5, matchedNoteIds: ['oud'], intensity: null, seasonsEstimated: [], fragrance: { id: f.id, name: f.name, house: f.house } })) : [];
     const level = understood.length === 0 ? 'none' : !hasNote ? 'needs_note' : unknown.length ? 'partial' : 'all';
-    return json(response, 200, { understood, unknown, level, results });
+    const suggestions = level === 'needs_note' ? [{ id: 'bergamot', name: 'Bergamot' }, { id: 'lemon', name: 'Lemon' }] : [];
+    return json(response, 200, { understood, unknown, level, results, suggestions });
   }
   if (url.pathname === '/api/v1/catalog/sitemap') return json(response, 200, { fragrances: Object.keys(fragrances).filter((id) => id !== 'evil--xss').map((id) => ({ id, updatedAt: '2026-12-18T10:00:00Z' })), brands: ['tom-ford'] });
   if (url.pathname === '/api/v1/catalog/brands') {

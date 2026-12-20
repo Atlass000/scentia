@@ -62,6 +62,31 @@ public sealed class NaturalLanguageSearchTests(ApiFixture api) : IClassFixture<A
         Assert.Equal(0, body.GetProperty("results").GetArrayLength());
     }
 
+    [Fact]
+    public async Task Season_only_suggests_notes_that_are_common_in_matching_fragrances()
+    {
+        // Citrus notes make a fragrance a summer estimate. Seed three so the suggestion order is stable.
+        for (var i = 0; i < 3; i++) await TestUsers.SeedFragranceAsync(api, $"Summer {Guid.NewGuid():N}", "Suggest House", ["Bergamot", "Lemon"]);
+        var (_, body) = await Ask("something for summer");
+        Assert.Equal("needs_note", body.GetProperty("level").GetString());
+        var suggestions = body.GetProperty("suggestions").EnumerateArray().ToList();
+        Assert.NotEmpty(suggestions);
+        Assert.True(suggestions.Count <= 6);
+        Assert.Contains(suggestions, x => x.GetProperty("id").GetString() == "bergamot");
+
+        var (_, tr) = await Ask("yaz için bir şey", "tr");
+        Assert.Contains(tr.GetProperty("suggestions").EnumerateArray(), x => x.GetProperty("name").GetString() == "Limon");
+    }
+
+    [Fact]
+    public async Task A_sentence_with_a_note_or_nothing_understood_has_no_suggestions()
+    {
+        var (_, withNote) = await Ask("summer oud");
+        Assert.Equal(0, withNote.GetProperty("suggestions").GetArrayLength());
+        var (_, nothing) = await Ask("xyzzy");
+        Assert.Equal(0, nothing.GetProperty("suggestions").GetArrayLength());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

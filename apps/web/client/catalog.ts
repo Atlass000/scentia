@@ -53,4 +53,5 @@ export function safeHref(url: string | null): string | null {
 
 /** F8: what the sentence parser understood. `level` says how much of the sentence was used. */
 export type AskPartDto = { kind: 'note' | 'family' | 'season' | 'intensity' | 'gender' | 'preference'; value: string; label: string; negated: boolean; key: string };
-export type AskResponse = { understood: AskPartDto[]; unknown: string[]; level: 'none' | 'needs_note' | 'partial' | 'all'; results: SearchResultDto[] };
+export type AskSuggestionDto = { id: string; name: string };
+export type AskResponse = { understood: AskPartDto[]; unknown: string[]; level: 'none' | 'needs_note' | 'partial' | 'all'; results: SearchResultDto[]; suggestions: AskSuggestionDto[] };
