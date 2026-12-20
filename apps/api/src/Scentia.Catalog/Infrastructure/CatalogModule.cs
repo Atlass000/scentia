@@ -34,6 +34,17 @@ public static class CatalogModule
         services.AddScoped<CatalogOffers>();
         services.AddScoped<Scentia.Contracts.IRetentionTask, CatalogRetention>();
         services.AddScoped<FeedImporter>();
+        // F10: open-data growth. Everything lands in staging; the nightly job is off until Catalog:SourceSync:Enabled is true.
+        services.AddOptions<SourceSyncOptions>().BindConfiguration("Catalog:SourceSync");
+        services.AddSingleton<OpenSourceGate>();
+        services.AddHttpClient<CommonsClient>(OpenSourceHttp.Configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddHttpClient<WikidataSource>(OpenSourceHttp.Configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<WikidataSource>());
+        services.AddScoped<CatalogStaging>();
+        services.AddScoped<Scentia.Contracts.ICatalogStaging>(sp => sp.GetRequiredService<CatalogStaging>());
+        services.AddScoped<Scentia.Contracts.IRetentionTask, CatalogSourceSync>();
         services.AddHttpClient<FeedFetcher>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(15);

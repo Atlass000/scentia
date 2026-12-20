@@ -2,7 +2,7 @@
 
 Every external service Scentia talks to, what we send, what we may do with the answer, and
 the terms that allow it. **A data source is not used until it is listed here.**
-Last updated: 2026-11-25.
+Last updated: 2026-12-20.
 
 ## Fragrance data sources
 
@@ -46,6 +46,28 @@ live-source check for the C# adapter is planned for M6.
 
 When a source grants bulk use, add an import path (scheduled, rate-limited) and record the
 licence text here before enabling it.
+
+## Open data sources (F10)
+
+Chosen by Atlas on 2026-12-20 instead of copying Fragrantica (see `docs/superpowers/specs/2026-12-20-open-data-catalog-growth-design.md`).
+Everything an open source gives lands in a **staging table** (`catalog.staging_candidates`); an admin approves each record with the password
+before it becomes a catalogue fragrance, and it is created unreviewed (a draft in the v2 tables, no notes). The nightly job
+`catalog-source-sync` is off unless `Catalog:SourceSync:Enabled` is true and never publishes.
+
+| | Wikidata | Wikimedia Commons |
+|---|---|---|
+| What | perfume items: label, brand (manufacturer P176 or brand P1716), year (P571 or P577), image file name (P18) | licence, author and address of the image files Wikidata names |
+| Endpoint | `https://query.wikidata.org/sparql` (SPARQL, JSON) | `https://commons.wikimedia.org/w/api.php` (`prop=imageinfo`, `extmetadata`) |
+| Adapter | `Scentia.Catalog/Infrastructure/Sources/OpenSources.cs` (`WikidataSource`, `WikidataParser`) | same file (`CommonsClient`, `CommonsParser`) |
+| Licence (to verify before the first run) | CC0 for the data | per file; we keep a photo only when the file says CC0, CC BY, CC BY-SA or public domain |
+| What we store | name, brand, year, item address, "CC0", "Wikidata contributors"; **no notes** (nothing is invented) | photo address (scaled copy), licence, author, file page address; a photo without author (needed for CC BY and CC BY-SA) or with another licence is dropped, the record stays |
+| How we comply | 1 request at a time, 1 second apart (`Catalog:SourceSync:MinIntervalMs`), at most 500 records a night (`MaxPerSource`), items changed since the last run only, no redirects, 8 MB cap, 45-second limit, descriptive agent `ScentiaBot/1.0 (+https://github.com/Atlass000/scentia; open data catalog sync)` (project and public repository only, no personal data) | 20 files per request, same pacing and limits |
+| Attribution shown | the fragrance page lists the source ("Data: Wikidata (wikidata.org)", CC0) | "Photo: author, licence" with a link to the Commons file page (API fields `photo.author`, `photo.licence`, `photo.sourceUrl`) |
+
+Allowed licences (`LicenceRules`): CC0, CC BY, CC BY-SA, public domain, ODbL. NC and ND variants and anything unknown are refused.
+Open Beauty Facts (ODbL data, CC BY-SA images) is the next source; brand or shop feeds and admin CSV import wait for written permission.
+Open items: the Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) must be checked on wikidata.org before the first run;
+photos are linked from Commons for now, copying them to our own storage (design point 4) is a later slice.
 
 ## Price sources (F7)
 

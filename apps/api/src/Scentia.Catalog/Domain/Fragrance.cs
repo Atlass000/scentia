@@ -26,6 +26,12 @@ public sealed class Fragrance
     public int SaveCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Open-data photo (F10). All four fields are set together or not at all; the licence and author are shown next to the photo.</summary>
+    public string? PhotoUrl { get; set; }
+    public string? PhotoLicence { get; set; }
+    public string? PhotoAuthor { get; set; }
+    public string? PhotoSourceUrl { get; set; }
     public List<string> Perfumers { get; set; } = [];
     /// <summary>Note names a source gave that our vocabulary does not know (yet).</summary>
     public List<string> UnmappedNotes { get; set; } = [];
