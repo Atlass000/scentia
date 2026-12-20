@@ -23,6 +23,9 @@ RUN apk upgrade --no-cache
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
+# Folder for approved catalog photos (Catalog:Photos:Directory); a named volume mounted here inherits this owner.
+RUN mkdir -p /data/catalog-photos && chown $APP_UID:0 /data/catalog-photos
+ENV Catalog__Photos__Directory=/data/catalog-photos
 # Alpine image (musl, small); never run as root. APP_UID is the base image unprivileged user.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Scentia.Api.dll"]

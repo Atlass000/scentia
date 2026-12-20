@@ -167,6 +167,20 @@ export default async function FragrancePage({ params }: Props) {
 
         <section aria-labelledby="sources" className="mt-8 border-t border-line pt-6">
           <h2 id="sources" className="display-section">{t('fragrance.sources')}</h2>
+          {fragrance.photo && fragrance.photo.url.startsWith('/api/v1/fragrances/') && (
+            // Our own copy, same origin (img-src 'self'). Plain <img>: next/image adds an inline style, which the CSP forbids.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={fragrance.photo.url}
+              alt={t('fragrance.photoAlt', { name: fragrance.name, house: fragrance.house })}
+              width={480}
+              height={480}
+              loading="lazy"
+              decoding="async"
+              data-testid="fragrance-photo"
+              className="mt-3 h-auto max-h-[480px] w-full max-w-md rounded-control border border-line object-contain"
+            />
+          )}
           {fragrance.photo && (
             <p className="mt-3 text-sm" data-testid="photo-credit">
               {safeHref(fragrance.photo.sourceUrl) ? (

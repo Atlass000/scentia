@@ -42,6 +42,15 @@ public static class CatalogModule
         services.AddHttpClient<WikidataSource>(OpenSourceHttp.Configure)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<WikidataSource>());
+        // Approved photos are copied once to our own storage (Catalog:Photos:Directory) and served from there.
+        services.AddOptions<PhotoOptions>().BindConfiguration("Catalog:Photos");
+        services.AddSingleton<PhotoStore>();
+        services.AddHttpClient<PhotoDownloader>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd(OpenSourceHttp.UserAgent);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<CatalogStaging>();
         services.AddScoped<Scentia.Contracts.ICatalogStaging>(sp => sp.GetRequiredService<CatalogStaging>());
         services.AddScoped<Scentia.Contracts.IRetentionTask, CatalogSourceSync>();

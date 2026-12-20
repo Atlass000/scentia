@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Scentia.Catalog.Infrastructure.Sources;
 using Scentia.Catalog.Application;
 using Scentia.Catalog.Domain;
 using Scentia.Contracts;
@@ -11,7 +13,7 @@ public sealed record IngestResult(int Added, int Duplicates, int Blocked, int In
 /// Staging for records from open sources (design 2026-12-20): <see cref="IngestAsync"/> only writes pending rows, never catalog rows.
 /// An admin approves or rejects each row; approving creates an unreviewed (draft) catalog fragrance with provenance.
 /// </summary>
-public sealed class CatalogStaging(CatalogDb db, TimeProvider clock) : ICatalogStaging
+public sealed class CatalogStaging(CatalogDb db, TimeProvider clock, PhotoDownloader photos, ILogger<CatalogStaging> log) : ICatalogStaging
 {
     public const int MaxPageSize = 100;
 
@@ -142,6 +144,9 @@ public sealed class CatalogStaging(CatalogDb db, TimeProvider clock) : ICatalogS
         row.FragranceId = fragranceId;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // The photo is copied once, after the record is saved. A failed download never undoes the approval: the page shows the drawn scene.
+        if (row.PhotoUrl is not null && !await photos.DownloadAsync(fragranceId, row.PhotoUrl, ct))
+            log.LogWarning("Approved {FragranceId} without a stored photo", fragranceId);
         return new StagingDecision(StagingOutcome.Ok, fragranceId);
     }
 

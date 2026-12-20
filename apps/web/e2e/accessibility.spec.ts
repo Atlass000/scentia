@@ -14,6 +14,7 @@ const pages = [
   '/pricing',
   '/fragrance/tom-ford--oud-wood',
   '/fragrance/evil--xss',
+  '/fragrance/demo--photo',
   '/fragrance/does-not-exist',
   '/privacy',
   '/terms',

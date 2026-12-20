@@ -24,6 +24,7 @@ After a deploy, run `infra/prod/post-deploy-check.sh https://your-domain`. It re
 - Copy the dumps off the server (for example `rclone` to a free cloud drive, or `scp` to your own computer). A backup on the same disk is not a backup.
 - **Restore rehearsal** (do it once before launch and after big changes): `infra/prod/restore-test.sh backups/<file>.dump` restores into a throw-away database and prints row counts.
 - Real restore: stop `api`, restore into `scentia` with `pg_restore --clean`, start `api`.
+- Catalog photos live in the `catalog_photos` Docker volume (`/data/catalog-photos`). They can be fetched again from the stored Commons address, so they are not in the database dump; keep the volume in the VM snapshot, or re-approve is not needed: copy it with `docker run --rm -v scentia-prod_catalog_photos:/d -v $PWD:/b alpine tar czf /b/photos.tgz -C /d .`.
 
 ## Monitoring (free)
 - Uptime: point a free external monitor (UptimeRobot, Better Stack free) at `https://<domain>/` with e-mail alerts. The API's `/health` is only reachable inside the server (`docker compose ... exec api wget -qO- http://127.0.0.1:8080/health`).
