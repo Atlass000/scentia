@@ -37,11 +37,43 @@ No new package, cookie, header or anonymous endpoint (the anonymous allow list i
 | F10-a | The Wikidata class id for perfumes (`Catalog:SourceSync:PerfumeClass`, default `Q131746`) and the licences must be checked on wikidata.org and Commons before the job is switched on | Medium | owner or next session checks, then sets `Catalog:SourceSync:Enabled` |
 | F10-b | ~~Photos are linked from Commons, not copied~~ | Medium | Closed by the photo storage slice (below): approved photos are downloaded once and served from our own endpoint; the CSP is unchanged (`img-src 'self'`) |
 | F10-c | No web screen for the queue yet; no takedown action that removes a photo and blocks re-import beyond reject and the existing hide | Medium | web slice and a small follow-up |
-| F10-d | Open Beauty Facts adapter and admin CSV import are not built | Info | later slices |
+| F10-d | Open Beauty Facts adapter and admin CSV import | Closed | built in the follow-up slice below |
+| F10-e | The Open Beauty Facts query parameters (`sort_by=last_modified_t`, `last_modified_t=>`) and the barcode and image fields are written from the public docs, not tried live | Medium | check once on the live API before listing `obf` in `Catalog:SourceSync:Sources`; the adapter filters by date itself and the staging dedup absorbs repeats |
+| F10-f | A CSV `permission` row rests on the admin's own statement; the written permission itself lives outside the system | Low | keep the sender's mail with the label; the audit log shows who ticked the confirmation and when |
 
 ## Checks
 API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 762 passed (new: licence and rule tables, parsers, source with in-memory handler, staging and dedup, nightly job, admin routes allowed and denied, public photo attribution).
 Not run here: web checks (no web change in this slice), a live call to Wikidata or Commons (none by design).
+
+## Follow-up slice: Open Beauty Facts adapter and admin CSV import
+
+Date: 2026-12-20. Scope: `Scentia.Catalog` (`OpenBeautyFactsSource`, `CsvCatalogImport`, `CatalogStaging.ImportCsvAsync`), `Scentia.Admin` (route `POST /api/v1/admin/catalog-staging/import`, audit action `staging.import`), `Scentia.Contracts` (`ICatalogStaging.ImportCsvAsync`), `RequestLimitsMiddleware`, web form on `/admin/catalog-staging`.
+
+### What was built
+- `OpenBeautyFactsSource` (`obf`): perfume category, ODbL data, CC BY-SA front image with uploader and product page, no year, no notes; shares the gate (1 request per second), no redirects, 8 MB and 45-second limits, same agent. Off unless listed: new `Catalog:SourceSync:Sources` (unset means Wikidata only); the nightly job skips unlisted sources.
+- CSV import: multipart upload, 1 MB, 2000 rows, columns `name,brand,year,licence,author,sourceUrl,photoUrl`, password re-entry, audit, rows pending under `csv:<label>`. `licence` is an allowed open licence or `permission`, which counts only when the admin ticked the written-permission confirmation and only for `csv:` sources (stored as "Permission").
+- The global 64 KB body limit stays; only this exact POST route may carry up to 1.2 MB, and it still checks the admin policy before it reads the body.
+
+### Red team (own code only)
+| Id | Attack or abuse tried | Result |
+|---|---|---|
+| RT-F10-l | Formula injection in a cell (`=`, `+`, `-`, `@`, leading spaces, in name or brand) | the row is refused and reported with its line; the rest of the file imports; tested |
+| RT-F10-m | NUL, tab and Unicode format characters (right-to-left override) in the file | whole file refused; tested |
+| RT-F10-n | Open quote, wrong or duplicate header, extra columns, 2001 rows, over 1 MB, invalid UTF-8, no file, JSON instead of a form | 400 (415 for JSON), nothing staged; tested |
+| RT-F10-o | Visitor, ordinary user, wrong or missing password | 401, 403, 403, 403; nothing staged; tested |
+| RT-F10-p | `permission` as a licence without the confirmation, from an open source, or next to NC | refused; tested |
+| RT-F10-q | Label tricks (`csv:x`, spaces, leading dash, over 28 characters) to impersonate another source | label refused; the source id is always `csv:` plus the checked label; tested |
+| RT-F10-r | Re-import of a rejected row or of the same file twice | blocked or duplicate by normalised text; tested |
+| RT-F10-s | OBF answer with a foreign or plain-http image host, bad barcode, empty name, junk JSON | those products or photos are dropped; tested with fixtures |
+| RT-F10-t | The nightly job asking OBF without anyone listing it | not run; `IsListed` tested |
+| RT-F10-u | Import writing to the public catalogue | rows are pending only; tested (no fragrance exists before approval) |
+
+### Blue team
+No new package or cookie. One new admin route under the existing admin policy, admin rate limit and no-store filter. The body-size exception is one exact path and method, bounded at 1.2 MB, and the route lowers nothing else. The audit trail holds the label, the permission flag and the counts, never file content or the password. New outbound traffic only from the nightly job to `world.openbeautyfacts.org` over https, and only when listed. `docs/DATA_PRIVACY.md` unchanged: still no personal data (the OBF uploader name is a public contributor name shown as the licence requires; the CSV `author` is what the sender published).
+
+### Checks
+API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 792 passed (30 new). Web: lint, typecheck, `check:i18n`, `check:contrast`, `build` pass; Playwright `catalog-staging` and `admin` specs pass (import form, wrong password, bad file, formula rows, Turkish, axe).
+Not run here: a live call to Open Beauty Facts (none by design, see F10-e).
 
 ## Photo storage slice (2026-12-20)
 Approving a record now copies its photo once to `Catalog:Photos:Directory` and the public answer links to `GET /api/v1/fragrances/{id}/photo` (anonymous, rate limited, long cache, `nosniff`), never to Wikimedia. Web: the fragrance page shows the picture above the credit line (plain `img` with width, height, alt text; no inline style; CSP unchanged).

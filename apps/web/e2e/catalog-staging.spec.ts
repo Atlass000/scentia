@@ -56,6 +56,49 @@ test('an admin reviews the queue, a wrong password is refused, and approve and r
   await admin.close();
 });
 
+test('an admin imports a CSV file: wrong password and bad files are refused, formula rows are reported, good rows join the queue', async ({ browser, baseURL }) => {
+  const admin = await signedInContext(browser, baseURL!, 'admin-1');
+  await admin.addCookies([{ name: 'scentia-consent', value: 'all', url: baseURL! }]);
+  const page = await admin.newPage();
+  await page.goto('/admin/catalog-staging');
+  await expect(page.getByRole('heading', { level: 2, name: 'Import a CSV file' })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(axeRules).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+
+  const form = page.locator('form').filter({ has: page.getByLabel('CSV file') });
+  const send = async (name: string, content: string, password: string) => {
+    await form.getByLabel('Label of the sender (for example shop-one)').fill('shop-one');
+    await form.getByLabel('CSV file').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(content) });
+    await form.getByLabel('Password to import').fill(password);
+    await form.getByRole('button', { name: 'Import file' }).click();
+  };
+  const box = await form.getByRole('button', { name: 'Import file' }).boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+
+  await send('a.csv', 'name,brand,licence\nCsv Amber,Shop House,CC0\n', 'wrong');
+  await expect(page.locator('main [role=alert]').first()).toContainText('password');
+  await send('b.csv', 'title,maker\nX,Y\n', 'correct horse battery staple');
+  await expect(page.locator('main [role=alert]').first()).toContainText('The first line must name the columns');
+  await send('c.csv', 'name,brand,licence\n=1+1,Shop House,CC0\nCsv Amber,Shop House,CC0\n', 'correct horse battery staple');
+  await expect(page.getByText('Read 2 rows: 1 added to the queue, 0 already known, 0 rejected before, 1 refused.')).toBeVisible();
+  await expect(page.getByText('Line 2: a cell starts with = + - or @')).toBeVisible();
+  await expect(page.getByText('Csv Amber')).toBeVisible();
+  await admin.close();
+});
+
+test('the import form shows in Turkish', async ({ browser, baseURL }) => {
+  const admin = await signedInContext(browser, baseURL!, 'admin-1');
+  await admin.addCookies([
+    { name: 'scentia-consent', value: 'all', url: baseURL! },
+    { name: 'scentia-locale', value: 'tr', url: baseURL! },
+  ]);
+  const page = await admin.newPage();
+  await page.goto('/admin/catalog-staging');
+  await expect(page.getByRole('heading', { level: 2, name: 'CSV dosyası aktar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dosyayı aktar' })).toBeVisible();
+  await admin.close();
+});
+
 test('the admin page shows in Turkish', async ({ browser, baseURL }) => {
   const admin = await signedInContext(browser, baseURL!, 'admin-1');
   await admin.addCookies([

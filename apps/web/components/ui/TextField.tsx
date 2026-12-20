@@ -1,8 +1,8 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; hint?: string };
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; hint?: string; ref?: Ref<HTMLInputElement> };
 
-export function TextField({ label, hint, className = '', ...input }: Props) {
+export function TextField({ label, hint, className = '', ref, ...input }: Props) {
   const id = useId();
   const hintId = `${id}-hint`;
   return (
@@ -12,6 +12,7 @@ export function TextField({ label, hint, className = '', ...input }: Props) {
       </label>
       <input
         id={id}
+        ref={ref}
         aria-describedby={hint ? hintId : undefined}
         className={`min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base text-ink focus:border-ink ${className}`}
         {...input}

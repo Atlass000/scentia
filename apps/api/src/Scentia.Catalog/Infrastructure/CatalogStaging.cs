@@ -21,14 +21,16 @@ public sealed class CatalogStaging(CatalogDb db, TimeProvider clock, PhotoDownlo
     /// Adds new candidates as pending. Skipped without an error: invalid ones, ones already staged (same source id, or same normalised brand and name),
     /// ones already in the catalog, and ones an admin rejected before (rejection memory).
     /// </summary>
-    public async Task<IngestResult> IngestAsync(IEnumerable<CandidateRecord> records, CancellationToken ct)
+    public Task<IngestResult> IngestAsync(IEnumerable<CandidateRecord> records, CancellationToken ct) => IngestAsync(records, allowPermission: false, ct);
+
+    public async Task<IngestResult> IngestAsync(IEnumerable<CandidateRecord> records, bool allowPermission, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var clean = new List<CleanCandidate>();
         int invalid = 0, duplicates = 0;
         foreach (var raw in records)
         {
-            var (verdict, c) = CandidateRules.Check(raw, now);
+            var (verdict, c) = CandidateRules.Check(raw, now, allowPermission);
             if (verdict != CandidateVerdict.Ok) invalid++;
             else clean.Add(c!);
         }
@@ -86,6 +88,16 @@ public sealed class CatalogStaging(CatalogDb db, TimeProvider clock, PhotoDownlo
         }
 
         return new IngestResult(added, duplicates, blocked, invalid);
+    }
+
+    public async Task<CsvImportResult> ImportCsvAsync(string label, string csv, bool permissionConfirmed, CancellationToken ct)
+    {
+        var parsed = CsvCatalogImport.Parse(label, csv, clock.GetUtcNow());
+        if (!parsed.Ok) return new CsvImportResult(false, parsed.Error, 0, 0, 0, 0, 0, []);
+        // Rows that say "permission" are refused unless the admin confirmed it for this file (the check inside needs the same flag).
+        var result = await IngestAsync(parsed.Records, permissionConfirmed, ct);
+        var rowIssues = parsed.Issues.Select(i => new StagingImportIssue(i.Line, i.Reason)).ToList();
+        return new CsvImportResult(true, null, parsed.Rows, result.Added, result.Duplicates, result.Blocked, result.Invalid + parsed.Skipped, rowIssues);
     }
 
     public async Task<StagingPage> ListAsync(string? status, int page, int pageSize, CancellationToken ct)

@@ -42,6 +42,9 @@ public static class CatalogModule
         services.AddHttpClient<WikidataSource>(OpenSourceHttp.Configure)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<WikidataSource>());
+        services.AddHttpClient<OpenBeautyFactsSource>(OpenSourceHttp.Configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddTransient<ICatalogSource>(sp => sp.GetRequiredService<OpenBeautyFactsSource>());
         // Approved photos are copied once to our own storage (Catalog:Photos:Directory) and served from there.
         services.AddOptions<PhotoOptions>().BindConfiguration("Catalog:Photos");
         services.AddSingleton<PhotoStore>();

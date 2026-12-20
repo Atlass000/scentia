@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Scentia.Admin.Application;
 using Scentia.Admin.Infrastructure;
@@ -16,6 +17,25 @@ public static class AdminEndpoints
     public const string RateLimitPolicy = "admin";
 
     public sealed record PasswordRequest(string? Password);
+
+    private const long ImportMaxBody = 1_200_000; // a 1 MiB file plus the form fields
+    private const long MaxCsvBytes = 1024 * 1024;
+
+    private static readonly Dictionary<string, string> ImportMessages = new()
+    {
+        ["file"] = "Send one CSV file of at most 1 MB.",
+        ["encoding"] = "The file must be UTF-8 text.",
+        ["label"] = "The label needs 1 to 28 lowercase letters, digits or dashes.",
+        ["empty"] = "The file has no rows.",
+        ["too_large"] = "Send one CSV file of at most 1 MB.",
+        ["control_chars"] = "The file has control characters, which are not allowed.",
+        ["quotes"] = "A quote in the file is never closed.",
+        ["header"] = "The first line must name the columns: name and brand, and optionally year, licence, author, sourceUrl, photoUrl.",
+        ["too_many_rows"] = "A file can have at most 2000 rows.",
+    };
+
+    private static IResult ImportError(string code) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = [ImportMessages.GetValueOrDefault(code, ImportMessages["file"])] });
 
     public sealed record StatusRequest(string? Status);
 
@@ -190,6 +210,44 @@ public static class AdminEndpoints
             (status is not null && status is not ("pending" or "approved" or "rejected")) || page is < 1 or > 10_000
                 ? Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Use pending, approved or rejected, and page 1 to 10000."] })
                 : Results.Ok(await admin.ListStagingAsync(status, page ?? 1, ct)));
+
+        // CSV a sender gave with permission. Multipart: file, label, password and (for rows marked "permission") permission=true. Rows only reach the queue as pending.
+        group.MapPost("/catalog-staging/import", async (HttpRequest request, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            if (!request.HasFormContentType) return Results.Problem(statusCode: 415, title: "Send the file as a form (multipart).");
+            // The global limit is 64 KB; this route alone takes a CSV up to 1 MB, only after the admin policy passed.
+            if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = ImportMaxBody;
+            if (request.ContentLength is > ImportMaxBody) return Results.Problem(statusCode: 413, title: "The file is too large.");
+            IFormCollection form;
+            try
+            {
+                form = await request.ReadFormAsync(ct);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException or IOException)
+            {
+                return Results.Problem(statusCode: 400, title: "The form could not be read.");
+            }
+
+            if (form.Files.Count != 1 || form.Files[0].Length is 0 or > MaxCsvBytes) return ImportError("file");
+            string csv;
+            await using (var stream = form.Files[0].OpenReadStream())
+            using (var reader = new StreamReader(stream, new System.Text.UTF8Encoding(false, true)))
+            {
+                try
+                {
+                    csv = await reader.ReadToEndAsync(ct);
+                }
+                catch (System.Text.DecoderFallbackException)
+                {
+                    return ImportError("encoding");
+                }
+            }
+
+            var (guard, result) = await admin.ImportStagingAsync(adminId, form["label"].ToString(), csv, form["permission"].ToString() == "true", form["password"].ToString(), ct);
+            if (guard == GuardResult.WrongPassword) return Results.Problem(statusCode: 403, title: "The password is not correct.");
+            return result.Accepted ? Results.Ok(result) : ImportError(result.Error ?? "file");
+        });
 
         group.MapPost("/catalog-staging/{id:guid}/approve", async (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
         {

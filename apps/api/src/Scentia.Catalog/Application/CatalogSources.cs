@@ -34,6 +34,9 @@ public static partial class LicenceRules
     public const string PublicDomain = "Public domain";
     public const string Odbl = "ODbL";
 
+    /// <summary>Not an open licence: the sender of a CSV gave written permission and an admin confirmed it when importing. Only <c>csv:</c> sources may use it.</summary>
+    public const string Permission = "Permission";
+
     [GeneratedRegex(@"^cc by( sa)?(?: \d(?:\.\d)?(?: (?!nc|nd)[a-z]{2,3})?)?$")]
     private static partial Regex CcByPattern();
 
@@ -75,20 +78,25 @@ public static partial class CandidateRules
 {
     public const int MaxName = 200, MaxBrand = 100, MaxAuthor = 200, MaxUrl = 500;
 
-    [GeneratedRegex(@"^[a-z0-9-]{1,32}$")]
+    [GeneratedRegex(@"^(?:[a-z0-9-]{1,32}|csv:[a-z0-9][a-z0-9-]{0,27})$")]
     private static partial Regex SafeSource();
 
     [GeneratedRegex(@"^[A-Za-z0-9._~:-]{1,100}$")]
     private static partial Regex SafeId();
 
-    public static (CandidateVerdict Verdict, CleanCandidate? Clean) Check(CandidateRecord raw, DateTimeOffset now)
+    /// <summary>
+    /// <paramref name="allowPermission"/> lets a <c>csv:</c> source use the licence value <c>permission</c> (the admin confirmed written permission for the file).
+    /// Every other source, and every call without it, needs an allowed open licence.
+    /// </summary>
+    public static (CandidateVerdict Verdict, CleanCandidate? Clean) Check(CandidateRecord raw, DateTimeOffset now, bool allowPermission = false)
     {
+        allowPermission = allowPermission && (raw.Source ?? "").StartsWith("csv:", StringComparison.Ordinal);
         var name = TextNormalizer.Clean(raw.Name, MaxName);
         if (name is null || TextNormalizer.Normalize(name).Length == 0) return (CandidateVerdict.MissingName, null);
         var brand = TextNormalizer.Clean(raw.Brand, MaxBrand);
         if (brand is null || TextNormalizer.Normalize(brand).Length == 0) return (CandidateVerdict.MissingBrand, null);
         if (!SafeSource().IsMatch(raw.Source ?? "") || !SafeId().IsMatch(raw.SourceId ?? "")) return (CandidateVerdict.BadSource, null);
-        var licence = LicenceRules.Canonical(raw.Licence);
+        var licence = CanonicalOrPermission(raw.Licence, allowPermission);
         if (licence is null) return (CandidateVerdict.BadLicence, null);
         if (raw.Year is { } y && (y < 1000 || y > now.Year + 1)) return (CandidateVerdict.BadYear, null);
 
@@ -97,14 +105,14 @@ public static partial class CandidateRules
         var nameKey = TextNormalizer.Normalize(brand + " " + name);
         return (CandidateVerdict.Ok, new CleanCandidate(
             name, brand, raw.Year, raw.Source!, raw.SourceId!, licence, TextNormalizer.Clean(raw.Author, MaxAuthor), SafeHttps(raw.Url),
-            raw.RetrievedAt, CleanPhoto(raw.Photo), nameKey));
+            raw.RetrievedAt, CleanPhoto(raw.Photo, allowPermission), nameKey));
     }
 
     /// <summary>Keeps a photo only with an allowed licence, an https address, the page it came from and (for CC BY and CC BY-SA) an author. Otherwise the record has no photo.</summary>
-    public static CandidatePhoto? CleanPhoto(CandidatePhoto? photo)
+    public static CandidatePhoto? CleanPhoto(CandidatePhoto? photo, bool allowPermission = false)
     {
         if (photo is null) return null;
-        var licence = LicenceRules.Canonical(photo.Licence);
+        var licence = CanonicalOrPermission(photo.Licence, allowPermission);
         var url = SafeHttps(photo.Url);
         var page = SafeHttps(photo.SourceUrl);
         var author = TextNormalizer.Clean(photo.Author, MaxAuthor);
@@ -112,6 +120,9 @@ public static partial class CandidateRules
         if (LicenceRules.NeedsAuthor(licence) && author is null) return null;
         return new CandidatePhoto(url, licence, author, page);
     }
+
+    private static string? CanonicalOrPermission(string? licence, bool allowPermission) =>
+        allowPermission && string.Equals(licence?.Trim(), "permission", StringComparison.OrdinalIgnoreCase) ? LicenceRules.Permission : LicenceRules.Canonical(licence);
 
     public static string? SafeHttps(string? url)
     {
