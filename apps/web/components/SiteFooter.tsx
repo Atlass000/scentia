@@ -11,9 +11,9 @@ export async function SiteFooter() {
         <PilotBanner />
         <p>{t('footer.copyright', { year: new Date().getFullYear() })}</p>
         <nav aria-label="Legal" className="flex gap-5">
-          <Link href="/privacy" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-accent hover:underline">{t('footer.privacy')}</Link>
-          <Link href="/terms" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-accent hover:underline">{t('footer.terms')}</Link>
-          <Link href="/cookies" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-accent hover:underline">{t('footer.cookies')}</Link>
+          <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:text-accent hover:underline">{t('footer.privacy')}</Link>
+          <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:text-accent hover:underline">{t('footer.terms')}</Link>
+          <Link href="/cookies" className="inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:text-accent hover:underline">{t('footer.cookies')}</Link>
           <CookieSettingsButton />
         </nav>
       </div>

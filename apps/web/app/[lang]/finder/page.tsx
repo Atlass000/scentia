@@ -35,9 +35,9 @@ export default async function FinderPage({ params }: { params: Promise<{ lang: s
     <Container>
       <h1 className="display-page">{t('finder.title')}</h1>
       <form role="search" aria-label={t('finder.askForm')} action={`/${lang}/catalog`} method="get" className="mt-4 flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full max-w-96 flex-col gap-1">
           <label htmlFor="finder-ask" className="text-sm font-medium">{t('finder.askLabel')}</label>
-          <input id="finder-ask" name="ask" maxLength={200} aria-describedby="finder-ask-hint" className="min-h-11 w-96 max-w-full rounded-control border border-line-strong bg-surface-raised px-3 text-base" />
+          <input id="finder-ask" name="ask" maxLength={200} aria-describedby="finder-ask-hint" className="min-h-11 w-full rounded-control border border-line-strong bg-surface-raised px-3 text-base" />
         </div>
         <Button type="submit" variant="secondary">{t('finder.askButton')}</Button>
       </form>
