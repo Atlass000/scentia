@@ -192,6 +192,7 @@ public static class FragranceFactory
             SaveCount = existing.SaveCount,
             CreatedAt = existing.CreatedAt,
             UpdatedAt = incoming.UpdatedAt,
+            PhotoUrl = existing.PhotoUrl, PhotoLicence = existing.PhotoLicence, PhotoAuthor = existing.PhotoAuthor, PhotoSourceUrl = existing.PhotoSourceUrl,
             Perfumers = (existing.Perfumers.Count > 0 ? existing.Perfumers : incoming.Perfumers).ToList(),
             UnmappedNotes = existing.UnmappedNotes.Union(incoming.UnmappedNotes).ToList(),
             Notes = notesFrom.Notes.Select(n => new FragranceNote { FragranceId = existing.Id, Tier = n.Tier, NoteId = n.NoteId, Position = n.Position }).ToList(),

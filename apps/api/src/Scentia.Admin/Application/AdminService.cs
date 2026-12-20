@@ -25,7 +25,7 @@ public sealed record AdminActionRow(Guid Id, DateTimeOffset At, Guid AdminId, st
 /// <summary>Everything an admin can do, in one place, so every change is checked and written to the audit trail the same way.</summary>
 public sealed class AdminService(
     ICatalogAdmin catalog, ICatalogQuality quality, ICatalogReview review, IUserAdmin users, IBillingAdmin billing, IReferralAdmin referrals,
-    ICommunityModeration community, ISellerAdmin sellers, IInvitationAdmin invitations, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
+    ICommunityModeration community, ISellerAdmin sellers, ICatalogStaging staging, IInvitationAdmin invitations, IEnumerable<IModuleHealth> health, IAdminAudit audit, TimeProvider clock)
 {
     public async Task<Dashboard> GetDashboardAsync(CancellationToken ct)
     {
@@ -95,6 +95,25 @@ public sealed class AdminService(
         var batch = await invitations.CreateAsync(count, days, note, ct);
         await Record(adminId, AdminActions.InvitationsCreate, "invitation", "batch", JsonSerializer.Serialize(new { count = batch.Codes.Count, days }), ct);
         return batch;
+    }
+
+    public Task<StagingPage> ListStagingAsync(string? status, int page, CancellationToken ct) => staging.ListAsync(status, page, 25, ct);
+
+    /// <summary>Publishing a record from an open source changes what the public sees, so approving needs the admin's password again.</summary>
+    public async Task<(GuardResult Guard, StagingDecision Decision)> ApproveStagingAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, new StagingDecision(StagingOutcome.Ok, null));
+        var decision = await staging.ApproveAsync(id, adminId, ct);
+        if (decision.Outcome == StagingOutcome.Ok) await Record(adminId, AdminActions.StagingApprove, "staging", id.ToString(), JsonSerializer.Serialize(new { fragranceId = decision.FragranceId }), ct);
+        return (GuardResult.Ok, decision);
+    }
+
+    public async Task<(GuardResult Guard, StagingDecision Decision)> RejectStagingAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, new StagingDecision(StagingOutcome.Ok, null));
+        var decision = await staging.RejectAsync(id, adminId, ct);
+        if (decision.Outcome == StagingOutcome.Ok) await Record(adminId, AdminActions.StagingReject, "staging", id.ToString(), null, ct);
+        return (GuardResult.Ok, decision);
     }
 
     public Task<IReadOnlyList<FeedRow2>> ListFeedsAsync(CancellationToken ct) => sellers.ListFeedsAsync(ct);

@@ -26,6 +26,8 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
     public DbSet<OfferPricePoint> PricePoints => Set<OfferPricePoint>();
     public DbSet<Provenance> Provenances => Set<Provenance>();
     public DbSet<FragranceAlias> Aliases => Set<FragranceAlias>();
+    public DbSet<StagedCandidate> StagedCandidates => Set<StagedCandidate>();
+    public DbSet<SourceSyncState> SourceSyncStates => Set<SourceSyncState>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -42,6 +44,10 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             f.Property(x => x.Concentration).HasMaxLength(60);
             f.Property(x => x.Family).HasMaxLength(60);
             f.Property(x => x.Description).HasMaxLength(2000);
+            f.Property(x => x.PhotoUrl).HasMaxLength(500);
+            f.Property(x => x.PhotoLicence).HasMaxLength(40);
+            f.Property(x => x.PhotoAuthor).HasMaxLength(200);
+            f.Property(x => x.PhotoSourceUrl).HasMaxLength(500);
             f.Property(x => x.Gender).HasConversion<string>().HasMaxLength(16);
             f.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
             f.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
@@ -254,6 +260,36 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             p.Property(x => x.Url).HasMaxLength(500);
             p.Property(x => x.License).HasMaxLength(200).IsRequired();
             p.HasIndex(x => new { x.Entity, x.EntityId, x.Field });
+        });
+
+        builder.Entity<StagedCandidate>(c =>
+        {
+            c.ToTable("staging_candidates");
+            c.HasKey(x => x.Id);
+            c.Property(x => x.Source).HasMaxLength(32).IsRequired();
+            c.Property(x => x.SourceId).HasMaxLength(100).IsRequired();
+            c.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            c.Property(x => x.Brand).HasMaxLength(100).IsRequired();
+            c.Property(x => x.NameKey).HasMaxLength(320).IsRequired();
+            c.Property(x => x.Url).HasMaxLength(500);
+            c.Property(x => x.Licence).HasMaxLength(40).IsRequired();
+            c.Property(x => x.Author).HasMaxLength(200);
+            c.Property(x => x.PhotoUrl).HasMaxLength(500);
+            c.Property(x => x.PhotoLicence).HasMaxLength(40);
+            c.Property(x => x.PhotoAuthor).HasMaxLength(200);
+            c.Property(x => x.PhotoSourceUrl).HasMaxLength(500);
+            c.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            c.Property(x => x.FragranceId).HasMaxLength(200);
+            c.HasIndex(x => new { x.Source, x.SourceId }).IsUnique();
+            c.HasIndex(x => x.NameKey);
+            c.HasIndex(x => new { x.Status, x.CreatedAt });
+        });
+
+        builder.Entity<SourceSyncState>(s =>
+        {
+            s.ToTable("source_sync_state");
+            s.HasKey(x => x.Source);
+            s.Property(x => x.Source).HasMaxLength(32);
         });
 
         builder.Entity<FragranceAlias>(a =>

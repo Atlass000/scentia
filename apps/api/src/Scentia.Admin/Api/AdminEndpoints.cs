@@ -185,6 +185,38 @@ public static class AdminEndpoints
             return MatchResult(guard, outcome);
         });
 
+        // Open-data import queue: records from Wikidata and Commons wait here; approving needs the admin's password again.
+        group.MapGet("/catalog-staging", async (string? status, int? page, AdminService admin, CancellationToken ct) =>
+            (status is not null && status is not ("pending" or "approved" or "rejected")) || page is < 1 or > 10_000
+                ? Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Use pending, approved or rejected, and page 1 to 10000."] })
+                : Results.Ok(await admin.ListStagingAsync(status, page ?? 1, ct)));
+
+        group.MapPost("/catalog-staging/{id:guid}/approve", async (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, decision) = await admin.ApproveStagingAsync(adminId, id, body?.Password, ct);
+            return guard == GuardResult.WrongPassword ? Results.Problem(statusCode: 403, title: "The password is not correct.")
+                : decision.Outcome switch
+                {
+                    StagingOutcome.Ok => Results.Ok(new { fragranceId = decision.FragranceId }),
+                    StagingOutcome.NotFound => Results.NotFound(),
+                    _ => Results.Problem(statusCode: 409, title: "That change is not allowed for this row."),
+                };
+        });
+
+        group.MapPost("/catalog-staging/{id:guid}/reject", async (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, decision) = await admin.RejectStagingAsync(adminId, id, body?.Password, ct);
+            return guard == GuardResult.WrongPassword ? Results.Problem(statusCode: 403, title: "The password is not correct.")
+                : decision.Outcome switch
+                {
+                    StagingOutcome.Ok => Results.NoContent(),
+                    StagingOutcome.NotFound => Results.NotFound(),
+                    _ => Results.Problem(statusCode: 409, title: "That change is not allowed for this row."),
+                };
+        });
+
         group.MapGet("/feed-matches", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListFeedMatchesAsync(ct)));
 
         group.MapDelete("/feed-matches/{id:guid}", (Guid id, [Microsoft.AspNetCore.Mvc.FromBody] PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>

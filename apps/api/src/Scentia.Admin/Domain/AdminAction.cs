@@ -36,6 +36,8 @@ public static class AdminActions
     public const string SellerHistory = "seller.history";
     public const string SellerNote = "seller.note";
     public const string PointRetract = "price_point.retract";
+    public const string StagingApprove = "staging.approve";
+    public const string StagingReject = "staging.reject";
     public const string UserView = "user.view";
     public const string UserLock = "user.lock";
     public const string UserUnlock = "user.unlock";

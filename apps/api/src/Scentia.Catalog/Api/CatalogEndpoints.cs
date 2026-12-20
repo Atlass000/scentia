@@ -18,10 +18,13 @@ public sealed record AccordDto(string Name, double? Strength);
 
 public sealed record SourceDto(string Source, string? Url, string Attribution, string License);
 
+/// <summary>An open-data photo with what the licence requires us to show: who made it, under which licence, and the page it came from.</summary>
+public sealed record PhotoDto(string Url, string Author, string Licence, string SourceUrl);
+
 public sealed record FragranceDto(
     string Id, string Name, string House, int? Year, string? Concentration, string? Gender, string? Category,
     string? Family, string? Description, IReadOnlyList<string> Perfumers, PyramidDto Notes,
-    IReadOnlyList<AccordDto> Accords, IReadOnlyList<SourceDto> Sources);
+    IReadOnlyList<AccordDto> Accords, IReadOnlyList<SourceDto> Sources, PhotoDto? Photo = null);
 
 /// <summary><c>Intensity</c> and <c>SeasonsEstimated</c> are derived by a fixed rule (see Estimates) and must be shown as estimates; null/empty when unknown.</summary>
 public sealed record SearchResultDto(double Score, IReadOnlyList<string> MatchedNoteIds, FragranceDto Fragrance, string? Intensity, IReadOnlyList<string> SeasonsEstimated);
@@ -370,6 +373,13 @@ public static partial class CatalogEndpoints
             f.Family, f.Description, f.Perfumers,
             new PyramidDto(Tier(Domain.Tier.Top), Tier(Domain.Tier.Heart), Tier(Domain.Tier.Base), other),
             f.Accords.OrderByDescending(a => a.Strength ?? 0).Select(a => new AccordDto(a.Name, a.Strength)).ToList(),
-            f.Sources.Select(s => new SourceDto(s.Source, s.Url, s.Attribution, s.License)).ToList());
+            f.Sources.Select(s => new SourceDto(s.Source, s.Url, s.Attribution, s.License)).ToList(),
+            PhotoOf(f));
     }
+
+    /// <summary>Only a photo with all its licence facts is shown. A missing author (only allowed for CC0 and public domain) is shown as "unknown author" by the web app, never invented.</summary>
+    private static PhotoDto? PhotoOf(Fragrance f) =>
+        f.PhotoUrl is { } url && f.PhotoLicence is { } licence && f.PhotoSourceUrl is { } page
+            ? new PhotoDto(url, f.PhotoAuthor ?? "", licence, page)
+            : null;
 }
