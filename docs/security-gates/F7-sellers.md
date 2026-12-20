@@ -47,3 +47,5 @@ No new package, cookie or header. One new anonymous endpoint, in the architectur
 API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 555 passed with F6 merged in (rules, public and admin API, feed parser, fetcher, importer, runner, architecture).
 Web: lint, `tsc --noEmit`, `check:i18n` (641 keys), `check:contrast`, `build`, full Playwright suite (134 tests with the F6 pages and the new offers tests, axe and CSP checks) pass.
 Not run here: Lighthouse budgets (run in CI) and a feed against a real shop (none is permitted yet).
+
+Follow-up 2026-12-20 (name matching, price history): API `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 725 passed; web lint, `tsc --noEmit`, `check:i18n` (838 keys, now also refuses discount wording in `offers.history.*`), `check:contrast`, `build`, Playwright offers, admin, accessibility, security-and-i18n and CSP specs pass. Not run here: the full Playwright suite and Lighthouse (CI), and any real shop feed.
