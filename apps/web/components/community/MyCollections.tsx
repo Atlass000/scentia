@@ -9,7 +9,7 @@ import { Container } from '@/components/ui/Container';
 import { TextField } from '@/components/ui/TextField';
 import { useI18n } from '@/i18n/client';
 
-type Row = { id: string; name: string; description: string; isPublic: boolean; hidden: boolean; items: number };
+type Row = { id: string; name: string; description: string; isPublic: boolean; held: boolean; hidden: boolean; reason: string | null; items: number };
 type Detail = { items: { id: string; name: string; house: string }[] };
 
 // "My collections" and the nickname on the account page.
@@ -107,14 +107,16 @@ export function MyCollections() {
               <p className="font-medium">
                 {row.name}
                 <span className="ml-3 text-sm text-muted">
-                  {row.hidden ? t('collections.hidden') : row.isPublic ? t('collections.public') : t('collections.private')} · {t('collections.count', { count: row.items })}
+                  {row.hidden ? t('collections.hidden') : row.held ? t('collections.held') : row.isPublic ? t('collections.public') : t('collections.private')} · {t('collections.count', { count: row.items })}
                 </span>
               </p>
               {row.description && <p className="mt-1 text-sm text-muted">{row.description}</p>}
+              {row.held && <p className="mt-1 text-sm" role="status">{t('collections.heldNote')}</p>}
+              {!row.isPublic && !row.held && row.reason && <p className="mt-1 text-sm">{t('collections.notApproved')}</p>}
               <div className="mt-2 flex flex-wrap gap-3">
                 <Button type="button" variant="secondary" aria-expanded={open === row.id} onClick={() => toggleOpen(row.id)}>{open === row.id ? t('collections.hide') : t('collections.show')}</Button>
                 {!row.hidden && <Button type="button" variant="secondary" onClick={() => togglePublic(row)}>{row.isPublic ? t('collections.makePrivate') : t('collections.makePublic')}</Button>}
-                {row.isPublic && !row.hidden && <Link href={`/${locale}/collections/${row.id}`} prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">{t('collections.openPage')}</Link>}
+                {row.isPublic && !row.hidden && !row.held && <Link href={`/${locale}/collections/${row.id}`} prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">{t('collections.openPage')}</Link>}
                 <Button type="button" variant="secondary" onClick={() => remove(row.id)}>{confirming === row.id ? t('collections.confirmDelete') : t('collections.delete')}</Button>
               </div>
               {open === row.id && detail && (

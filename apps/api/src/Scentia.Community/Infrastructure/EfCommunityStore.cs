@@ -275,6 +275,30 @@ public sealed class EfCommunityStore(CommunityDb db) : ICommunityStore
         return (rows.Select(c => new ModerationItem("collection", c.Id, "", c.Nickname ?? "", null, c.Name + (c.Description.Length > 0 ? " - " + c.Description : ""), "published", c.Reports, c.CreatedAt)).ToList(), total);
     }
 
+    public Task<int> CountApprovedPublicCollectionsAsync(Guid userId, Guid? exceptId, CancellationToken ct) =>
+        db.Collections.CountAsync(c => c.UserId == userId && c.IsPublic && !c.Held && !c.Hidden && (exceptId == null || c.Id != exceptId), ct);
+
+    public async Task<(IReadOnlyList<ModerationItem> Items, int Total)> ListHeldCollectionsAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.Collections.AsNoTracking().Where(c => c.Held && c.IsPublic && !c.Hidden);
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(c => c.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new
+            {
+                c.Id, c.Name, c.Description, c.CreatedAt,
+                Nickname = db.Nicknames.Where(n => n.UserId == c.UserId).Select(n => n.Value).FirstOrDefault(),
+            }).ToListAsync(ct);
+        return (rows.Select(c => new ModerationItem("collection", c.Id, "", c.Nickname ?? "", null, c.Name + (c.Description.Length > 0 ? " - " + c.Description : ""), "pending", 0, c.CreatedAt)).ToList(), total);
+    }
+
+    public async Task<bool> ResolveHeldCollectionAsync(Guid id, bool approve, string? reason, DateTimeOffset now, CancellationToken ct)
+    {
+        var changed = approve
+            ? await db.Collections.Where(c => c.Id == id && c.Held).ExecuteUpdateAsync(s => s.SetProperty(c => c.Held, false).SetProperty(c => c.Reason, (string?)null).SetProperty(c => c.UpdatedAt, now), ct)
+            : await db.Collections.Where(c => c.Id == id && c.Held).ExecuteUpdateAsync(s => s.SetProperty(c => c.Held, false).SetProperty(c => c.IsPublic, false).SetProperty(c => c.Reason, reason).SetProperty(c => c.UpdatedAt, now), ct);
+        return changed > 0;
+    }
+
     public async Task<bool> SetCollectionHiddenAsync(Guid id, bool hidden, string? reason, DateTimeOffset now, CancellationToken ct)
     {
         var changed = await db.Collections.Where(c => c.Id == id)

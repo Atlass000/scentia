@@ -38,6 +38,7 @@ Logs: outside Development the API writes one JSON object per line to the console
 
 ## Community moderation (F5)
 
+- `Community:HeldReviews` (default 3, 0 switches the hold off): the first this many approved public items of an account (published reviews and approved public collections together) wait for a moderator before they go live.
 - `Community:AutoHideReports` (default 3, 0 switches it off): reports from this many different accounts hide a review or collection until a moderator restores it.
 - `Community:ReporterMinAgeDays` (default 7): only reporters whose account is at least this old count towards hiding.
 

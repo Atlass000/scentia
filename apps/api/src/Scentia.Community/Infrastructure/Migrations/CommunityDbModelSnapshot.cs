@@ -37,6 +37,9 @@ namespace Scentia.Community.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("Held")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("Hidden")
                         .HasColumnType("boolean");
 

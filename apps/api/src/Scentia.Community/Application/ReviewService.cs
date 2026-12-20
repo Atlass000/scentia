@@ -100,7 +100,7 @@ public sealed class ReviewService(ICommunityStore store, IFragranceLookup catalo
         Guid owner;
         if (targetType == "collection")
         {
-            if (await store.GetCollectionAsync(targetId, ct) is not { IsPublic: true, Hidden: false } collection) return ReportOutcome.NotFound;
+            if (await store.GetCollectionAsync(targetId, ct) is not { IsPublic: true, Held: false, Hidden: false } collection) return ReportOutcome.NotFound;
             owner = collection.UserId;
         }
         else
@@ -169,8 +169,11 @@ public sealed class CommunityModeration(ICommunityStore store, TimeProvider cloc
         else
         {
             var (pending, pendingTotal) = await store.ListForModerationAsync("pending", p, pageSize, ct);
+            var (held, heldTotal) = await store.ListHeldCollectionsAsync(p, pageSize, ct);
             items.AddRange(pending);
-            total = pendingTotal;
+            items.AddRange(held);
+            items = items.OrderBy(i => i.CreatedAt).Take(pageSize * 2).ToList();
+            total = pendingTotal + heldTotal;
         }
 
         return new PageOf<ModerationRow>(
@@ -187,8 +190,10 @@ public sealed class CommunityModeration(ICommunityStore store, TimeProvider cloc
 
         if (collection is not null)
         {
-            // Collections are only hidden after a report and restored again; there is no held state.
-            if (action == ModerationActions.Hide && collection.IsPublic && !collection.Hidden)
+            // A public collection that is held waits for approve or reject; a live one is hidden after a report and restored again.
+            if (collection.Held && collection.IsPublic && action is ModerationActions.Approve or ModerationActions.Reject)
+                await store.ResolveHeldCollectionAsync(id, action == ModerationActions.Approve, action == ModerationActions.Reject ? reason : null, clock.GetUtcNow(), ct);
+            else if (action == ModerationActions.Hide && collection.IsPublic && !collection.Hidden)
                 await store.SetCollectionHiddenAsync(id, true, reason, clock.GetUtcNow(), ct);
             else if (action == ModerationActions.Restore && collection.Hidden)
                 await store.SetCollectionHiddenAsync(id, false, null, clock.GetUtcNow(), ct);

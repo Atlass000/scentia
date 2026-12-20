@@ -16,9 +16,119 @@ public sealed class CollectionFixture : ApiFixture
     protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>
     {
         ["Community:MinAccountAgeHours"] = "0",
+        ["Community:HeldReviews"] = "0", // the tests below are about sharing, not about the first-items hold (see HeldCollectionTests)
         ["RateLimit:AdminPerMinute"] = "100000",
         ["RateLimit:MePerMinute"] = "100000",
     };
+}
+
+/// <summary>Default hold rule: the first 3 approved public items (reviews and collections together) of an account wait for a moderator.</summary>
+public sealed class HeldCollectionFixture : ApiFixture
+{
+    protected override IReadOnlyDictionary<string, string?> ExtraConfiguration { get; } = new Dictionary<string, string?>
+    {
+        ["Community:MinAccountAgeHours"] = "0",
+        ["RateLimit:AdminPerMinute"] = "100000",
+        ["RateLimit:MePerMinute"] = "100000",
+    };
+}
+
+public sealed class HeldCollectionTests(HeldCollectionFixture api) : IClassFixture<HeldCollectionFixture>
+{
+    private async Task<TestUser> UserAsync()
+    {
+        var user = await TestUsers.SignedInAsync(api);
+        await user.Client.PutAsJsonAsync("/api/v1/me/nickname", new { nickname = "h" + Guid.NewGuid().ToString("N")[..10] });
+        return user;
+    }
+
+    private static async Task<Guid> Create(TestUser u, string name, bool isPublic)
+    {
+        var response = await u.Client.PostAsJsonAsync("/api/v1/me/collections", new { name, description = "Warm things", isPublic });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await AdminHelpers.Json(response)).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task A_new_public_collection_waits_for_a_moderator_and_goes_live_when_approved()
+    {
+        var owner = await UserAsync();
+        var admin = await UserAsync();
+        await AdminHelpers.MakeAdminAsync(api, admin);
+        var reader = await UserAsync();
+        var anonymous = TestUsers.NewClient(api);
+        var id = await Create(owner, "First shared picks", true);
+
+        // The owner sees it as waiting; everyone else gets the same 404 as for a private collection, and it cannot be reported.
+        var mine = await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}");
+        Assert.True(mine.GetProperty("held").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/api/v1/collections/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.Client.PostAsJsonAsync("/api/v1/reports", new { targetType = "collection", targetId = id, reason = "spam" })).StatusCode);
+
+        var queue = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1/admin/moderation?view=pending");
+        Assert.Contains(queue.GetProperty("items").EnumerateArray(), r => r.GetProperty("id").GetGuid() == id && r.GetProperty("kind").GetString() == "collection");
+
+        // Approving needs no password (it is not destructive); rejecting does.
+        Assert.Equal(HttpStatusCode.Forbidden, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/reject", new { reason = "spam", password = "not the password" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/approve", new { password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/api/v1/collections/{id}")).StatusCode);
+        Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_rejected_collection_goes_back_to_private_with_the_reason()
+    {
+        var owner = await UserAsync();
+        var admin = await UserAsync();
+        await AdminHelpers.MakeAdminAsync(api, admin);
+        var id = await Create(owner, "Questionable picks", true);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/reject", new { reason = "not a reason", password = admin.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/reject", new { reason = "spam", password = admin.Password })).StatusCode);
+        var mine = await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}");
+        Assert.False(mine.GetProperty("isPublic").GetBoolean());
+        Assert.False(mine.GetProperty("held").GetBoolean());
+        Assert.Equal("spam", mine.GetProperty("reason").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await TestUsers.NewClient(api).GetAsync($"/api/v1/collections/{id}")).StatusCode);
+        // Nothing left to approve or reject.
+        Assert.Equal(HttpStatusCode.Conflict, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{id}/approve", new { password = admin.Password })).StatusCode);
+    }
+
+    [Fact]
+    public async Task After_three_approved_public_collections_the_owner_is_trusted_but_an_edit_of_a_held_one_stays_held()
+    {
+        var owner = await UserAsync();
+        var admin = await UserAsync();
+        await AdminHelpers.MakeAdminAsync(api, admin);
+        for (var i = 0; i < 3; i++)
+        {
+            var held = await Create(owner, $"Shared {i}", true);
+            Assert.True((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{held}")).GetProperty("held").GetBoolean());
+            Assert.Equal(HttpStatusCode.NoContent, (await AdminHelpers.Post(admin, $"/api/v1/admin/moderation/{held}/approve", new { password = admin.Password })).StatusCode);
+        }
+
+        var trusted = await Create(owner, "Fourth, live at once", true);
+        Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{trusted}")).GetProperty("held").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await TestUsers.NewClient(api).GetAsync($"/api/v1/collections/{trusted}")).StatusCode);
+
+        // A private collection made public later goes through the same rule; for a trusted owner it is live at once.
+        var priv = await Create(owner, "Starts private", false);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{priv}", new { name = "Starts private", description = "Warm things", isPublic = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await TestUsers.NewClient(api).GetAsync($"/api/v1/collections/{priv}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_private_collection_is_never_held_and_going_private_again_clears_the_hold()
+    {
+        var owner = await UserAsync();
+        var priv = await Create(owner, "Only for me", false);
+        Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{priv}")).GetProperty("held").GetBoolean());
+
+        var id = await Create(owner, "Changed my mind", true);
+        Assert.True((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.PutAsJsonAsync($"/api/v1/me/collections/{id}", new { name = "Changed my mind", description = "Warm things", isPublic = false })).StatusCode);
+        Assert.False((await owner.Client.GetFromJsonAsync<JsonElement>($"/api/v1/me/collections/{id}")).GetProperty("held").GetBoolean());
+    }
 }
 
 public sealed class CommunityCollectionTests(CollectionFixture api) : IClassFixture<CollectionFixture>
