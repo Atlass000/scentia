@@ -29,3 +29,15 @@ Dependency upgrades closed on purpose; each needs a fresh look when its conditio
 | gitleaks-action 3 (was PR #7) | Needs a licence key for organisations; CI currently uses the free version | check the licence terms or switch to the gitleaks CLI |
 | Refund of a cancelled extra subscription (M5-f) | Refund is a money action and depends on the payment provider (see ADR in the abstraction design) | payment provider chosen |
 | Provider-neutral billing column names | Rename `Stripe*` columns and add a `provider` column with the second provider | second provider added |
+
+### Dependency majors review (2026-12-20)
+
+Checked on 2026-12-20; nothing was safe to upgrade, so no dependency changed. Dependabot ignore rules in `.github/dependabot.yml` match this table.
+
+| Item | Finding | Decision | Revisit when |
+|---|---|---|---|
+| TypeScript 7 (7.1.2 is `latest` on npm) | `typescript-eslint` 8.76.0 (what `eslint-config-next` 16.5.1 uses) still declares `typescript >=4.8.4 <6.1.0`, so lint would break | Leave on 5.9 | typescript-eslint lists TS 7 in its peer range |
+| `@types/node` 26 (26.6.12) | Runtime is Node 24 (ADR-032) and the types must match the runtime major. Next 16.5.1 declares `node >=20.9.0`, so Node 26 is allowed, but we have not run our build and e2e suite on it | Leave on ^24 | we decide to move the runtime to Node 26 (an ADR, not a Dependabot bump) |
+| Node 25 image | Not an LTS release | Closed for good; Dependabot ignores Node majors above 24 in the Docker ecosystem until ADR-032 is replaced | none |
+| .NET 11 images | .NET 11 is STS (support until November 2028, same date as .NET 10 LTS); the app targets .NET 10 LTS (source: learn.microsoft.com releases-and-support, read 2026-12-20) | Leave on .NET 10; Dependabot ignores .NET majors above 10 | the next LTS .NET release, after tests and image scan |
+| gitleaks-action 3 | The README now shows `@v3` (Node 24 runtime, same inputs) and says `GITLEAKS_LICENSE` is only needed for organisation-owned repositories. This repository is owned by a personal account (`Atlass000`), so v2 and v3 are both free. We could not confirm the `v3` tag itself from this environment (GitHub access is limited to this repository) | Leave `@v2` until the tag is confirmed; a wrong tag would break the secret scan | someone with access confirms `gitleaks/gitleaks-action` has a `v3` tag, then change the one line in `security.yml` |

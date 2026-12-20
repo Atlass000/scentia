@@ -8,6 +8,12 @@ updates:
     groups:
       web-minor-patch:
         update-types: [minor, patch]
+    # Waiting on typescript-eslint and on the Node 26 decision; see docs/TECH_DEBT.md (Dependency majors review).
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: nuget
     directory: /apps/api
     schedule:
@@ -20,10 +26,18 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    # .NET 10 is the LTS in use; .NET 11 is STS.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /apps/web
     schedule:
       interval: weekly
+    # Node 24 LTS is the runtime (ADR-032); a Node major is a deliberate decision, not a bump.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
