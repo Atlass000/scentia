@@ -7,7 +7,7 @@ export function TextField({ label, hint, className = '', ...input }: Props) {
   const hintId = `${id}-hint`;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="label-caps text-muted">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
       <input

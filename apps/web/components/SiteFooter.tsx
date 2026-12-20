@@ -7,7 +7,7 @@ export async function SiteFooter() {
   const { t } = await getT();
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-muted">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 md:px-[5%] text-sm text-muted">
         <PilotBanner />
         <p>{t('footer.copyright', { year: new Date().getFullYear() })}</p>
         <nav aria-label="Legal" className="flex gap-5">

@@ -109,7 +109,7 @@ export default async function FragrancePage({ params }: Props) {
           {flower?.photo && <FlowerPhoto slug={flower.photo} className="absolute left-1/2 top-[34%] -z-10 aspect-square w-[min(100vw,80svh)] -translate-x-1/2 -translate-y-1/2 md:top-1/2" />}
           {flower && !flower.photo && <Dahlia kind={flower.kind} className="absolute left-1/2 top-[34%] -z-10 w-[190vw] max-w-none -translate-x-1/2 -translate-y-1/2 md:top-1/2 md:w-[min(120vw,1700px)]" />}
           <div className="mx-auto grid max-w-[1600px] gap-8 px-5 py-10 md:min-h-[min(92svh,860px)] md:grid-cols-[1fr_auto_1fr] md:items-center md:px-[5%] md:py-8">
-            <div className="relative order-2 mx-auto flex max-w-sm flex-col gap-4 md:order-1 md:mx-0">
+            <div className="relative order-2 flex w-full max-w-sm flex-col gap-4 md:order-1">
               <p className="label-caps text-muted">{t('fragrance.by', { house: fragrance.house })}</p>
               <h1 className="display-title-md">{fragrance.name}</h1>
               {flower && <p className="label-caps text-accent">{t('fragrance.sceneFlower', { note: flower.name })}</p>}
@@ -119,11 +119,11 @@ export default async function FragrancePage({ params }: Props) {
               <BottleRing text={ringText} className="absolute inset-0 h-full w-full text-ink" />
               <Bottle house={fragrance.house} name={fragrance.name} concentration={fragrance.concentration} className="relative h-[48%] w-auto" />
             </div>
-            <div className="relative order-3 mx-auto flex max-w-sm flex-col gap-4 md:mx-0 md:justify-self-end">
+            <div className="relative order-3 flex w-full max-w-sm flex-col gap-4 md:justify-self-end">
               <FavoriteButton fragranceId={fragrance.id} />
               <AddToCollection fragranceId={fragrance.id} />
-              <a href="#similar" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSimilar')}</a>
-              <a href="#sources" className="label-caps inline-flex min-h-11 items-center border-b border-line-strong hover:text-accent">{t('fragrance.toSources')}</a>
+              <a href="#similar" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:text-accent">{t('fragrance.toSimilar')}</a>
+              <a href="#sources" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:text-accent">{t('fragrance.toSources')}</a>
             </div>
           </div>
         </section>

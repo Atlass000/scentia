@@ -93,7 +93,7 @@ export default async function RankingsPage({ params, searchParams }: Props) {
           ))}
         </ol>
       )}
-      {ranking?.updatedAt && <p className="mt-4 text-xs text-muted">{t('rankings.updated', { date: new Date(ranking.updatedAt).toLocaleDateString(lang) })}</p>}
+      {ranking?.updatedAt && <p className="mt-4 text-xs text-muted">{t('rankings.updated', { date: new Date(ranking.updatedAt).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>}
       {hasNext && <p className="mt-4"><Link href={`/${lang}/rankings?kind=${kind}&page=${pageNumber + 1}${filterQuery}`} className="underline underline-offset-4">{t('rankings.more')}</Link></p>}
       <p className="mt-8"><Link href={`/${lang}/rankings/method`} className="inline-flex min-h-11 items-center underline underline-offset-4">{t('rankings.methodLink')}</Link></p>
     </Container>

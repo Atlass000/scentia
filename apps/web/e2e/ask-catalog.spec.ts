@@ -31,11 +31,13 @@ test('markup in the sentence is shown as text and the page passes the accessibil
   expect(scan.violations).toEqual([]);
 });
 
-test('the finder page has a sentence box that opens the catalog reading', async ({ page }) => {
+test('the finder page links to the sentence search instead of repeating the box', async ({ page }) => {
   await page.goto('/en/finder');
-  await page.getByLabel('Or describe a scent in a sentence').fill('deep oud without vanilla');
-  await page.getByRole('button', { name: 'Search the catalog' }).click();
-  await expect(page).toHaveURL(/\/en\/catalog\?ask=/);
+  expect(await page.getByLabel('Describe what you want').count()).toBe(0);
+  await page.getByRole('link', { name: 'Prefer to describe it in a sentence? Search the catalog' }).click();
+  await expect(page).toHaveURL(/\/en\/catalog#ask$/);
+  await page.getByLabel('Describe what you want').fill('deep oud without vanilla');
+  await page.getByRole('button', { name: 'Find' }).click();
   await expect(page.getByTestId('ask-results').getByText('without Vanilla')).toBeVisible();
 });
 
