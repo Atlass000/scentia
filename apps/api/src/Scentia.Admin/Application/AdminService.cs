@@ -108,6 +108,61 @@ public sealed class AdminService(
         return (GuardResult.Ok, result);
     }
 
+    public Task<IReadOnlyList<MatchRow>> ListMatchesAsync(string? status, string? sellerId, CancellationToken ct) => sellers.ListMatchesAsync(status, sellerId, ct);
+
+    public Task<IReadOnlyList<FeedMatchRule>> ListFeedMatchesAsync(CancellationToken ct) => sellers.ListFeedMatchesAsync(ct);
+
+    public Task<IReadOnlyList<AdminPricePoint>> ListPricePointsAsync(string fragranceId, CancellationToken ct) => sellers.ListPricePointsAsync(fragranceId, ct);
+
+    /// <summary>Linking a shop row to a variant changes what the public sees, so every decision here needs the admin's password again.</summary>
+    public async Task<(GuardResult Guard, MatchOutcome Outcome)> ConfirmMatchAsync(Guid adminId, Guid id, string? variantId, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, MatchOutcome.Ok);
+        var outcome = await sellers.ConfirmMatchAsync(id, variantId, adminId, ct);
+        if (outcome == MatchOutcome.Ok) await Record(adminId, AdminActions.MatchConfirm, "match", id.ToString(), JsonSerializer.Serialize(new { variantId }), ct);
+        return (GuardResult.Ok, outcome);
+    }
+
+    public async Task<(GuardResult Guard, MatchOutcome Outcome)> RejectMatchAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, MatchOutcome.Ok);
+        var outcome = await sellers.RejectMatchAsync(id, adminId, ct);
+        if (outcome == MatchOutcome.Ok) await Record(adminId, AdminActions.MatchReject, "match", id.ToString(), null, ct);
+        return (GuardResult.Ok, outcome);
+    }
+
+    public async Task<(GuardResult Guard, MatchOutcome Outcome)> ReopenMatchAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, MatchOutcome.Ok);
+        var outcome = await sellers.ReopenMatchAsync(id, ct);
+        if (outcome == MatchOutcome.Ok) await Record(adminId, AdminActions.MatchReopen, "match", id.ToString(), null, ct);
+        return (GuardResult.Ok, outcome);
+    }
+
+    public async Task<GuardResult> RevokeFeedMatchAsync(Guid adminId, Guid id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return GuardResult.WrongPassword;
+        if (!await sellers.RevokeFeedMatchAsync(id, ct)) return GuardResult.NotFound;
+        await Record(adminId, AdminActions.MatchRevoke, "feed_match", id.ToString(), null, ct);
+        return GuardResult.Ok;
+    }
+
+    public async Task<(GuardResult Guard, MatchOutcome Outcome)> SetSellerHistoryAsync(Guid adminId, string id, bool keep, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return (GuardResult.WrongPassword, MatchOutcome.Ok);
+        var outcome = await sellers.SetSellerHistoryAsync(id, keep, ct);
+        if (outcome == MatchOutcome.Ok) await Record(adminId, AdminActions.SellerHistory, "seller", id, JsonSerializer.Serialize(new { keep }), ct);
+        return (GuardResult.Ok, outcome);
+    }
+
+    public async Task<GuardResult> RetractPricePointAsync(Guid adminId, long id, string? password, CancellationToken ct)
+    {
+        if (!await users.VerifyPasswordAsync(adminId, password, ct)) return GuardResult.WrongPassword;
+        if (!await sellers.RetractPricePointAsync(id, ct)) return GuardResult.NotFound;
+        await Record(adminId, AdminActions.PointRetract, "price_point", id.ToString(), null, ct);
+        return GuardResult.Ok;
+    }
+
     public Task<FragranceOffers?> GetOffersAsync(string fragranceId, CancellationToken ct) => sellers.GetOffersAsync(fragranceId, ct);
 
     public async Task<OfferResult> SaveOfferAsync(Guid adminId, OfferInput input, CancellationToken ct)

@@ -38,6 +38,21 @@ export async function OffersBox({ lang, offers, hasSponsored, now }: { lang: Loc
                 {o.inStock === false && ` · ${t('offers.outOfStock')}`}
               </span>
             </span>
+            {o.history && (
+              <div className="basis-full pb-1 text-xs text-muted" data-testid="price-history">
+                {o.history.building || o.history.windows.length === 0 ? (
+                  <p>{t('offers.history.building')}</p>
+                ) : (
+                  o.history.windows.map((w) => (
+                    <p key={w.days}>
+                      {t('offers.history.lowest', { days: w.days, price: money.format(w.min) })}
+                      <br />
+                      {t('offers.history.highest', { days: w.days, price: money.format(w.max) })}
+                    </p>
+                  ))
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

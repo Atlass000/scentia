@@ -1,6 +1,6 @@
 # F7 follow-up: price history and matching beyond GTIN (design)
 
-Status: proposal, waiting for owner approval. Do not build before the owner answers section 8.
+Status: approved by the owner on 2026-12-20 with the recommended answers (section 8). Built behind the setting `Prices:HistoryEnabled` (default false); history is not shown until the lawyer and the shops have answered.
 Phase: F7 of the 2027 roadmap, follow-up to `2026-12-19-f7-sellers-prices-design.md`. It closes two open findings in `docs/security-gates/F7-sellers.md`:
 F7-d (feed rows match by variant id or GTIN only) and F7-e (one price per shop, variant and size, no history).
 Rules that apply: `AGENTS.md` rules 3 (nothing invented), 4 (no scraping, permitted feeds only), 6 (no paid service) and 7 (personal data); CLAUDE.md for F7: "stale prices are never shown as current".
@@ -57,7 +57,7 @@ This is not legal advice and the design draws no legal conclusion. It lists what
 - Affiliate disclosure next to a list that also shows history (already a launch blocker, F7-a).
 - Whether the shop's permission to use its feed also covers storing its past prices (a point to ask each shop in writing: "may we keep and display the prices you gave us for 180 days?"). If a shop says no, its history is not stored (a per-seller switch `keep_history`, default off, set by an admin only after the answer is recorded in `docs/INTEGRATIONS.md`).
 
-This design therefore treats the whole of Part 1 as **launch-blocked by F7-a**: it can be built and tested behind a setting (`Offers:ShowHistory`, default false), and switched on only after the lawyer's review and the shops' answers.
+This design therefore treats the whole of Part 1 as **launch-blocked by F7-a**: it can be built and tested behind a setting (`Prices:HistoryEnabled`, default false), and switched on only after the lawyer's review and the shops' answers.
 
 ## Part 2: matching beyond GTIN
 
@@ -106,7 +106,7 @@ New table `catalog.match_candidates`:
 
 ### 3.2 API
 Public:
-- `GET /api/v1/fragrances/{id}/offers` gets an optional `history` block per offer (only when `Offers:ShowHistory` is on and the data rule in 1.3 holds): `{ windowDays: 30|90, min, max, minSince, maxSince, points: n }`. Cached 5 minutes like today. Same anonymous allow-list entry, no new public endpoint.
+- `GET /api/v1/fragrances/{id}/offers` gets an optional `history` block per offer (only when `Prices:HistoryEnabled` is on and the data rule in 1.3 holds): `{ windowDays: 30|90, min, max, minSince, maxSince, points: n }`. Cached 5 minutes like today. Same anonymous allow-list entry, no new public endpoint.
 
 Admin (admin policy; password re-entry for confirm and revoke, as for pausing a shop; every action in the audit log):
 - `GET /api/v1/admin/matches?status=pending&sellerId=` list with candidates.
@@ -138,11 +138,11 @@ Extend `/admin/sellers`: a "Matches to review" tab. A table of pending rows (sho
 - **No personal data** is added; `docs/DATA_PRIVACY.md` gets the table names in the F7 row.
 
 ## Plan (after approval; one pull request from `main`, commits per slice)
-1. Migration and `OfferPricePoints` writer inside `FeedImporter` and admin offer entry, with the daily cap and retention job, tests (setting `Offers:ShowHistory` off).
+1. Migration and `OfferPricePoints` writer inside `FeedImporter` and admin offer entry, with the daily cap and retention job, tests (setting `Prices:HistoryEnabled` off).
 2. History block in the offers endpoint and the web box, text alternative, i18n, e2e.
 3. Feed shape (`brand`, `name`), exact normalised matching, `feed_runs` counters.
 4. Review queue API and admin tab, rules, rejection memory, revoke.
-5. Gate report F7 update, `INTEGRATIONS.md` (history permission column per shop), `DATA_PRIVACY.md`, `ENVIRONMENT.md` (`Offers:ShowHistory`).
+5. Gate report F7 update, `INTEGRATIONS.md` (history permission column per shop), `DATA_PRIVACY.md`, `ENVIRONMENT.md` (`Prices:HistoryEnabled`).
 
 ## 8. Questions for the owner
 1. **Build history now, show it later?** Build it behind a switch that stays off until the lawyer and the shops have answered (recommended), or wait to build until the review is done?
@@ -154,3 +154,23 @@ Extend `/admin/sellers`: a "Matches to review" tab. A table of pending rows (sho
 7. **Fuzzy threshold**: queue candidates from confidence 0.6 (recommended), or only 0.8 and above to keep the list short?
 8. **Who reviews**: any admin may confirm matches (recommended for the pilot, with the password), or only you?
 9. **Price alerts**: stay out of scope until accounts have e-mail consent (recommended), or plan them next?
+
+### Owner's answers (2026-12-20)
+All nine recommended answers were approved:
+1. History is built now behind a switch that stays off until the lawyer and the shops have answered.
+2. 30 and 90 day lowest and highest, worded "among prices we saw"; never "lowest ever", "discount" or "was X now Y".
+3. Shown only with at least 3 points and a first point at least 14 days old.
+4. Points are kept 180 days (plus the newest older point).
+5. History is stored only for shops that said yes (`sellers.keep_history`, default off).
+6. Exact normalised brand + name + size + concentration may link a row by itself; fuzzy candidates need a human click.
+7. Candidates are queued from confidence 0.6.
+8. Any admin may confirm, with the password.
+9. No price alerts.
+
+### What was built (differences from the text above)
+- The setting is `Prices:HistoryEnabled` (not `Offers:ShowHistory`). Points are written for a shop as soon as an admin switches `keep_history` on for it, whatever the display switch says, so data builds up before the display opens; the public block needs both.
+- The public block per offer is `history: { building, windows: [{ days, min, minSince, max, maxSince, points }] }`. The price in effect when a window began counts as a price we saw. The field is absent while the setting is off, the shop has no yes, or the price is hidden.
+- Enabling `keep_history` needs a saved shop note (where the written answer is); disabling it deletes the shop's points.
+- `match_candidates` has `last_seen_at`; `feed_matches` keeps the feed brand, name and size so the admin table can show them. Revoking a rule also marks its row rejected, so it is not queued again by itself (an admin can reopen it).
+- A feed row needs a size to be matched by name; a row with a bad price or link is counted as rejected, not queued.
+- Route differences: `POST /api/v1/admin/offers/points/{id}/retract` and `GET /api/v1/admin/fragrances/{id}/price-points` (to find a point to retract); every decision route takes the admin's password.

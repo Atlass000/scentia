@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Scentia.Catalog.Application;
 using Scentia.Catalog.Domain;
 using Scentia.Contracts;
 
@@ -6,18 +8,18 @@ namespace Scentia.Catalog.Infrastructure;
 
 /// <summary>A price as the public sees it. <c>Price</c> is null when it is too old to show; the row and its link stay.</summary>
 public sealed record PublicOffer(string SellerId, string Seller, string Url, decimal? Price, string? Currency, int? SizeMl, string? Variant,
-    string Freshness, DateTimeOffset CheckedAt, bool? InStock, bool Sponsored);
+    string Freshness, DateTimeOffset CheckedAt, bool? InStock, bool Sponsored, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PriceHistory? History = null);
 
 public sealed record PublicOffers(string FragranceId, IReadOnlyList<PublicOffer> Offers, bool HasSponsored);
 
 /// <summary>Sellers and offers (F7). Admin entry now, permitted feeds later; the public read applies the freshness rules.</summary>
-public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdmin
+public sealed partial class CatalogOffers(CatalogDb db, TimeProvider clock, IConfiguration configuration) : ISellerAdmin
 {
     public async Task<IReadOnlyList<SellerRow>> ListSellersAsync(CancellationToken ct)
     {
         var counts = await db.Offers.AsNoTracking().Where(o => o.SellerId != null).GroupBy(o => o.SellerId!).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         var sellers = await db.Sellers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
-        return sellers.Select(s => new SellerRow(s.Id, s.Name, s.SiteUrl, s.SourceType, s.Status, s.Note, counts.GetValueOrDefault(s.Id), s.CreatedAt)).ToList();
+        return sellers.Select(s => new SellerRow(s.Id, s.Name, s.SiteUrl, s.SourceType, s.Status, s.Note, counts.GetValueOrDefault(s.Id), s.CreatedAt, s.KeepHistory)).ToList();
     }
 
     public async Task<SellerResult> CreateSellerAsync(SellerInput input, CancellationToken ct)
@@ -86,6 +88,9 @@ public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdm
         existing.Sponsored = input.Sponsored ?? false;
         existing.Source = OfferRules.SourceAdmin;
         existing.CheckedAt = now;
+        var points = new PricePointWriter(db);
+        await points.LoadAsync(seller, now, variant.Id, ct);
+        points.Record(variant.Id, input.SizeMl, existing.Price!.Value, now, OfferRules.SourceAdmin);
         await db.SaveChangesAsync(ct);
         return new OfferResult(true, existing.Id, []);
     }
@@ -95,7 +100,7 @@ public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdm
         var feeds = await db.Feeds.AsNoTracking().OrderBy(f => f.SellerId).ToListAsync(ct);
         var runs = await db.FeedRuns.AsNoTracking().OrderByDescending(r => r.At).Take(200).ToListAsync(ct);
         return feeds.Select(f => new FeedRow2(f.Id, f.SellerId, f.Url, f.Enabled, f.LastRunAt, f.LastStatus,
-            runs.Where(r => r.FeedId == f.Id).Take(5).Select(r => new FeedRunRow(r.At, r.Status, r.Rows, r.Updated, r.Unmatched, r.Rejected, r.Held, r.Removed)).ToList())).ToList();
+            runs.Where(r => r.FeedId == f.Id).Take(5).Select(r => new FeedRunRow(r.At, r.Status, r.Rows, r.Updated, r.Unmatched, r.Rejected, r.Held, r.Removed, r.MatchedByName, r.Queued)).ToList())).ToList();
     }
 
     public async Task<SellerResult> SaveFeedAsync(string sellerId, string? url, bool enabled, CancellationToken ct)
@@ -127,7 +132,12 @@ public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdm
                           join v in db.Variants.AsNoTracking() on o.VariantId equals v.Id
                           join s in db.Sellers.AsNoTracking() on o.SellerId equals s.Id
                           where v.FragranceId == fragranceId && s.Status == OfferRules.SellerActive
-                          select new { Offer = o, v.Concentration, v.Edition }).ToListAsync(ct);
+                          select new { Offer = o, v.Concentration, v.Edition, s.KeepHistory }).ToListAsync(ct);
+        var showHistory = configuration.GetValue("Prices:HistoryEnabled", false);
+        var points = showHistory && rows.Any(r => r.KeepHistory)
+            ? (await db.PricePoints.AsNoTracking().Where(p => !p.Retracted && p.Price > 0 && rows.Select(r => r.Offer.VariantId).Contains(p.VariantId)).ToListAsync(ct))
+                .ToLookup(p => (p.SellerId, p.VariantId, p.SizeMl))
+            : null;
         var offers = rows.Select(r =>
             {
                 var o = r.Offer;
@@ -135,7 +145,8 @@ public sealed class CatalogOffers(CatalogDb db, TimeProvider clock) : ISellerAdm
                 var shown = freshness != OfferRules.Hidden;
                 var label = string.Join(' ', new[] { r.Concentration, r.Edition }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 return new PublicOffer(o.SellerId!, o.Seller, o.Url, shown ? o.Price : null, shown ? o.Currency : null, o.SizeMl,
-                    label.Length == 0 ? null : label, freshness, o.CheckedAt, shown ? o.InStock : null, o.Sponsored);
+                    label.Length == 0 ? null : label, freshness, o.CheckedAt, shown ? o.InStock : null, o.Sponsored,
+                    shown && points is not null && r.KeepHistory ? PriceHistoryRules.Compute(points[(o.SellerId!, o.VariantId, o.SizeMl ?? 0)], now) : null);
             })
             .OrderBy(o => o.Price is null).ThenBy(o => o.Price).ThenByDescending(o => o.CheckedAt).ThenBy(o => o.Seller, StringComparer.Ordinal).ToList();
         return new PublicOffers(fragranceId, offers, offers.Any(o => o.Sponsored));

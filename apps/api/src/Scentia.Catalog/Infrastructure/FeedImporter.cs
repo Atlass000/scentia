@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Scentia.Catalog.Application;
 using Scentia.Catalog.Domain;
 
 namespace Scentia.Catalog.Infrastructure;
@@ -28,12 +29,30 @@ public sealed class FeedImporter(CatalogDb db, TimeProvider clock)
         var byGtin = variants.Where(v => !string.IsNullOrEmpty(v.Gtin)).GroupBy(v => v.Gtin!).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.Single().Id);
         var existing = await db.Offers.Where(o => o.SellerId == seller.Id && o.Source == OfferRules.SourceFeed).ToListAsync(ct);
         var kept = new HashSet<string>();
+        var points = new PricePointWriter(db);
+        await points.LoadAsync(seller, now, null, ct);
+        var names = new NameMatcher(db, seller, now);
 
         foreach (var row in rows.Take(MaxRows))
         {
             var variantId = row.VariantId is { } v && byId.ContainsKey(v) ? v : row.Gtin is { } g && byGtin.TryGetValue(g, out var found) ? found : null;
-            if (variantId is null) { run.Unmatched++; continue; }
-            if (!OfferRules.ValidPrice(row.Price) || !OfferRules.ValidSize(row.SizeMl) || !OfferRules.LinkOnSellerSite(row.Url, seller.SiteUrl)) { run.Rejected++; continue; }
+            var valid = OfferRules.ValidPrice(row.Price) && OfferRules.ValidSize(row.SizeMl) && OfferRules.LinkOnSellerSite(row.Url, seller.SiteUrl);
+            if (variantId is null)
+            {
+                var byName = await names.TryAsync(row, valid, byId.ContainsKey, ct);
+                if (byName.VariantId is null)
+                {
+                    if (byName.Queued) run.Queued++;
+                    else if (byName.Rejected) run.Rejected++;
+                    else run.Unmatched++;
+                    continue;
+                }
+
+                variantId = byName.VariantId;
+                run.MatchedByName++;
+            }
+
+            if (!valid) { run.Rejected++; continue; }
 
             var offer = existing.FirstOrDefault(o => o.VariantId == variantId && o.SizeMl == row.SizeMl);
             if (offer is not null)
@@ -57,6 +76,7 @@ public sealed class FeedImporter(CatalogDb db, TimeProvider clock)
             offer.InStock = row.InStock;
             offer.Sponsored = seller.SourceType == OfferRules.SourceAffiliate;
             offer.CheckedAt = now;
+            points.Record(variantId, row.SizeMl, offer.Price.Value, now, offer.Sponsored ? OfferRules.SourceAffiliate : OfferRules.SourceFeed);
             run.Updated++;
         }
 
@@ -69,6 +89,87 @@ public sealed class FeedImporter(CatalogDb db, TimeProvider clock)
         db.Feeds.Update(feed);
         await db.SaveChangesAsync(ct);
         return run;
+    }
+}
+
+/// <summary>Result of looking for a variant by brand and name: linked, put in the review queue, rejected (bad row), or left alone.</summary>
+internal readonly record struct NameMatch(string? VariantId, bool Queued, bool Rejected);
+
+/// <summary>
+/// Name matching for one feed run. Order: a rule an admin confirmed, then exactly one variant with the same normalised brand, name and concentration
+/// (a size must be given), then a human queue of close candidates of the same brand. A row someone rejected stays out of the queue until its text changes.
+/// </summary>
+internal sealed class NameMatcher(CatalogDb db, Seller seller, DateTimeOffset now)
+{
+    private Dictionary<string, string>? rules;
+    private Dictionary<string, MatchCandidate>? queue;
+    private List<MatchTarget>? targets;
+    private int pending;
+
+    public async Task<NameMatch> TryAsync(FeedRow row, bool valid, Func<string, bool> variantExists, CancellationToken ct)
+    {
+        var brand = FeedMatching.CleanText(row.Brand);
+        var name = FeedMatching.CleanText(row.Name);
+        if (brand is null || name is null || row.SizeMl is not > 0) return default;
+
+        rules ??= await db.FeedMatches.AsNoTracking().Where(m => m.SellerId == seller.Id).ToDictionaryAsync(m => m.RowKey, m => m.VariantId, ct);
+        var brandKey = FeedMatching.Key(brand);
+        var nameKey = FeedMatching.NameWithoutBrand(brandKey, FeedMatching.Key(name));
+        if (brandKey.Length == 0 || nameKey.Length == 0) return default;
+        var key = FeedMatching.RowKey(seller.Id, brandKey, nameKey, row.SizeMl);
+        if (rules.TryGetValue(key, out var ruleVariant) && variantExists(ruleVariant)) return new NameMatch(ruleVariant, false, false);
+
+        targets ??= await LoadTargetsAsync(ct);
+        var sameBrand = targets.Where(t => t.BrandKey == brandKey).ToList();
+        if (sameBrand.Count == 0) return default;
+        var (exact, _) = FeedMatching.Exact(brandKey, nameKey, sameBrand);
+        if (exact is not null) return new NameMatch(exact, false, false);
+
+        var options = FeedMatching.Candidates(brandKey, nameKey, sameBrand);
+        if (options.Count == 0) return default;
+        if (!valid) return new NameMatch(null, false, true);
+
+        queue ??= await db.MatchCandidates.Where(c => c.SellerId == seller.Id).ToDictionaryAsync(c => c.RowKey, ct);
+        if (pending == 0) pending = queue.Values.Count(c => c.Status == MatchStatus.Pending);
+        if (queue.TryGetValue(key, out var known))
+        {
+            known.LastSeenAt = now;
+            if (known.Status == MatchStatus.Pending) { Fill(known, row, options); return default; }
+            if (known.Status != MatchStatus.Expired || pending >= FeedMatching.PendingCap) return default;
+            known.Status = MatchStatus.Pending;
+            known.DecidedBy = null;
+            known.DecidedAt = null;
+            Fill(known, row, options);
+            pending++;
+            return new NameMatch(null, true, false);
+        }
+
+        if (pending >= FeedMatching.PendingCap) return default;
+        var created = new MatchCandidate { Id = Guid.NewGuid(), SellerId = seller.Id, RowKey = key, FeedBrand = brand, FeedName = name, CreatedAt = now, LastSeenAt = now };
+        Fill(created, row, options);
+        db.MatchCandidates.Add(created);
+        queue[key] = created;
+        pending++;
+        return new NameMatch(null, true, false);
+    }
+
+    private static void Fill(MatchCandidate c, FeedRow row, IReadOnlyList<MatchOption> options)
+    {
+        c.SizeMl = row.SizeMl;
+        c.Url = row.Url!;
+        c.Price = row.Price is { } p ? Math.Round(p, 2) : null;
+        c.Candidates = FeedMatching.ToJson(options);
+    }
+
+    private async Task<List<MatchTarget>> LoadTargetsAsync(CancellationToken ct)
+    {
+        var rows = await (from v in db.Variants.AsNoTracking()
+                          join f in db.FragrancesV2.AsNoTracking() on v.FragranceId equals f.Id
+                          join b in db.Brands.AsNoTracking() on f.BrandId equals b.Id
+                          where f.Status == RecordStatus.Published
+                          select new { v.Id, v.FragranceId, v.Concentration, v.Edition, FragranceName = f.Name, BrandName = b.Name }).ToListAsync(ct);
+        var counts = rows.GroupBy(r => r.FragranceId).ToDictionary(g => g.Key, g => g.Count());
+        return rows.Select(r => FeedMatching.Target(r.Id, r.FragranceId, r.BrandName, r.FragranceName, r.Concentration, r.Edition, counts[r.FragranceId])).ToList();
     }
 }
 
@@ -96,7 +197,7 @@ public sealed class FeedFetcher(HttpClient http)
         return Parse(buffer.ToArray());
     }
 
-    /// <summary>Expected shape: <c>{"offers":[{"variantId"|"gtin", "price", "sizeMl", "url", "inStock"}]}</c>. Anything else is an error, never a guess.</summary>
+    /// <summary>Expected shape: <c>{"offers":[{"variantId"|"gtin"|("brand","name"), "price", "sizeMl", "url", "inStock"}]}</c>. Anything else is an error, never a guess.</summary>
     public static IReadOnlyList<FeedRow> Parse(byte[] json)
     {
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
@@ -110,7 +211,7 @@ public sealed class FeedFetcher(HttpClient http)
             decimal? price = e.TryGetProperty("price", out var pr) && pr.ValueKind == JsonValueKind.Number && pr.TryGetDecimal(out var d) ? d : null;
             int? size = e.TryGetProperty("sizeMl", out var sz) && sz.ValueKind == JsonValueKind.Number && sz.TryGetInt32(out var s) ? s : null;
             bool? stock = e.TryGetProperty("inStock", out var st) && st.ValueKind is JsonValueKind.True or JsonValueKind.False ? st.GetBoolean() : null;
-            rows.Add(new FeedRow(Text("variantId"), Text("gtin"), price, size, Text("url"), stock));
+            rows.Add(new FeedRow(Text("variantId"), Text("gtin"), price, size, Text("url"), stock, Text("brand"), Text("name")));
         }
 
         return rows;

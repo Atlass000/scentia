@@ -25,6 +25,10 @@ public static class AdminEndpoints
 
     public sealed record FeedRequest(string? Url, bool? Enabled, string? Password);
 
+    public sealed record ConfirmMatchRequest(string? VariantId, string? Password);
+
+    public sealed record HistoryRequest(bool? Keep, string? Password);
+
     public sealed record MergeRequest(string? IntoId);
 
     public sealed record ModerationRequest(string? Reason, string? Password);
@@ -152,6 +156,53 @@ public static class AdminEndpoints
             return result.Errors.Count == 0 ? Results.NotFound() : Results.ValidationProblem(result.Errors.ToDictionary(e => e, _ => new[] { "Invalid." }));
         });
 
+        // F7 follow-up: rows we could not match exactly wait here for a human. Every decision needs the admin's password again.
+        group.MapGet("/matches", async (string? status, string? sellerId, AdminService admin, CancellationToken ct) =>
+            (status is not null && status is not ("pending" or "confirmed" or "rejected" or "expired")) || sellerId is { Length: > 100 }
+                ? Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Use pending, confirmed, rejected or expired."] })
+                : Results.Ok(await admin.ListMatchesAsync(status, sellerId, ct)));
+
+        group.MapPost("/matches/{id:guid}/confirm", async (Guid id, ConfirmMatchRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, outcome) = await admin.ConfirmMatchAsync(adminId, id, body?.VariantId, body?.Password, ct);
+            return MatchResult(guard, outcome);
+        });
+
+        group.MapPost("/matches/{id:guid}/reject", async (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, outcome) = await admin.RejectMatchAsync(adminId, id, body?.Password, ct);
+            return MatchResult(guard, outcome);
+        });
+
+        group.MapPost("/matches/{id:guid}/reopen", async (Guid id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            var (guard, outcome) = await admin.ReopenMatchAsync(adminId, id, body?.Password, ct);
+            return MatchResult(guard, outcome);
+        });
+
+        group.MapGet("/feed-matches", async (AdminService admin, CancellationToken ct) => Results.Ok(await admin.ListFeedMatchesAsync(ct)));
+
+        group.MapDelete("/feed-matches/{id:guid}", (Guid id, [Microsoft.AspNetCore.Mvc.FromBody] PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            Protected(user, ct, a => admin.RevokeFeedMatchAsync(a, id, body?.Password, ct)));
+
+        group.MapPut("/sellers/{id}/history", async (string id, HistoryRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+        {
+            if (!TryAdmin(user, out var adminId)) return Results.Unauthorized();
+            if (body?.Keep is null || id.Length is 0 or > 100) return Results.ValidationProblem(new Dictionary<string, string[]> { ["keep"] = ["Use true or false."] });
+            var (guard, outcome) = await admin.SetSellerHistoryAsync(adminId, id, body.Keep.Value, body.Password, ct);
+            return MatchResult(guard, outcome);
+        });
+
+        group.MapGet("/fragrances/{id}/price-points", async (string id, AdminService admin, CancellationToken ct) =>
+            ValidId(id) ? Results.Ok(await admin.ListPricePointsAsync(id, ct)) : Results.NotFound());
+
+        group.MapPost("/offers/points/{id}/retract", (string id, PasswordRequest? body, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
+            !long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pointId) ? Task.FromResult(TryAdmin(user, out _) ? Results.NotFound() : Results.Unauthorized())
+            : Protected(user, ct, a => admin.RetractPricePointAsync(a, pointId, body?.Password, ct)));
+
         group.MapGet("/fragrances/{id}/offers", async (string id, AdminService admin, CancellationToken ct) =>
             ValidId(id) && await admin.GetOffersAsync(id, ct) is { } offers ? Results.Ok(offers) : Results.NotFound());
 
@@ -174,6 +225,16 @@ public static class AdminEndpoints
 
     private static async Task<IResult> SetHidden(string id, bool hidden, ClaimsPrincipal user, AdminService admin, CancellationToken ct) =>
         ValidId(id) && TryAdmin(user, out var adminId) && await admin.SetFragranceHiddenAsync(adminId, id, hidden, ct) ? Results.NoContent() : Results.NotFound();
+
+    private static IResult MatchResult(GuardResult guard, MatchOutcome outcome) =>
+        guard == GuardResult.WrongPassword ? Results.Problem(statusCode: 403, title: "The password is not correct.")
+        : outcome switch
+        {
+            MatchOutcome.Ok => Results.NoContent(),
+            MatchOutcome.NotFound => Results.NotFound(),
+            MatchOutcome.Invalid => Results.Problem(statusCode: 400, title: "That choice is not valid for this row."),
+            _ => Results.Problem(statusCode: 409, title: "That change is not allowed for this row."),
+        };
 
     private static async Task<IResult> Protected(ClaimsPrincipal user, CancellationToken ct, Func<Guid, Task<GuardResult>> run)
     {

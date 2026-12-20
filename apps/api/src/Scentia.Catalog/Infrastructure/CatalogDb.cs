@@ -21,6 +21,9 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
     public DbSet<Seller> Sellers => Set<Seller>();
     public DbSet<Feed> Feeds => Set<Feed>();
     public DbSet<FeedRun> FeedRuns => Set<FeedRun>();
+    public DbSet<MatchCandidate> MatchCandidates => Set<MatchCandidate>();
+    public DbSet<FeedMatch> FeedMatches => Set<FeedMatch>();
+    public DbSet<OfferPricePoint> PricePoints => Set<OfferPricePoint>();
     public DbSet<Provenance> Provenances => Set<Provenance>();
     public DbSet<FragranceAlias> Aliases => Set<FragranceAlias>();
 
@@ -189,6 +192,54 @@ public sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(o
             s.Property(x => x.SourceType).HasMaxLength(16).IsRequired();
             s.Property(x => x.Status).HasMaxLength(16).IsRequired();
             s.Property(x => x.Note).HasMaxLength(300);
+            s.Property(x => x.KeepHistory).HasDefaultValue(false);
+        });
+
+        builder.Entity<MatchCandidate>(m =>
+        {
+            m.ToTable("match_candidates");
+            m.HasKey(x => x.Id);
+            m.Property(x => x.SellerId).HasMaxLength(100).IsRequired();
+            m.Property(x => x.RowKey).HasMaxLength(64).IsRequired();
+            m.Property(x => x.FeedBrand).HasMaxLength(100).IsRequired();
+            m.Property(x => x.FeedName).HasMaxLength(100).IsRequired();
+            m.Property(x => x.Url).HasMaxLength(500).IsRequired();
+            m.Property(x => x.Price).HasPrecision(12, 2);
+            m.Property(x => x.Candidates).HasMaxLength(4000).IsRequired();
+            m.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            m.HasIndex(x => new { x.SellerId, x.RowKey }).IsUnique();
+            m.HasIndex(x => new { x.Status, x.LastSeenAt });
+            m.HasOne<Seller>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<FeedMatch>(m =>
+        {
+            m.ToTable("feed_matches");
+            m.HasKey(x => x.Id);
+            m.Property(x => x.SellerId).HasMaxLength(100).IsRequired();
+            m.Property(x => x.RowKey).HasMaxLength(64).IsRequired();
+            m.Property(x => x.VariantId).HasMaxLength(260).IsRequired();
+            m.Property(x => x.FeedBrand).HasMaxLength(100).IsRequired();
+            m.Property(x => x.FeedName).HasMaxLength(100).IsRequired();
+            m.HasIndex(x => new { x.SellerId, x.RowKey }).IsUnique();
+            m.HasOne<Seller>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Cascade);
+            m.HasOne<Variant>().WithMany().HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<OfferPricePoint>(p =>
+        {
+            p.ToTable("offer_price_points");
+            p.HasKey(x => x.Id);
+            p.Property(x => x.Id).ValueGeneratedOnAdd();
+            p.Property(x => x.VariantId).HasMaxLength(260).IsRequired();
+            p.Property(x => x.SellerId).HasMaxLength(100).IsRequired();
+            p.Property(x => x.Price).HasPrecision(10, 2);
+            p.Property(x => x.Source).HasMaxLength(16).IsRequired();
+            p.HasIndex(x => new { x.SellerId, x.VariantId, x.SizeMl, x.SeenAt });
+            p.HasIndex(x => x.SeenAt);
+            p.ToTable(t => t.HasCheckConstraint("ck_offer_price_points_price", "\"Price\" >= 50 AND \"Price\" <= 100000"));
+            p.HasOne<Seller>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Cascade);
+            p.HasOne<Variant>().WithMany().HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Provenance>(p =>

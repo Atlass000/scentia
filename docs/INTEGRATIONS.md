@@ -52,12 +52,14 @@ licence text here before enabling it.
 No price source is active yet. A shop is added by an admin (`/admin/sellers`); until a shop gives written permission for a feed, prices are
 typed by hand and each row says `admin`. **A feed is not switched on until the shop and the permission are listed here.**
 
-| Shop | Source type | Address read | Permission | Listed on |
-|---|---|---|---|---|
-| _none yet_ | | | | |
+| Shop | Source type | Address read | Permission | May we keep and show its past prices for 180 days? | Listed on |
+|---|---|---|---|---|---|
+| _none yet_ | | | | | |
+
+The fifth column is the shop's written answer to "may we keep and show the prices you gave us for 180 days". History is switched on for a shop (`/admin/sellers`, password) only after a yes is listed here and its place is saved in the shop's note; a shop without a yes has no price points stored.
 
 How a feed is read (`FeedFetcher`, `FeedImporter`): https only and on the shop's own site; redirects are not followed; the answer is capped at
-1 MB and 5,000 rows; only the fields `variantId` or `gtin`, `price`, `sizeMl`, `url`, `inStock` are used and nothing else is stored; prices outside
+1 MB and 5,000 rows; only the fields `variantId` or `gtin` (or `brand` and `name`), `price`, `sizeMl`, `url`, `inStock` are used and nothing else is stored; a row with no id or GTIN is linked only when its normalised brand, name and concentration equal exactly one of our variants and a size is given, otherwise close names wait in the admin review queue and are never linked by guess; prices outside
 50 to 100,000 TRY, links off the shop's site and unmatched rows are skipped and counted; a price that jumps by more than 60 percent is held; a
 failed run keeps the old prices ageing. No scraping of any site.
 

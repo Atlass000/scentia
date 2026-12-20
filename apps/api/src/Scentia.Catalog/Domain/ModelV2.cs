@@ -92,6 +92,9 @@ public sealed class Seller
     public string Status { get; set; } = OfferRules.SellerActive;
     public string? Note { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>F7: the shop said in writing that we may keep and show its past prices. Off until an admin switches it on; off means no price points are stored for the shop.</summary>
+    public bool KeepHistory { get; set; }
 }
 
 /// <summary>Where one field value came from. No row means the value has no source and the data-quality report flags it.</summary>
