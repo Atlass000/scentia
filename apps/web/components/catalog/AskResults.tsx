@@ -53,6 +53,24 @@ export async function AskResults({ data, lang, ask, skip }: { data: AskResponse;
       {data.unknown.length > 0 && <p className="mt-2 text-sm text-muted">{t('catalog.unknownWords', { words: data.unknown.join(', ') })}</p>}
       {data.level === 'none' && <p className="mt-3 text-sm" role="status">{t('catalog.askNothing')}</p>}
       {data.level === 'needs_note' && <p className="mt-3 text-sm" role="status">{t('catalog.needsNote')}</p>}
+      {data.level === 'needs_note' && data.suggestions.length > 0 && (
+        <div className="mt-3" data-testid="ask-suggestions">
+          <h3 className="text-sm font-medium">{t('catalog.suggestHeading')}</h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {data.suggestions.map((s) => (
+              <li key={s.id}>
+                <Link
+                  href={`/${lang}/catalog?${new URLSearchParams({ ask: `${ask} ${s.name}`.slice(0, 200) }).toString()}`}
+                  className="inline-flex min-h-11 items-center rounded-control border border-line-strong px-3 text-sm hover:border-ink hover:text-accent"
+                >
+                  {s.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-muted">{t('catalog.suggestNote')}</p>
+        </div>
+      )}
       {data.results.length > 0 && (
         <>
           <p className="mt-4 text-sm text-muted">{t('catalog.askResults', { count: data.results.length })}</p>
