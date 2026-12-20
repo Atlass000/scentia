@@ -35,8 +35,8 @@ No new package, cookie or header. One new anonymous endpoint, in the architectur
 | F7-a | Legal review of price display, advertising and affiliate disclosure for Turkey is not done; which shops and networks allow feeds is not verified | High for launch | launch blocker next to F5-h; owner outreach and a lawyer |
 | F7-b | No price is shown until an admin types one or a permitted feed exists | Info | expected; nothing is invented (AGENTS.md rule 3) |
 | F7-c | Fixed 2026-12-19: the shops page shows each shop's feed, its last run counts, and sets the feed (password re-entry, https on the shop's own site) | Closed | e2e covers wrong and right password |
-| F7-d | Feed rows match by variant id or GTIN only; most feeds will have GTINs only if the catalogue has them | Low | add name and size matching with an admin review list when needed |
-| F7-e | One price per shop, variant and size; no price history or alerts | Info | out of scope (design) |
+| F7-d | Feed rows match by variant id or GTIN only; most feeds will have GTINs only if the catalogue has them | Low | design written: exact normalised brand, name, size and concentration may link, fuzzy matches need an admin click (`docs/superpowers/specs/2026-12-20-f7-price-history-and-matching-design.md`, part 2, waiting for owner approval) |
+| F7-e | One price per shop, variant and size; no price history or alerts | Info | design written: append-only price points, 30 and 90 day lowest and highest with an enough-data rule, no discount claims, behind a switch that stays off until the lawyer review (same spec, part 1, waiting for owner approval); alerts stay out of scope |
 
 ## Checks
 API: `dotnet build -c Release` 0 warnings, `dotnet test -c Release` 555 passed with F6 merged in (rules, public and admin API, feed parser, fetcher, importer, runner, architecture).
