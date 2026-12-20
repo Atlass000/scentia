@@ -29,6 +29,12 @@ public static class AdminActions
     public const string FeedSave = "feed.save";
     public const string OfferSave = "offer.save";
     public const string OfferRemove = "offer.remove";
+    public const string MatchConfirm = "match.confirm";
+    public const string MatchReject = "match.reject";
+    public const string MatchReopen = "match.reopen";
+    public const string MatchRevoke = "match.revoke";
+    public const string SellerHistory = "seller.history";
+    public const string PointRetract = "price_point.retract";
     public const string UserView = "user.view";
     public const string UserLock = "user.lock";
     public const string UserUnlock = "user.unlock";

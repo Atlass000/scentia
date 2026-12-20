@@ -1,6 +1,6 @@
 namespace Scentia.Contracts;
 
-public sealed record SellerRow(string Id, string Name, string SiteUrl, string SourceType, string Status, string? Note, int Offers, DateTimeOffset CreatedAt);
+public sealed record SellerRow(string Id, string Name, string SiteUrl, string SourceType, string Status, string? Note, int Offers, DateTimeOffset CreatedAt, bool KeepHistory = false);
 
 public sealed record SellerInput(string? Name, string? SiteUrl, string? Note);
 
@@ -24,9 +24,24 @@ public sealed record OfferResult(bool Found, string? Id, IReadOnlyList<string> E
     public bool Ok => Found && Id is not null && Errors.Count == 0;
 }
 
-public sealed record FeedRunRow(DateTimeOffset At, string Status, int Rows, int Updated, int Unmatched, int Rejected, int Held, int Removed);
+public sealed record FeedRunRow(DateTimeOffset At, string Status, int Rows, int Updated, int Unmatched, int Rejected, int Held, int Removed, int MatchedByName = 0, int Queued = 0);
 
 public sealed record FeedRow2(string Id, string SellerId, string Url, bool Enabled, DateTimeOffset? LastRunAt, string? LastStatus, IReadOnlyList<FeedRunRow> Runs);
+
+/// <summary>One suggested variant for a queued feed row. <c>Reasons</c> are fixed codes (same_brand, same_name, name_close, concentration_differs).</summary>
+public sealed record MatchOptionRow(string VariantId, string Label, double Confidence, IReadOnlyList<string> Reasons);
+
+/// <summary>A shop row waiting for a human (or decided, or expired). Nothing here is a person's data.</summary>
+public sealed record MatchRow(Guid Id, string SellerId, string FeedBrand, string FeedName, int? SizeMl, string Url, decimal? Price, string Status,
+    IReadOnlyList<MatchOptionRow> Candidates, DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt);
+
+/// <summary>A rule an admin confirmed: this shop row is this variant.</summary>
+public sealed record FeedMatchRule(Guid Id, string SellerId, string FeedBrand, string FeedName, int? SizeMl, string VariantId, string Label, DateTimeOffset CreatedAt);
+
+public enum MatchOutcome { Ok, NotFound, Invalid, Conflict }
+
+/// <summary>One stored price point, for an admin who has to retract a wrong one.</summary>
+public sealed record AdminPricePoint(long Id, string VariantId, string SellerId, int SizeMl, decimal Price, DateTimeOffset SeenAt, string Source, bool Retracted);
 
 /// <summary>Implemented by Catalog: sellers and their offers, for the admin panel (F7).</summary>
 public interface ISellerAdmin
@@ -48,4 +63,29 @@ public interface ISellerAdmin
 
     /// <summary>Sets the one price feed of a shop. Null when the shop is unknown; errors when the address is not https on the shop's own site.</summary>
     Task<SellerResult> SaveFeedAsync(string sellerId, string? url, bool enabled, CancellationToken ct);
+
+    /// <summary>Queued feed rows, newest first (status <c>pending</c>, <c>confirmed</c>, <c>rejected</c>, <c>expired</c>; null means all), at most 200.</summary>
+    Task<IReadOnlyList<MatchRow>> ListMatchesAsync(string? status, string? sellerId, CancellationToken ct);
+
+    /// <summary>Confirms a pending row as one of its candidates. Creates the rule the next feed run uses.</summary>
+    Task<MatchOutcome> ConfirmMatchAsync(Guid id, string? variantId, Guid adminId, CancellationToken ct);
+
+    /// <summary>"None of these": the row is not queued again until its text changes.</summary>
+    Task<MatchOutcome> RejectMatchAsync(Guid id, Guid adminId, CancellationToken ct);
+
+    /// <summary>Puts a rejected or expired row back in the queue.</summary>
+    Task<MatchOutcome> ReopenMatchAsync(Guid id, CancellationToken ct);
+
+    Task<IReadOnlyList<FeedMatchRule>> ListFeedMatchesAsync(CancellationToken ct);
+
+    /// <summary>Removes a confirmed rule and the offer it made.</summary>
+    Task<bool> RevokeFeedMatchAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Allows (or stops) keeping a shop's price history; allowing needs a saved note that says where the shop's written answer is (else <c>Invalid</c>). Stopping deletes the points already stored.</summary>
+    Task<MatchOutcome> SetSellerHistoryAsync(string id, bool keep, CancellationToken ct);
+
+    Task<IReadOnlyList<AdminPricePoint>> ListPricePointsAsync(string fragranceId, CancellationToken ct);
+
+    /// <summary>Flags a point as wrong; the public display ignores it.</summary>
+    Task<bool> RetractPricePointAsync(long id, CancellationToken ct);
 }

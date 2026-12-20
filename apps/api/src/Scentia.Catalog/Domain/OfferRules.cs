@@ -88,7 +88,11 @@ public sealed class FeedRun
     public int Rejected { get; set; }
     public int Held { get; set; }
     public int Removed { get; set; }
+
+    /// <summary>Rows linked by exact brand and name (or by a rule an admin confirmed), and rows put in the review queue.</summary>
+    public int MatchedByName { get; set; }
+    public int Queued { get; set; }
 }
 
-/// <summary>One line of a feed. Matched to a variant by id or by GTIN; anything else is not guessed.</summary>
-public sealed record FeedRow(string? VariantId, string? Gtin, decimal? Price, int? SizeMl, string? Url, bool? InStock);
+/// <summary>One line of a feed. Matched by variant id, GTIN, or exact brand and name; close names go to a human, they are never linked by guess.</summary>
+public sealed record FeedRow(string? VariantId, string? Gtin, decimal? Price, int? SizeMl, string? Url, bool? InStock, string? Brand = null, string? Name = null);

@@ -32,6 +32,7 @@ public static class CatalogModule
             ? new V2OverlayCatalogStore(sp.GetRequiredService<EfCatalogStore>(), sp.GetRequiredService<CatalogDb>())
             : sp.GetRequiredService<EfCatalogStore>());
         services.AddScoped<CatalogOffers>();
+        services.AddScoped<Scentia.Contracts.IRetentionTask, CatalogRetention>();
         services.AddScoped<FeedImporter>();
         services.AddHttpClient<FeedFetcher>(client =>
         {

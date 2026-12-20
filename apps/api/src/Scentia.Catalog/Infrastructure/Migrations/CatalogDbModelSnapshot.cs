@@ -106,6 +106,56 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                     b.ToTable("feeds", "catalog");
                 });
 
+            modelBuilder.Entity("Scentia.Catalog.Domain.FeedMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FeedBrand")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FeedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RowKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SellerId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("SizeMl")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VariantId")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VariantId");
+
+                    b.HasIndex("SellerId", "RowKey")
+                        .IsUnique();
+
+                    b.ToTable("feed_matches", "catalog");
+                });
+
             modelBuilder.Entity("Scentia.Catalog.Domain.FeedRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -121,6 +171,12 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<int>("Held")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MatchedByName")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Queued")
                         .HasColumnType("integer");
 
                     b.Property<int>("Rejected")
@@ -340,6 +396,76 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                     b.ToTable("fragrances_v2", "catalog");
                 });
 
+            modelBuilder.Entity("Scentia.Catalog.Domain.MatchCandidate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Candidates")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FeedBrand")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FeedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("RowKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SellerId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("SizeMl")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SellerId", "RowKey")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "LastSeenAt");
+
+                    b.ToTable("match_candidates", "catalog");
+                });
+
             modelBuilder.Entity("Scentia.Catalog.Domain.Offer", b =>
                 {
                     b.Property<string>("Id")
@@ -395,6 +521,56 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                     b.HasIndex("VariantId", "SellerId", "SizeMl");
 
                     b.ToTable("offers", "catalog");
+                });
+
+            modelBuilder.Entity("Scentia.Catalog.Domain.OfferPricePoint", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<bool>("Retracted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SellerId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SizeMl")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("VariantId")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeenAt");
+
+                    b.HasIndex("VariantId");
+
+                    b.HasIndex("SellerId", "VariantId", "SizeMl", "SeenAt");
+
+                    b.ToTable("offer_price_points", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_offer_price_points_price", "\"Price\" >= 50 AND \"Price\" <= 100000");
+                        });
                 });
 
             modelBuilder.Entity("Scentia.Catalog.Domain.Provenance", b =>
@@ -464,6 +640,11 @@ namespace Scentia.Catalog.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("KeepHistory")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -617,6 +798,21 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Scentia.Catalog.Domain.FeedMatch", b =>
+                {
+                    b.HasOne("Scentia.Catalog.Domain.Seller", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Scentia.Catalog.Domain.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Scentia.Catalog.Domain.FragranceNote", b =>
                 {
                     b.HasOne("Scentia.Catalog.Domain.Fragrance", null)
@@ -640,8 +836,32 @@ namespace Scentia.Catalog.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Scentia.Catalog.Domain.MatchCandidate", b =>
+                {
+                    b.HasOne("Scentia.Catalog.Domain.Seller", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Scentia.Catalog.Domain.Offer", b =>
                 {
+                    b.HasOne("Scentia.Catalog.Domain.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Scentia.Catalog.Domain.OfferPricePoint", b =>
+                {
+                    b.HasOne("Scentia.Catalog.Domain.Seller", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Scentia.Catalog.Domain.Variant", null)
                         .WithMany()
                         .HasForeignKey("VariantId")
