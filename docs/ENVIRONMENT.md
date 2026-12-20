@@ -26,6 +26,7 @@ Names only. **Never put a value in this repository.** Real values live in the ho
 | `Catalog__ModelV2` | no | no | F2 read switch, default `false`. When `true`, name, year, family, gender, category, description, house and review status come from the v2 catalog tables where a v2 row exists. Turn on only after the v1 to v2 migration and a clean data-quality report. |
 | `Retention__Enabled` | no | no | Daily cleanup job, default on. |
 | `Feeds__Enabled` | no | no | Hourly price feed reader (F7), default on; does nothing until an admin sets a feed for a shop. |
+| `Prices__HistoryEnabled` | no | no | Shows the price history block (lowest and highest in the last 30 and 90 days among prices we saw) in the offers box (F7), default **off**. Switch on only after the lawyer review and written yes from the shops; points are stored for a shop only when an admin has allowed it for that shop. |
 | `Database__MigrateOnStartup` | no | no | Development and tests only. Refused in Production: migrate as a deployment step. |
 | `SITE_URL` (web) | yes | no | Public address of the Next.js app. |
 
