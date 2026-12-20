@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/Container';
 import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { getNotes } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 export const dynamicParams = false;
 
@@ -17,13 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const { t } = await getT();
-  return {
-    title: `${t('finder.title')} | Scentia`,
-    alternates: {
-      canonical: `/${lang}/finder`,
-      languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/finder`])),
-    },
-  };
+  return pageMetadata({ lang, path: '/finder', title: `${t('finder.title')} | Scentia`, description: t('meta.finder') });
 }
 
 export default async function FinderPage({ params }: { params: Promise<{ lang: string }> }) {

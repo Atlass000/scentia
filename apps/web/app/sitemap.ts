@@ -11,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const withLanguages = (path: string) => ({
     languages: Object.fromEntries(codes.map((l) => [l, `${site}/${l}${path}`])),
   });
-  const entries: MetadataRoute.Sitemap = [{ url: site }];
+  const entries: MetadataRoute.Sitemap = [{ url: site }, { url: `${site}/pricing` }, { url: `${site}/privacy` }, { url: `${site}/terms` }, { url: `${site}/cookies` }];
   for (const l of codes) {
     entries.push({ url: `${site}/${l}/finder`, alternates: withLanguages('/finder') });
     entries.push({ url: `${site}/${l}/catalog`, alternates: withLanguages('/catalog') });

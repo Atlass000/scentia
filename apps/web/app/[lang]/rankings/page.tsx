@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation';
 import { confidenceKey } from '@/client/rankings';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { isLocale, locales } from '@/i18n/config';
+import { isLocale } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { getRanking } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 const kinds = ['top', 'saved', 'rising'] as const;
 type Kind = (typeof kinds)[number];
@@ -14,14 +15,14 @@ const isKind = (v: string | undefined): v is Kind => kinds.includes(v as Kind);
 
 type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ kind?: string; page?: string; family?: string; brand?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
+  const query = await searchParams;
   const { t } = await getT();
-  return {
-    title: `${t('rankings.title')} | Scentia`,
-    alternates: { canonical: `/${lang}/rankings`, languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/rankings`])) },
-  };
+  // The three plain lists are indexed through the one canonical address; filtered or numbered pages are not.
+  const filtered = Boolean(query.family || query.brand || (query.page && query.page !== '1'));
+  return pageMetadata({ lang, path: '/rankings', title: `${t('rankings.title')} | Scentia`, description: t('rankings.intro'), noindex: filtered });
 }
 
 export default async function RankingsPage({ params, searchParams }: Props) {

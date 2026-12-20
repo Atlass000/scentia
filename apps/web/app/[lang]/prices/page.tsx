@@ -1,17 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Container } from '@/components/ui/Container';
-import { isLocale, locales } from '@/i18n/config';
+import { isLocale } from '@/i18n/config';
 import { getT } from '@/i18n/server';
+import { pageMetadata } from '@/server/seo';
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const { t } = await getT();
-  return {
-    title: `${t('prices.title')} | Scentia`,
-    alternates: { canonical: `/${lang}/prices`, languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/prices`])) },
-  };
+  return pageMetadata({ lang, path: '/prices', title: `${t('prices.title')} | Scentia`, description: t('meta.prices') });
 }
 
 export default async function PricesPage({ params }: { params: Promise<{ lang: string }> }) {

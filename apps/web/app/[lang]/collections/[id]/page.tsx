@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/Container';
 import { isLocale } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { getPublicCollection } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -16,7 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLocale(lang) || !guid.test(id)) return {};
   const collection = await getPublicCollection(id);
-  return { title: collection ? `${collection.name} | Scentia` : undefined, robots: { index: false, follow: true } };
+  if (!collection) return {};
+  return pageMetadata({ lang, path: `/collections/${id}`, title: `${collection.name} | Scentia`, noindex: true, alternates: false });
 }
 
 export default async function CollectionPage({ params }: Props) {

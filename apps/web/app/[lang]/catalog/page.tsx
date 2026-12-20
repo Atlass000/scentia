@@ -7,6 +7,7 @@ import { isLocale, locales } from '@/i18n/config';
 import { getT } from '@/i18n/server';
 import { AskResults } from '@/components/catalog/AskResults';
 import { askCatalog, searchCatalog } from '@/server/catalog';
+import { pageMetadata } from '@/server/seo';
 
 export const dynamicParams = false;
 
@@ -23,16 +24,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!isLocale(lang)) return {};
   const sp = await searchParams;
   const { t } = await getT();
-  return {
-    title: `${t('catalog.title')} | Scentia`,
-    description: t('catalog.description'),
-    // Only the bare catalog page is indexed; every search or page of results is not.
-    robots: Object.keys(sp).length > 0 ? { index: false, follow: true } : undefined,
-    alternates: {
-      canonical: `/${lang}/catalog`,
-      languages: Object.fromEntries(Object.keys(locales).map((l) => [l, `/${l}/catalog`])),
-    },
-  };
+  // Only the bare catalog page is indexed; every search or page of results is not.
+  return pageMetadata({ lang, path: '/catalog', title: `${t('catalog.title')} | Scentia`, description: t('catalog.description'), noindex: Object.keys(sp).length > 0 });
 }
 
 export default async function CatalogPage({ params, searchParams }: Props) {

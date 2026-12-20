@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { locales } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/client';
-import { getLocale, getMessages } from '@/i18n/server';
+import { getLocale, getMessages, getT } from '@/i18n/server';
 
 // Self-hosted Bodoni Moda 400, upright and true italic (OFL, see app/fonts/OFL.txt). The Latin faces are preloaded; the Latin
 // Extended faces (Turkish letters such as Ş ğ İ ı) are only fetched when a glyph is missing from the first.
@@ -29,11 +29,17 @@ const displayExt = localFont({
   preload: false,
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
-  title: 'Scentia',
-  description: 'Find perfumes by the notes you love.',
-};
+// Defaults for pages that set no tags of their own (sign-in, account, admin); public pages build theirs with server/seo.ts.
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return {
+    metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
+    title: 'Scentia',
+    description: t('meta.default'),
+    openGraph: { type: 'website', siteName: 'Scentia', title: 'Scentia', description: t('meta.default'), images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Scentia' }] },
+    twitter: { card: 'summary_large_image', title: 'Scentia', description: t('meta.default'), images: ['/og.png'] },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
