@@ -1,6 +1,7 @@
 // Shapes of the catalog API answers (apps/api, Scentia.Catalog.Api). Shared by server and browser code.
 export type NoteDto = { id: string | null; name: string };
 export type PyramidDto = { top: NoteDto[]; heart: NoteDto[]; base: NoteDto[]; other: NoteDto[] };
+export type PhotoDto = { url: string; licence: string; author: string; sourceUrl: string };
 export type FragranceDto = {
   id: string;
   name: string;
@@ -15,6 +16,8 @@ export type FragranceDto = {
   notes: PyramidDto;
   accords: { name: string; strength: number | null }[];
   sources: { source: string; url: string | null; attribution: string; license: string }[];
+  /** Only present for an approved open-licence photo; the attribution line is shown on the fragrance page. */
+  photo?: PhotoDto | null;
 };
 export type Intensity = 'light' | 'moderate' | 'strong';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';

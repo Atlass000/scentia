@@ -167,6 +167,17 @@ export default async function FragrancePage({ params }: Props) {
 
         <section aria-labelledby="sources" className="mt-8 border-t border-line pt-6">
           <h2 id="sources" className="display-section">{t('fragrance.sources')}</h2>
+          {fragrance.photo && (
+            <p className="mt-3 text-sm" data-testid="photo-credit">
+              {safeHref(fragrance.photo.sourceUrl) ? (
+                <a href={safeHref(fragrance.photo.sourceUrl) as string} rel="noopener noreferrer nofollow" target="_blank" className="underline underline-offset-4">
+                  {t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence })}
+                </a>
+              ) : (
+                t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence })
+              )}
+            </p>
+          )}
           <ul className="mt-3 space-y-2 text-sm">
             {fragrance.sources.map((s) => {
               const href = safeHref(s.url);

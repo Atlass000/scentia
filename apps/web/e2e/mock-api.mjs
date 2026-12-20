@@ -22,6 +22,12 @@ const fragrances = {
     accords: [{ name: 'woody', strength: 100 }, { name: 'smoky', strength: 70 }],
     sources: [{ source: 'scento', url: 'https://www.scento.com/perfumes/tom-ford-oud-wood', attribution: 'Data: Scento (scento.com)', license: 'x' }],
   },
+  'demo--photo': {
+    id: 'demo--photo', name: 'Photo Study', house: 'Demo House', year: 2021, concentration: 'Eau de Parfum', gender: 'unisex', category: 'niche', family: 'Woody',
+    description: 'Fixture with an open-licence photo.', perfumers: [], notes: pyramid(['Lemon'], ['Cedar'], ['Musk'], []), accords: [{ name: 'woody', strength: 80 }],
+    sources: [{ source: 'wikidata', url: 'https://www.wikidata.org/wiki/Q1', attribution: 'Data: Wikidata (CC0)', license: 'CC0' }],
+    photo: { url: '/photos/q1.jpg', licence: 'CC BY-SA 4.0', author: 'Jane Photographer', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Q1.jpg' },
+  },
   ...Object.fromEntries([
     ['demo--rose', 'Rose Study', 'Floral', ['Bergamot'], ['Rose', 'Jasmine'], ['Musk']],
     ['demo--jasmine', 'Jasmine Study', 'Floral', ['Pear'], ['Jasmine'], ['Amber']],
@@ -55,6 +61,12 @@ const summary = (id) => ({ fragranceId: id, name: fragrances[id].name, house: fr
 
 const marketing = new Map();
 const adminHidden = new Set();
+const staging = [
+  { id: 'st-1', name: 'Wikidata Rose', brand: 'Open House', year: 2015, source: 'wikidata', sourceId: 'Q1', licence: 'CC0', author: 'Wikidata contributors', retrievedAt: '2026-12-20T03:00:00Z', status: 'pending',
+    photo: { url: '/photos/q1.jpg', licence: 'CC BY-SA 4.0', author: 'Jane Photographer', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Q1.jpg' } },
+  { id: 'st-2', name: 'Plain Cedar', brand: 'Open House', year: null, source: 'wikidata', sourceId: 'Q2', licence: 'CC0', author: 'Wikidata contributors', retrievedAt: '2026-12-20T03:00:00Z', status: 'pending', photo: null },
+  { id: 'st-3', name: 'Old Violet', brand: 'Open House', year: 1999, source: 'openbeautyfacts', sourceId: 'B3', licence: 'ODbL', author: 'OBF contributors', retrievedAt: '2026-12-19T03:00:00Z', status: 'approved', photo: null },
+];
 const adminLocked = new Set();
 
 const json = (response, status, body, extra = {}) => {
@@ -456,6 +468,20 @@ createServer((request, response) => {
         if (['reject', 'hide'].includes(moderate[2]) && body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
         r.status = { approve: 'published', reject: 'rejected', hide: 'hidden', restore: 'published' }[moderate[2]];
         r.reason = body.reason ?? null;
+        response.writeHead(204).end();
+      });
+    }
+    if (url.pathname === '/api/v1/admin/catalog-staging' && request.method === 'GET') {
+      const status = ['approved', 'rejected'].includes(url.searchParams.get('status')) ? url.searchParams.get('status') : 'pending';
+      return json(response, 200, page(staging.filter((r) => r.status === status)));
+    }
+    const stagingAction = /^\/api\/v1\/admin\/catalog-staging\/([\w-]+)\/(approve|reject)$/.exec(url.pathname);
+    if (stagingAction && request.method === 'POST') {
+      return readJson((body) => {
+        const row = staging.find((r) => r.id === stagingAction[1]);
+        if (!row) return json(response, 404, { title: 'Not Found', status: 404 });
+        if (body.password !== 'correct horse battery staple') return json(response, 403, { title: 'The password is not correct.', status: 403 });
+        row.status = stagingAction[2] === 'approve' ? 'approved' : 'rejected';
         response.writeHead(204).end();
       });
     }
