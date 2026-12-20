@@ -171,10 +171,10 @@ export default async function FragrancePage({ params }: Props) {
             <p className="mt-3 text-sm" data-testid="photo-credit">
               {safeHref(fragrance.photo.sourceUrl) ? (
                 <a href={safeHref(fragrance.photo.sourceUrl) as string} rel="noopener noreferrer nofollow" target="_blank" className="underline underline-offset-4">
-                  {t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence })}
+                  {(fragrance.photo.author ? t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence }) : t('fragrance.photoCreditAnon', { licence: fragrance.photo.licence }))}
                 </a>
               ) : (
-                t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence })
+                (fragrance.photo.author ? t('fragrance.photoCredit', { author: fragrance.photo.author, licence: fragrance.photo.licence }) : t('fragrance.photoCreditAnon', { licence: fragrance.photo.licence }))
               )}
             </p>
           )}

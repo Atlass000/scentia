@@ -870,5 +870,6 @@
   "admin.staging.confirmReject": "Confirm reject",
   "admin.staging.approved": "Approved. The fragrance is now in the catalog.",
   "admin.staging.rejected": "Rejected. It will not be imported again.",
-  "fragrance.photoCredit": "Photo: {author}, {licence}"
+  "fragrance.photoCredit": "Photo: {author}, {licence}",
+  "fragrance.photoCreditAnon": "Photo: author unknown, {licence}"
 }
